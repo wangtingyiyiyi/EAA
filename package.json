@@ -1,0 +1,27 @@
+{
+  "name": "enterprise-analytics-agent",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@8.10.0",
+  "engines": {
+    "node": ">=22.12.0",
+    "pnpm": "8.10.0"
+  },
+  "scripts": {
+    "build": "pnpm --filter @eaa/shared build && pnpm --filter @eaa/api build && pnpm --filter @eaa/web build",
+    "typecheck": "pnpm --filter @eaa/shared typecheck && pnpm --filter @eaa/api typecheck && pnpm --filter @eaa/web typecheck",
+    "dev": "node scripts/check-env.mjs && pnpm --filter @eaa/shared build && node scripts/dev.mjs",
+    "setup:agent": "node scripts/check-env.mjs && node scripts/agent.mjs sync",
+    "test:agent": "node scripts/agent.mjs test",
+    "test:api": "pnpm --filter @eaa/api test",
+    "test:smoke": "node scripts/smoke.mjs",
+    "test:browser": "node scripts/browser.mjs",
+    "check:env": "node scripts/check-env.mjs",
+    "setup:agent:offline": "node scripts/check-env.mjs && node scripts/agent.mjs sync --offline"
+  },
+  "devDependencies": {
+    "dotenv": "^17.2.0",
+    "typescript": "~5.9.3",
+    "playwright": "^1.56.0"
+  }
+}

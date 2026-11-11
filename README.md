@@ -1,0 +1,108 @@
+# Enterprise Analytics Agent
+
+M1.1 工程骨架。已冻结的 M0.1/M0.2/M0.3 设计见 [文档索引](docs/README.md)。
+当前仅实现服务健康链路，不包含数据库业务表、分析工具、Agent 编排或 DeepSeek 调用。
+实施与验证结论见 [M1.1 验证记录](docs/testing/M1.1_VERIFICATION.md)。
+
+## 目录
+
+```text
+apps/web         React + TypeScript + Vite + Ant Design + ECharts
+apps/api         Node.js + TypeScript + Express；prisma/ 仅为接入说明
+apps/agent       Python + FastAPI + Pydantic + pytest；DeepSeek 仅预留配置
+packages/shared  TypeScript 健康接口共享类型
+scripts          安装入口、开发启动、健康链路与浏览器验证
+```
+
+## 本地安装
+
+需要 Node.js >=22.12（本次使用 24.0.0）、pnpm 8.10.0、uv 和 Python 3.11。
+系统自带 Python 3.9 不满足此项目要求。安装仅作用于项目依赖与 `.venv`，无需全局升级。
+项目已迁移为独立 Git 工程；源码与文档均在本目录维护，无旧项目目录依赖。
+以下命令均在项目根目录执行；已有 `.env` 请保留并自行补齐字段。
+
+```sh
+# 先只读检查本机版本，不安装或升级任何工具
+node scripts/check-env.mjs
+# 仅在尚无 .env 时复制
+cp -n .env.example .env
+# 已有项目缓存时，严格离线安装
+pnpm install --frozen-lockfile --offline --package-import-method=copy
+pnpm setup:agent:offline
+pnpm dev
+```
+
+`pnpm setup:agent:offline` 用 uv.lock 和已有本地缓存安装到 `apps/agent/.venv`，默认包含 pytest。
+脚本禁止自动下载 Python，明确使用本机已安装的 3.11。若版本或缓存不满足要求，停止并先确认方案。
+首次从 Git 克隆的项目不包含缓存：先检查环境；安装依赖及浏览器需联网时，先告知下载内容并得到确认，
+再执行 `pnpm install --frozen-lockfile`、`pnpm setup:agent` 或浏览器下载命令。
+不要为了运行本项目擅自升级全局 Node/npm/pnpm/Python/Git，不向系统 Python 安装项目包。
+`pnpm dev` 先构建共享包，再同时启动三项服务；Ctrl+C 停止它们。
+共享类型发生变化后重新启动开发命令以重建共享包。
+根 `.env` 由启动脚本读取，显式设置的进程环境变量优先。单独执行应用命令不会自动载入根 `.env`。
+
+默认地址：Web `http://127.0.0.1:5173`，Node `http://127.0.0.1:3001`，Python `http://127.0.0.1:8000`。
+打开 Web 后点击“检查连接”，才会发送实际请求并展示健康状态和 ECharts 连线图。
+端口占用会直接失败，不静默选择其他 Web 端口；修改端口时同步修改 `.env` 中 URL/代理字段。
+默认只绑定本机地址。
+
+## 环境变量与边界
+
+完整列表见 [.env.example](.env.example)。
+
+- `DATABASE_URL`：PostgreSQL 示例连接串，只传入 Node；未验证数据库可连接，不自动建库。
+- `AGENT_BASE_URL` / `AGENT_TIMEOUT_MS`：Node 访问 Python，超时默认 2000ms，包含响应体读取。
+- `API_PROXY_TARGET`：Vite 服务端代理地址，浏览器请求同源 `/api`；没有数据库或模型凭据的 `VITE_*` 变量。
+- `API_HOST/API_PORT`、`AGENT_HOST/AGENT_PORT`、`WEB_HOST/WEB_PORT`：本地服务监听设置。
+- `DEEPSEEK_*`：仅预留，M1.1 不使用，无密钥也可运行。后续集成需显式设计 Python 配置传递。
+
+本阶段不要求 PostgreSQL/Docker 安装。未增加 Prisma schema、migration、seed、数据库驱动或业务表。
+后续数据库工作须遵守 [ADR-002](docs/decisions/ADR-002-database-design.md)，不由本次健康检查触发。
+
+## 检查与复现
+
+```sh
+pnpm build
+pnpm typecheck
+pnpm test:api
+pnpm test:agent
+pnpm test:smoke
+```
+
+`test:smoke` 使用构建产物、临时空闲端口和真实 Python 服务，验证 Web 页面、代理与健康链路，
+再停止 Python 验证 503；结束后清理测试进程。先执行 build 和 setup:agent。
+Node 单测覆盖成功、非 2xx、错误响应结构、无响应、响应体卡住；不依赖外部模型或数据库。
+
+浏览器检查（已有缓存直接运行；若缺 Chromium，以下下载命令须先确认，缓存留在项目内）：
+
+```sh
+PLAYWRIGHT_BROWSERS_PATH="$PWD/.local/ms-playwright" pnpm exec playwright install chromium
+# 在另一终端保持 pnpm dev 运行
+pnpm test:browser
+# 非默认 Web 地址可使用 WEB_URL=http://127.0.0.1:端口 pnpm test:browser
+```
+
+浏览器脚本验证真实按钮请求、成功状态、图表画布，并模拟 503 检查错误界面；
+真实上游停止的失败传播由 `test:smoke` 单独验证。截图在 `.local/m1.1-browser.png`。
+
+手动检查（`pnpm dev` 运行期间）：
+
+```sh
+curl --fail http://127.0.0.1:8000/health
+curl --fail http://127.0.0.1:3001/api/health
+curl --fail http://127.0.0.1:5173/api/health/system
+```
+
+Python 健康响应：`{"service":"agent","status":"ok"}`。
+Node 自身存活响应：`{"service":"api","status":"ok"}`。
+链路成功 200；Python 不可用/超时/响应不符则 503，`status` 为 `degraded`。
+这些结果只证明 HTTP 服务健康，不能作为数据库、模型或产品功能就绪的证据。
+
+## 资料与交付
+
+`sources/` 保持只读；现有设计文档原文保留，索引与里程碑以追加实施记录方式更新。
+本目录为独立工程，在迁移验证中初始化本地 Git；尚未配置远程仓库或推送。
+迁移验证、环境约束与旧副本清理结果见 [迁移记录](docs/testing/RELOCATION_VERIFICATION.md)。
+项目具备可克隆的源码、配置与锁文件；生产部署、数据库迁移和发布配置尚未实施。
+`.env`、缓存、依赖、构建产物和本地日志都由 `.gitignore` 排除。
+M1.2 未启动；业务实现与设计缺口仍以已归档文档为准。
