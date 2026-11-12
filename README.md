@@ -2,7 +2,8 @@
 
 M1.1 工程骨架。已冻结的 M0.1/M0.2/M0.3 设计见 [文档索引](docs/README.md)。
 当前仅实现服务健康链路，不包含数据库业务表、分析工具、Agent 编排或 DeepSeek 调用。
-实施与验证结论见 [M1.1 验证记录](docs/testing/M1.1_VERIFICATION.md)。
+M1.1 已于 2026-11-12 完成文档归档。统一入口见 [M1.1 V1.0 归档](docs/milestones/M1.1_ARCHIVE.md)，
+历史执行结果见 [M1.1 验证记录](docs/testing/M1.1_VERIFICATION.md)。
 
 ## 目录
 
@@ -106,3 +107,14 @@ Node 自身存活响应：`{"service":"api","status":"ok"}`。
 项目具备可克隆的源码、配置与锁文件；生产部署、数据库迁移和发布配置尚未实施。
 `.env`、缓存、依赖、构建产物和本地日志都由 `.gitignore` 排除。
 M1.2 未启动；业务实现与设计缺口仍以已归档文档为准。
+
+
+## 工程文档阅读
+
+- [阶段归档](docs/milestones/M1.1_ARCHIVE.md)：交付、基线、证据与排除范围。
+- [架构与技术栈](docs/architecture/ENGINEERING_ARCHITECTURE.md)：模块职责、请求链路和构建模型。
+- [本地开发](docs/development/LOCAL_DEVELOPMENT.md)：环境、脚本、验证命令和交付方式。
+- [代码导读](docs/development/CODE_READING_GUIDE.md)：全部文件职责、后端阅读路径和学习协作。
+- [ADR-003](docs/decisions/ADR-003-monorepo-engineering.md)：现有工程选择的理由与代价。
+
+本次 2026-11-12 仅归档文档，运行验证仍为 2026-11-11 的实际记录；未启动 M1.2。

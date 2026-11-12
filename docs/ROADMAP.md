@@ -1,13 +1,13 @@
 # Enterprise Analytics Agent 里程碑状态
 
-更新日期：2026-11-11（Asia/Shanghai）。本表分别记录设计冻结与工程验证；M0 阶段的设计通过不代表产品开发或测试通过。
+更新日期：2026-11-12（Asia/Shanghai）。本表分别记录设计冻结与工程验证；M0 阶段的设计通过不代表产品开发或测试通过。
 
 | 里程碑 | 状态 | 归档及边界 |
 | --- | --- | --- |
 | M0.1 产品需求 | 已冻结 | [PRD](product/PRD.md)、[MVP](product/MVP_SCOPE.md)、[ADR-001](decisions/ADR-001-v1-scope.md)、[验收标准](testing/ACCEPTANCE_CRITERIA.md)；保留原有历史正文缺口及未验证状态 |
 | M0.2 业务数据模型 V1.0 | **已冻结** | [业务数据模型设计](architecture/BUSINESS_DATA_MODEL.md)；五实体、销售/时间口径、业务约束、模拟数据目标与校验设计已归档；不代表建库或测试完成 |
 | M0.3 数据库设计 V1.0 | **已冻结，最终设计验收通过** | [数据库设计](architecture/DATABASE_DESIGN.md)、[ER 图](architecture/ER_DIAGRAM.md)、[查询与索引](architecture/QUERY_AND_INDEX_DESIGN.md)、[ADR-002](decisions/ADR-002-database-design.md)；五表/关系/约束、四场景查询、索引与 Prisma/DTO/Node 边界已归档；实现与运行测试未完成 |
-| M1.1 Monorepo 与本地开发环境 | **已验收（工程范围）** | pnpm workspace、三应用/共享包、实际依赖安装与锁文件、build/typecheck、Node 5 项测试、pytest 2 项、真实健康链路与浏览器检查均通过；见 [验证记录](testing/M1.1_VERIFICATION.md)。PostgreSQL/Prisma/DeepSeek 仅预留，未建业务表 |
+| M1.1 Monorepo 与本地开发环境 | **已验收、已归档（工程范围）** | [阶段归档](milestones/M1.1_ARCHIVE.md)； pnpm workspace、三应用/共享包、实际依赖安装与锁文件、build/typecheck、Node 5 项测试、pytest 2 项、真实健康链路与浏览器检查均通过；见 [验证记录](testing/M1.1_VERIFICATION.md)。PostgreSQL/Prisma/DeepSeek 仅预留，未建业务表 |
 | M1.2 | **未启动** | 本次未进入；不推测其任务清单或工期 |
 
 以下是 M0.3 归档时的原状态；M1.1 的新增授权与运行结果见后文。
@@ -64,3 +64,15 @@ build、typecheck、Node 5/5、pytest 2/2、健康链路与浏览器检查均通
 
 迁移验证后，旧工程代码/文档/依赖及缓存已清理；旧副本删除后的健康链路和浏览器复测通过。
 代码与文档仅在用户 workSpace 下独立维护；本地 Git main，无远程或推送。
+
+
+## M1.1 V1.0 文档归档（2026-11-12）
+
+根据用户本次请求，补齐阶段归档、工程架构、ADR-003、本地开发和代码导读，统一入口与验收证据。
+工程基线为 978c116，应用版本仍为 0.1.0；归档文档 V1.0 不代表生产版本或新增发布。
+历史运行验证日期仍为 2026-11-11。本次仅核对已有日志、代码/锁文件和文档，未重新运行测试或服务。
+M0 冻结专题、原验收与迁移报告保留。没有依赖/工具下载、环境升级、业务实现、部署或推送。
+
+| 日期 | 状态变更 | 依据 |
+| --- | --- | --- |
+| 2026-11-12 | M1.1 保持工程验收通过，补充“已归档”状态 | 用户归档请求与 [M1.1 V1.0 归档](milestones/M1.1_ARCHIVE.md)；M1.2 仍未启动 |
