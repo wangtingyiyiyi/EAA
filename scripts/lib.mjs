@@ -14,11 +14,15 @@ export function config() {
   catch (error) { if (error.code !== 'ENOENT') throw error; }
   return { ...local, ...process.env };
 }
+export function withoutDatabaseCredentials(base = process.env) {
+  const env = { ...base };
+  delete env.DATABASE_URL;
+  delete env.TEST_DATABASE_URL;
+  return env;
+}
 export function agentEnv() {
   // Root .env and database credentials belong to Node, never Python.
-  const env = { ...process.env, UV_CACHE_DIR: cache, UV_PYTHON: '3.11', UV_PYTHON_DOWNLOADS: 'never' };
-  delete env.DATABASE_URL;
-  return env;
+  return { ...withoutDatabaseCredentials(), UV_CACHE_DIR: cache, UV_PYTHON: '3.11', UV_PYTHON_DOWNLOADS: 'never' };
 }
 export const children = new Set();
 export function start(command, args, env = process.env, cwd = root) {

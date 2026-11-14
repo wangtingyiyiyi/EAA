@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:net';
-import { config, start, startAgent, stopAll, ready } from './lib.mjs';
+import { config, start, startAgent, stopAll, ready, withoutDatabaseCredentials } from './lib.mjs';
 
 async function freePort() {
   const server = createServer();
@@ -18,7 +18,7 @@ try {
   const agent = startAgent(agentPort);
   start('node', ['apps/api/dist/index.js'], { ...config(), API_PORT: String(apiPort), API_HOST: '127.0.0.1', AGENT_BASE_URL: `http://127.0.0.1:${agentPort}` });
   start('pnpm', ['--filter', '@eaa/web', 'preview', '--port', String(webPort)], {
-    ...process.env, DATABASE_URL: '', DEEPSEEK_API_KEY: '', API_PROXY_TARGET: `http://127.0.0.1:${apiPort}`,
+    ...withoutDatabaseCredentials(), DEEPSEEK_API_KEY: '', API_PROXY_TARGET: `http://127.0.0.1:${apiPort}`,
   });
   await ready(`${base}/api/health/system`);
   assert.equal((await fetch(`${base}/`)).status, 200);

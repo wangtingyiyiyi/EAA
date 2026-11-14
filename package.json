@@ -23,7 +23,8 @@
     "db:deploy": "node scripts/database.mjs deploy",
     "db:status": "node scripts/database.mjs status",
     "db:check": "node scripts/database.mjs check",
-    "db:test": "node scripts/database.mjs test"
+    "db:test": "node scripts/database.mjs test",
+    "test:env": "node --test scripts/tests/environment.test.mjs"
   },
   "devDependencies": {
     "dotenv": "^17.2.0",

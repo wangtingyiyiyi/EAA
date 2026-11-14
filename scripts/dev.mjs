@@ -1,4 +1,4 @@
-import { config, start, startAgent, stopAll, ready } from './lib.mjs';
+import { config, start, startAgent, stopAll, ready, withoutDatabaseCredentials } from './lib.mjs';
 const env = config();
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, async () => { await stopAll(); process.exit(0); });
 try {
@@ -9,7 +9,7 @@ try {
   const api = start('pnpm', ['--filter', '@eaa/api', 'dev'], apiEnv);
   // Give Vite only the settings it needs; no database or model credentials.
   const web = start('pnpm', ['--filter', '@eaa/web', 'dev'], {
-    ...process.env, DATABASE_URL: '', DEEPSEEK_API_KEY: '',
+    ...withoutDatabaseCredentials(), DEEPSEEK_API_KEY: '',
     WEB_HOST: env.WEB_HOST ?? '127.0.0.1', WEB_PORT: env.WEB_PORT ?? '5173',
     API_PROXY_TARGET: env.API_PROXY_TARGET ?? `http://127.0.0.1:${apiPort}`,
   });
