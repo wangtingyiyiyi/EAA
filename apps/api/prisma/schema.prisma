@@ -1,0 +1,73 @@
+// CHECK constraints and PAID partial indexes are maintained in migration.sql.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Region {
+  id        BigInt       @id @default(autoincrement()) @db.BigInt
+  code      String       @unique(map: "regions_code_key") @db.VarChar(50)
+  name      String       @unique(map: "regions_name_key") @db.VarChar(50)
+  customers Customer[]
+  orders    SalesOrder[]
+
+  @@map("regions")
+}
+
+model Customer {
+  id       BigInt       @id @default(autoincrement()) @db.BigInt
+  code     String       @unique(map: "customers_code_key") @db.VarChar(50)
+  name     String       @db.VarChar(100)
+  regionId BigInt       @map("region_id") @db.BigInt
+  region   Region       @relation(fields: [regionId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "customers_region_id_fkey")
+  orders   SalesOrder[]
+
+  @@index([regionId], map: "idx_customers_region_id")
+  @@map("customers")
+}
+
+model Product {
+  id    BigInt           @id @default(autoincrement()) @db.BigInt
+  code  String           @unique(map: "products_code_key") @db.VarChar(50)
+  name  String           @db.VarChar(100)
+  items SalesOrderItem[]
+
+  @@map("products")
+}
+
+model SalesOrder {
+  id         BigInt           @id @default(autoincrement()) @db.BigInt
+  orderNo    String           @unique(map: "sales_orders_order_no_key") @map("order_no") @db.VarChar(50)
+  customerId BigInt           @map("customer_id") @db.BigInt
+  regionId   BigInt           @map("region_id") @db.BigInt
+  status     String           @default("PENDING_PAYMENT") @db.VarChar(20)
+  paidAmount Decimal          @map("paid_amount") @db.Decimal(12, 2)
+  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  paidAt     DateTime?        @map("paid_at") @db.Timestamptz(3)
+  customer   Customer         @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "sales_orders_customer_id_fkey")
+  region     Region           @relation(fields: [regionId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "sales_orders_region_id_fkey")
+  items      SalesOrderItem[]
+
+  @@index([customerId], map: "idx_sales_orders_customer_id")
+  @@index([regionId], map: "idx_sales_orders_region_id")
+  @@map("sales_orders")
+}
+
+model SalesOrderItem {
+  id         BigInt     @id @default(autoincrement()) @db.BigInt
+  orderId    BigInt     @map("order_id") @db.BigInt
+  productId  BigInt     @map("product_id") @db.BigInt
+  quantity   Int        @db.Integer
+  unitPrice  Decimal    @map("unit_price") @db.Decimal(12, 2)
+  lineAmount Decimal    @map("line_amount") @db.Decimal(12, 2)
+  order      SalesOrder @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "sales_order_items_order_id_fkey")
+  product    Product    @relation(fields: [productId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "sales_order_items_product_id_fkey")
+
+  @@index([orderId], map: "idx_sales_order_items_order_id")
+  @@index([productId], map: "idx_sales_order_items_product_id")
+  @@map("sales_order_items")
+}

@@ -17,7 +17,13 @@
     "test:smoke": "node scripts/smoke.mjs",
     "test:browser": "node scripts/browser.mjs",
     "check:env": "node scripts/check-env.mjs",
-    "setup:agent:offline": "node scripts/check-env.mjs && node scripts/agent.mjs sync --offline"
+    "setup:agent:offline": "node scripts/check-env.mjs && node scripts/agent.mjs sync --offline",
+    "db:validate": "node scripts/database.mjs validate",
+    "db:generate": "node scripts/database.mjs generate",
+    "db:deploy": "node scripts/database.mjs deploy",
+    "db:status": "node scripts/database.mjs status",
+    "db:check": "node scripts/database.mjs check",
+    "db:test": "node scripts/database.mjs test"
   },
   "devDependencies": {
     "dotenv": "^17.2.0",

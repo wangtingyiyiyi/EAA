@@ -1,16 +1,17 @@
 # Enterprise Analytics Agent 里程碑状态
 
-更新日期：2026-11-12（Asia/Shanghai）。本表分别记录设计冻结与工程验证；M0 阶段的设计通过不代表产品开发或测试通过。
+更新日期：2026-11-14（Asia/Shanghai）。本表分别记录设计冻结与工程验证；M0 阶段的设计通过不代表产品开发或测试通过。
 
 | 里程碑 | 状态 | 归档及边界 |
 | --- | --- | --- |
 | M0.1 产品需求 | 已冻结 | [PRD](product/PRD.md)、[MVP](product/MVP_SCOPE.md)、[ADR-001](decisions/ADR-001-v1-scope.md)、[验收标准](testing/ACCEPTANCE_CRITERIA.md)；保留原有历史正文缺口及未验证状态 |
 | M0.2 业务数据模型 V1.0 | **已冻结** | [业务数据模型设计](architecture/BUSINESS_DATA_MODEL.md)；五实体、销售/时间口径、业务约束、模拟数据目标与校验设计已归档；不代表建库或测试完成 |
-| M0.3 数据库设计 V1.0 | **已冻结，最终设计验收通过** | [数据库设计](architecture/DATABASE_DESIGN.md)、[ER 图](architecture/ER_DIAGRAM.md)、[查询与索引](architecture/QUERY_AND_INDEX_DESIGN.md)、[ADR-002](decisions/ADR-002-database-design.md)；五表/关系/约束、四场景查询、索引与 Prisma/DTO/Node 边界已归档；实现与运行测试未完成 |
-| M1.1 Monorepo 与本地开发环境 | **已验收、已归档（工程范围）** | [阶段归档](milestones/M1.1_ARCHIVE.md)； pnpm workspace、三应用/共享包、实际依赖安装与锁文件、build/typecheck、Node 5 项测试、pytest 2 项、真实健康链路与浏览器检查均通过；见 [验证记录](testing/M1.1_VERIFICATION.md)。PostgreSQL/Prisma/DeepSeek 仅预留，未建业务表 |
-| M1.2 | **未启动** | 本次未进入；不推测其任务清单或工期 |
+| M0.3 数据库设计 V1.0 | **已冻结，最终设计验收通过** | [数据库设计](architecture/DATABASE_DESIGN.md)、[ER 图](architecture/ER_DIAGRAM.md)、[查询与索引](architecture/QUERY_AND_INDEX_DESIGN.md)、[ADR-002](decisions/ADR-002-database-design.md)；五表/关系/约束、四场景查询、索引与 Prisma/DTO/Node 边界已归档；该行记录设计冻结，数据库落地与验证见M1.2，分析工具与产品验证仍未完成 |
+| M1.1 Monorepo 与本地开发环境 | **已验收、已归档（工程范围）** | [阶段归档](milestones/M1.1_ARCHIVE.md)； pnpm workspace、三应用/共享包、实际依赖安装与锁文件、build/typecheck、Node 5 项测试、pytest 2 项、真实健康链路与浏览器检查均通过；见 [验证记录](testing/M1.1_VERIFICATION.md)。该阶段当时仅预留PostgreSQL/Prisma/DeepSeek；数据库后续交付见M1.2 |
+| M1.2 PostgreSQL / Prisma 数据库基线 V1.0 | **已验收、已归档（数据库工程范围）** | [阶段归档](milestones/M1.2_ARCHIVE.md)、[实测记录](testing/M1.2_VERIFICATION.md)；五表Schema、初始Migration、CHECK/部分索引、两库真实迁移/连接、40项数据库检查及完整build/typecheck通过；设计差异与跨行约束责任保留 |
+| M1.3 可复现模拟数据与独立校验 | **未启动** | 后续方向；本次不生成seed、不落定demo_as_of/种子或实施业务工具/Agent，无工期承诺 |
 
-以下是 M0.3 归档时的原状态；M1.1 的新增授权与运行结果见后文。
+以下保留M0.3归档时的历史状态；M1.1/M1.2的新增授权与实际运行结果见后文，当前状态以上表为准。
 不推测 M0.3 以外的正式排期或交付日期。M0.2 的规模数字为目标，不是硬性条数验收条件。当前没有数据库、生成数据或产品测试执行记录。
 
 ## 状态变更记录
@@ -22,7 +23,7 @@
 
 ## M0.3 后续实施交接
 
-以下是未完成工作，不是新增已批准里程碑、工期或完成声明：
+以下为M0.3归档时的交接记录。Schema/migration/数据库核验已在M1.2完成；业务工具、数据生成与其他条目未因此完成，不新增工期承诺：
 
 - 编写并审阅实际 migration、Prisma schema 与 Node 只读业务工具；在隔离环境创建数据库并核验 PK/UNIQUE/五条 FK/CHECK/索引。
 - 落定带时区的固定 demo_as_of、随机种子、数据集/场景版本与覆盖清单；实现事务化金额/非空明细/区域/状态校验，支付后不可任意改写。
@@ -76,3 +77,20 @@ M0 冻结专题、原验收与迁移报告保留。没有依赖/工具下载、�
 | 日期 | 状态变更 | 依据 |
 | --- | --- | --- |
 | 2026-11-12 | M1.1 保持工程验收通过，补充“已归档”状态 | 用户归档请求与 [M1.1 V1.0 归档](milestones/M1.1_ARCHIVE.md)；M1.2 仍未启动 |
+
+
+## M1.2 实施、验收与归档（2026-11-14）
+
+依据文档索引E26～E28，用户已完成验收并要求归档。状态：**M1.2 V1.0已验收、已归档**。
+交付为PostgreSQL17.11项目专用实例、Prisma CLI/Client6.19.0及锁文件、五表Schema与初始迁移、
+CHECK/两个PAID部分索引、数据库连接与40项检查；两库迁移与完整build/typecheck、M1.1回归通过。
+实现差异（PENDING_PAYMENT、paid_amount、line_amount、维度code、金额非负）已在阶段归档记录，未覆盖冻结原文。
+跨行合计、非空明细、事务写入与后续独立数据校验仍有明确责任边界；数据库工程验收不等于产品/生产验收。
+
+运行验证见[实测报告](testing/M1.2_VERIFICATION.md)，归档入口见[M1.2 V1.0](milestones/M1.2_ARCHIVE.md)。
+本次只做文档归档与静态一致性核对，未将原运行结果记为本次重跑，未提交或推送代码。
+M1.3仅登记为未启动；固定demo_as_of、随机种子、场景数据与独立seed校验留待单独实施。
+
+| 日期 | 状态变更 | 依据 |
+| --- | --- | --- |
+| 2026-11-14 | M1.2从实施/验证通过更新为已验收、已归档；M1.3未启动 | 用户“验收结束”及“OK,归档M1.2”；文档索引E26～E28与真实执行记录 |

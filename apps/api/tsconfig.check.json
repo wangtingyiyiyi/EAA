@@ -6,6 +6,8 @@
   },
   "include": [
     "src",
-    "tests"
+    "tests",
+    "database-tests",
+    "scripts"
   ]
 }

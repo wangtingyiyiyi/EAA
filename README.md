@@ -1,18 +1,21 @@
 # Enterprise Analytics Agent
 
-M1.1 工程骨架。已冻结的 M0.1/M0.2/M0.3 设计见 [文档索引](docs/README.md)。
-当前仅实现服务健康链路，不包含数据库业务表、分析工具、Agent 编排或 DeepSeek 调用。
-M1.1 已于 2026-11-12 完成文档归档。统一入口见 [M1.1 V1.0 归档](docs/milestones/M1.1_ARCHIVE.md)，
-历史执行结果见 [M1.1 验证记录](docs/testing/M1.1_VERIFICATION.md)。
+M1.1工程骨架与M1.2数据库基线均已验收、归档。已冻结的M0设计见[文档索引](docs/README.md)。
+现已交付服务健康链路、PostgreSQL五表、Prisma Schema/Client与初始迁移；M1.3未启动。
+
+- [M1.2 V1.0归档](docs/milestones/M1.2_ARCHIVE.md)：当前阶段、设计差异、验证证据与约束边界。
+- [数据库使用说明](docs/development/M1.2_DATABASE.md)：连接配置、迁移/检查、本机PostgreSQL启停。
+- [M1.2实测记录](docs/testing/M1.2_VERIFICATION.md)：准确命令、结果与历史失败修正。
+- [M1.1 V1.0归档](docs/milestones/M1.1_ARCHIVE.md)：工程骨架及健康链路的历史交付。
 
 ## 目录
 
 ```text
 apps/web         React + TypeScript + Vite + Ant Design + ECharts
-apps/api         Node.js + TypeScript + Express；prisma/ 仅为接入说明
+apps/api         Node.js + TypeScript + Express + Prisma；prisma/ 为五表 Schema 和迁移
 apps/agent       Python + FastAPI + Pydantic + pytest；DeepSeek 仅预留配置
 packages/shared  TypeScript 健康接口共享类型
-scripts          安装入口、开发启动、健康链路与浏览器验证
+scripts          安装入口、开发启动、数据库命令、健康链路与浏览器验证
 ```
 
 ## 本地安装
@@ -30,6 +33,7 @@ cp -n .env.example .env
 # 已有项目缓存时，严格离线安装
 pnpm install --frozen-lockfile --offline --package-import-method=copy
 pnpm setup:agent:offline
+pnpm db:generate
 pnpm dev
 ```
 
@@ -51,14 +55,32 @@ pnpm dev
 
 完整列表见 [.env.example](.env.example)。
 
-- `DATABASE_URL`：PostgreSQL 示例连接串，只传入 Node；未验证数据库可连接，不自动建库。
+- `DATABASE_URL`：Node/Prisma 使用的应用库连接；健康启动不自动迁移或建库。
+- `TEST_DATABASE_URL`：独立约束测试库，名称以 `_test` 结尾，由 `pnpm db:test` 使用。
 - `AGENT_BASE_URL` / `AGENT_TIMEOUT_MS`：Node 访问 Python，超时默认 2000ms，包含响应体读取。
 - `API_PROXY_TARGET`：Vite 服务端代理地址，浏览器请求同源 `/api`；没有数据库或模型凭据的 `VITE_*` 变量。
 - `API_HOST/API_PORT`、`AGENT_HOST/AGENT_PORT`、`WEB_HOST/WEB_PORT`：本地服务监听设置。
 - `DEEPSEEK_*`：仅预留，M1.1 不使用，无密钥也可运行。后续集成需显式设计 Python 配置传递。
 
-本阶段不要求 PostgreSQL/Docker 安装。未增加 Prisma schema、migration、seed、数据库驱动或业务表。
-后续数据库工作须遵守 [ADR-002](docs/decisions/ADR-002-database-design.md)，不由本次健康检查触发。
+仅运行M1.1健康链路不要求数据库；数据库命令需要可用PostgreSQL及正确连接。
+本机项目专用实例使用127.0.0.1:55432，真实配置在私有.env；.env.example保留标准5432端口示例。
+Schema、初始Migration与约束检查已经完成。数据库设计差异和后续责任见[M1.2实施说明](docs/development/M1.2_DATABASE.md)，不由健康检查触发迁移。
+
+## 数据库检查
+
+本机两库已应用初始迁移；以下命令均从根目录读取配置。新环境先按[数据库说明](docs/development/M1.2_DATABASE.md)准备应用库与隔离测试库。
+
+```sh
+pnpm db:validate
+pnpm db:generate
+pnpm db:status
+pnpm db:check
+pnpm db:test
+```
+
+迁移必须显式执行`pnpm db:deploy`并核对目标库；测试不会自动迁移或创建数据库。
+40项检查在隔离测试库执行并回滚夹具；普通CHECK/FK不保证订单跨行合计与非空明细。
+本机数据库程序、数据和密码在被忽略的.local/及.env，未来clone不自动带有这些资源。
 
 ## 检查与复现
 
@@ -104,9 +126,9 @@ Node 自身存活响应：`{"service":"api","status":"ok"}`。
 `sources/` 保持只读；现有设计文档原文保留，索引与里程碑以追加实施记录方式更新。
 本目录为独立工程，在迁移验证中初始化本地 Git；尚未配置远程仓库或推送。
 迁移验证、环境约束与旧副本清理结果见 [迁移记录](docs/testing/RELOCATION_VERIFICATION.md)。
-项目具备可克隆的源码、配置与锁文件；生产部署、数据库迁移和发布配置尚未实施。
+项目具备可克隆的源码、配置与锁文件；初始数据库迁移已在本机验证，生产部署与发布配置尚未实施。
 `.env`、缓存、依赖、构建产物和本地日志都由 `.gitignore` 排除。
-M1.2 未启动；业务实现与设计缺口仍以已归档文档为准。
+M1.2已验收、已归档；M1.3未启动，业务实现与设计缺口仍以已归档文档为准。
 
 
 ## 工程文档阅读
@@ -117,4 +139,5 @@ M1.2 未启动；业务实现与设计缺口仍以已归档文档为准。
 - [代码导读](docs/development/CODE_READING_GUIDE.md)：全部文件职责、后端阅读路径和学习协作。
 - [ADR-003](docs/decisions/ADR-003-monorepo-engineering.md)：现有工程选择的理由与代价。
 
-本次 2026-11-12 仅归档文档，运行验证仍为 2026-11-11 的实际记录；未启动 M1.2。
+2026-11-12的M1.1归档与2026-11-11运行证据保持历史记录；2026-11-14完成M1.2实施验证并在用户验收后归档。
+本次归档只更新文档并静态核对，不新增seed、业务分析工具或Agent。
