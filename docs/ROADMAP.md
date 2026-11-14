@@ -8,7 +8,7 @@
 | M0.2 业务数据模型 V1.0 | **已冻结** | [业务数据模型设计](architecture/BUSINESS_DATA_MODEL.md)；五实体、销售/时间口径、业务约束、模拟数据目标与校验设计已归档；不代表建库或测试完成 |
 | M0.3 数据库设计 V1.0 | **已冻结，最终设计验收通过** | [数据库设计](architecture/DATABASE_DESIGN.md)、[ER 图](architecture/ER_DIAGRAM.md)、[查询与索引](architecture/QUERY_AND_INDEX_DESIGN.md)、[ADR-002](decisions/ADR-002-database-design.md)；五表/关系/约束、四场景查询、索引与 Prisma/DTO/Node 边界已归档；该行记录设计冻结，数据库落地与验证见M1.2，分析工具与产品验证仍未完成 |
 | M1.1 Monorepo 与本地开发环境 | **已验收、已归档（工程范围）** | [阶段归档](milestones/M1.1_ARCHIVE.md)； pnpm workspace、三应用/共享包、实际依赖安装与锁文件、build/typecheck、Node 5 项测试、pytest 2 项、真实健康链路与浏览器检查均通过；见 [验证记录](testing/M1.1_VERIFICATION.md)。该阶段当时仅预留PostgreSQL/Prisma/DeepSeek；数据库后续交付见M1.2 |
-| M1.2 PostgreSQL / Prisma 数据库基线 V1.0 | **已验收、已归档（数据库工程范围）** | [阶段归档](milestones/M1.2_ARCHIVE.md)、[实测记录](testing/M1.2_VERIFICATION.md)；五表Schema、初始Migration、CHECK/部分索引、两库真实迁移/连接、40项数据库检查及完整build/typecheck通过；设计差异与跨行约束责任保留 |
+| M1.2 PostgreSQL / Prisma 数据库基线 V1.0 | **工程验收已归档；复审READY，待用户确认** | [阶段归档](milestones/M1.2_ARCHIVE.md)、[实测记录](testing/M1.2_VERIFICATION.md)、[首轮独立审计](testing/M1.2_INDEPENDENT_AUDIT.md)、[最新整改复审](testing/M1.2_REAUDIT.md)；五表Schema、初始Migration、CHECK/部分索引、两库真实迁移/连接、40项数据库检查及完整build/typecheck通过；设计差异与跨行约束责任保留 |
 | M1.3 可复现模拟数据与独立校验 | **未启动** | 后续方向；本次不生成seed、不落定demo_as_of/种子或实施业务工具/Agent，无工期承诺 |
 
 以下保留M0.3归档时的历史状态；M1.1/M1.2的新增授权与实际运行结果见后文，当前状态以上表为准。
@@ -94,3 +94,22 @@ M1.3仅登记为未启动；固定demo_as_of、随机种子、场景数据与独
 | 日期 | 状态变更 | 依据 |
 | --- | --- | --- |
 | 2026-11-14 | M1.2从实施/验证通过更新为已验收、已归档；M1.3未启动 | 用户“验收结束”及“OK,归档M1.2”；文档索引E26～E28与真实执行记录 |
+
+
+## M1.2首轮独立验收门禁（2026-11-14，历史记录）
+
+用户要求在M1.3之前独立审计M1.2，旧工程验收与归档不自动满足该新增门禁。
+[独立审计](testing/M1.2_INDEPENDENT_AUDIT.md)：**NOT READY**。
+独立重跑Prisma校验/生成、完整typecheck/build、连接与40项数据库检查均通过；真实迁移记录、系统目录和一次性schema从零重放已核实。
+待整改项：AUD-01，继承环境中的TEST_DATABASE_URL未隔离出Python/Vite；AUD-02，Git工作流V1.0已在原会话确认但尚未找到仓库规范归档。
+本次只写审计文档及门禁入口，未修复被审计代码、未提交/推送审计文档，也未启动M1.3。
+整改后固定新Commit复审，只有审计通过并经用户确认READY才可开始M1.3。
+
+
+## M1.2整改复审门禁（2026-11-14）
+
+用户授权修复、测试、复审后，共享过滤函数已覆盖Python、Vite dev和smoke预览环境，Node/Prisma配置保持正常。
+整改代码固定提交4305cef；Git工作流归档cdd3d28及索引均已核实。
+本次3项隔离回归、Prisma校验/生成、typecheck/build、数据库40项、API5/5、Python2/2和真实smoke均通过；独立Standards/Spec复审无阻塞。
+[整改复审报告](testing/M1.2_REAUDIT.md)：**READY，待用户确认READY**。AUD-01/AUD-02已关闭，原NOT READY报告与失败记录保留历史。
+M1.3继续未启动；用户确认READY之前不进入下一里程碑，本次不实施seed、分析工具或Agent。
