@@ -1,6 +1,6 @@
 # Enterprise Analytics Agent 里程碑状态
 
-更新日期：2026-11-14（Asia/Shanghai）。本表分别记录设计冻结与工程验证；M0 阶段的设计通过不代表产品开发或测试通过。
+更新日期：2026-11-15（Asia/Shanghai）。本表分别记录设计冻结与工程验证；M0 阶段的设计通过不代表产品开发或测试通过。
 
 | 里程碑 | 状态 | 归档及边界 |
 | --- | --- | --- |
@@ -8,7 +8,7 @@
 | M0.2 业务数据模型 V1.0 | **已冻结** | [业务数据模型设计](architecture/BUSINESS_DATA_MODEL.md)；五实体、销售/时间口径、业务约束、模拟数据目标与校验设计已归档；不代表建库或测试完成 |
 | M0.3 数据库设计 V1.0 | **已冻结，最终设计验收通过** | [数据库设计](architecture/DATABASE_DESIGN.md)、[ER 图](architecture/ER_DIAGRAM.md)、[查询与索引](architecture/QUERY_AND_INDEX_DESIGN.md)、[ADR-002](decisions/ADR-002-database-design.md)；五表/关系/约束、四场景查询、索引与 Prisma/DTO/Node 边界已归档；该行记录设计冻结，数据库落地与验证见M1.2，分析工具与产品验证仍未完成 |
 | M1.1 Monorepo 与本地开发环境 | **已验收、已归档（工程范围）** | [阶段归档](milestones/M1.1_ARCHIVE.md)； pnpm workspace、三应用/共享包、实际依赖安装与锁文件、build/typecheck、Node 5 项测试、pytest 2 项、真实健康链路与浏览器检查均通过；见 [验证记录](testing/M1.1_VERIFICATION.md)。该阶段当时仅预留PostgreSQL/Prisma/DeepSeek；数据库后续交付见M1.2 |
-| M1.2 PostgreSQL / Prisma 数据库基线 V1.0 | **工程验收已归档；复审READY，待用户确认** | [阶段归档](milestones/M1.2_ARCHIVE.md)、[实测记录](testing/M1.2_VERIFICATION.md)、[首轮独立审计](testing/M1.2_INDEPENDENT_AUDIT.md)、[最新整改复审](testing/M1.2_REAUDIT.md)；五表Schema、初始Migration、CHECK/部分索引、两库真实迁移/连接、40项数据库检查及完整build/typecheck通过；设计差异与跨行约束责任保留 |
+| M1.2 PostgreSQL / Prisma 数据库基线 V1.0 | **工程阶段已关闭；Engineering READY / Learning Pending** | [阶段归档](milestones/M1.2_ARCHIVE.md)、[实测记录](testing/M1.2_VERIFICATION.md)、[首轮独立审计](testing/M1.2_INDEPENDENT_AUDIT.md)、[最新整改复审](testing/M1.2_REAUDIT.md)；五表Schema、初始Migration、CHECK/部分索引、两库真实迁移/连接、40项数据库检查及完整build/typecheck通过；设计差异与跨行约束责任保留 |
 | M1.3 可复现模拟数据与独立校验 | **未启动** | 后续方向；本次不生成seed、不落定demo_as_of/种子或实施业务工具/Agent，无工期承诺 |
 
 以下保留M0.3归档时的历史状态；M1.1/M1.2的新增授权与实际运行结果见后文，当前状态以上表为准。
@@ -113,3 +113,10 @@ M1.3仅登记为未启动；固定demo_as_of、随机种子、场景数据与独
 本次3项隔离回归、Prisma校验/生成、typecheck/build、数据库40项、API5/5、Python2/2和真实smoke均通过；独立Standards/Spec复审无阻塞。
 [整改复审报告](testing/M1.2_REAUDIT.md)：**READY，待用户确认READY**。AUD-01/AUD-02已关闭，原NOT READY报告与失败记录保留历史。
 M1.3继续未启动；用户确认READY之前不进入下一里程碑，本次不实施seed、分析工具或Agent。
+
+
+## M1.2 正式工程关闭（2026-11-15）
+
+依据用户本次两项收尾授权，已核实仓库内独立审计/整改复审 READY 报告、M1.2 复盘、设计/测试原始证据与 Git 交付完整性，正式关闭 M1.2 数据库工程阶段。当前状态为 **Engineering READY / Learning Pending**。完整关闭依据、固定提交及独立审计 Work Thread 引用见[阶段归档第 8 节](milestones/M1.2_ARCHIVE.md#8-正式工程关闭2026-11-15)。历史报告中的“待用户确认”保留为当时状态，当前状态以本表及本节为准。
+
+个人练习 P01～P06、Q01～Q07 表达及真实贡献证据仍待验证，学习自评原文不变。无工程归档阻塞；本次只做静态核验和文档关闭，不重跑应用/数据库测试。M1.3 **未启动**：可以进入方案设计，等待用户单独授权，本次不编写 Seed 方案。

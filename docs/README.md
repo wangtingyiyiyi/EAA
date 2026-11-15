@@ -1,6 +1,6 @@
 # Enterprise Analytics Agent 文档索引
 
-更新日期：2026-11-14（Asia/Shanghai）。本目录记录产品、业务、数据库设计及工程实施证据；设计冻结与运行验证分开记录。M1.2工程验收/归档记录保留；最新整改复审为 **READY，待用户确认**，M1.3未启动。
+更新日期：2026-11-15（Asia/Shanghai）。本目录记录产品、业务、数据库设计及工程实施证据；设计冻结与运行验证分开记录。M1.2 工程阶段正式关闭，状态为 **Engineering READY / Learning Pending**，关闭依据见[阶段归档第 8 节](milestones/M1.2_ARCHIVE.md#8-正式工程关闭2026-11-15)；M1.3 未启动，方案设计等待用户单独授权。
 
 ## 阅读入口
 
@@ -18,11 +18,11 @@
 | [项目里程碑](ROADMAP.md) | M0.1/M0.2/M0.3 设计冻结；M1.1/M1.2 已验收、已归档；M1.3 未启动 |
 | [M1.1 工程验证记录](testing/M1.1_VERIFICATION.md) | Monorepo 交付、依赖版本、运行证据、环境限制及变更清单 |
 | [M1.1 V1.0 阶段归档](milestones/M1.1_ARCHIVE.md) | 已验收、已归档的统一入口；基线、证据、范围和限制 |
-| [M1.2 V1.0 阶段归档](milestones/M1.2_ARCHIVE.md) | 已验收、已归档：PostgreSQL、Prisma、初始迁移、约束验证及设计差异 |
+| [M1.2 V1.0 阶段归档](milestones/M1.2_ARCHIVE.md) | 工程阶段已关闭，Engineering READY / Learning Pending：实现、审计、复盘、原始证据与固定提交入口 |
 | [M1.2 数据库实施说明](development/M1.2_DATABASE.md) | 实际字段、连接配置、迁移/测试命令、本机数据库管理与约束责任 |
 | [M1.2 验收记录](testing/M1.2_VERIFICATION.md) | 2026-11-14 实测结果、历史失败修正、40 项数据库检查、文件指纹 |
 | [M1.2独立审计](testing/M1.2_INDEPENDENT_AUDIT.md) | 历史首轮NOT READY、原始发现与独立迁移/测试证据 |
-| [M1.2整改复审](testing/M1.2_REAUDIT.md) | 最新审计READY、待用户确认：隔离修复、回归转绿、固定Commit与两项发现关闭 |
+| [M1.2整改复审](testing/M1.2_REAUDIT.md) | 2026-11-14 审计 READY 历史报告：隔离修复、回归转绿、固定 Commit 与两项发现关闭；正式关闭见阶段归档 |
 | [Git工作流规范V1.0](engineering/GIT_WORKFLOW.md) | 已冻结并归档：受控暂存、本地提交、不自动Push及并行工作保护 |
 | [工程架构与技术栈](architecture/ENGINEERING_ARCHITECTURE.md) | 已实现模块、HTTP 链路、共享类型、构建和运行模型 |
 | [本地开发](development/LOCAL_DEVELOPMENT.md) | 环境保护、离线安装、脚本、验证命令与部署边界 |
@@ -204,3 +204,10 @@ M0.3归档字段与本次请求的差异见[实施说明](development/M1.2_DATAB
 [M1.2九章复盘](retrospectives/M1.2_RETROSPECTIVE.md)：基于真实Schema、手写迁移SQL、40项约束检查及验收/审计记录，解释PostgreSQL、Prisma6.19.0、Migration、事务/原子性、主外键、CHECK、Decimal/BigInt、时间和部分索引；包含十组七字段词条、约束反例矩阵、八项练习和七组面试问答。
 
 M1.1复盘已由用户检查，本次保留其原文；M1.2复盘待用户审核。两份地图新增实际关联和六个DB知识编号，个人等级仍待自评。历史数据库通过结果注明2026-11-14，本次只做静态核验，不连接/修改数据库、不重跑应用测试、不改代码或迁移。最新审计READY仍待用户确认，M1.3未启动。
+
+
+## M1.2 正式工程关闭（2026-11-15）
+
+按用户批准的归档核验与工程关闭两项执行：仓库内 READY 复审、M1.2 复盘、设计/测试证据及 Git 提交均已核齐，43 项指纹检查匹配；正式登记 **Engineering READY / Learning Pending**，未发现工程归档阻塞。证据路径、固定版本、独立审计 Work Thread 引用和学习遗留项见[阶段归档第 8 节](milestones/M1.2_ARCHIVE.md#8-正式工程关闭2026-11-15)，当前状态同步[里程碑](ROADMAP.md)。
+
+本次仅更新三份状态/索引文档，保留历史审计和学习自评原文；历史测试未冒称本次重跑。M1.3 未启动，方案设计等待单独授权，不编写 Seed 方案。按既有 Git 工作流创建本地文档提交，不 Push。
