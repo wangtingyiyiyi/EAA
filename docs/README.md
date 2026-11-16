@@ -1,6 +1,6 @@
 # Enterprise Analytics Agent 文档索引
 
-更新日期：2026-11-15（Asia/Shanghai）。本目录记录产品、业务、数据库设计及工程实施证据；设计冻结与运行验证分开记录。M1.2 工程阶段正式关闭，状态为 **Engineering READY / Learning Pending**，关闭依据见[阶段归档第 8 节](milestones/M1.2_ARCHIVE.md#8-正式工程关闭2026-11-15)；M1.3 未启动，方案设计等待用户单独授权。
+更新日期：2026-11-16（Asia/Shanghai）。本目录记录产品、业务、数据库设计及工程实施证据；设计冻结与运行验证分开记录。M1.2 工程阶段正式关闭，状态为 **Engineering READY / Learning Pending**，关闭依据见[阶段归档第 8 节](milestones/M1.2_ARCHIVE.md#8-正式工程关闭2026-11-15)；M1.3 范围已批准、精简设计已归档，实施未启动；本次不执行 Seed 或迁移。
 
 ## 阅读入口
 
@@ -15,7 +15,11 @@
 | [ER 图 M0.3 V1.0](architecture/ER_DIAGRAM.md) | 五表、五条 1:N 与必填外键；含 Mermaid ER 图 |
 | [查询与索引 M0.3 V1.0](architecture/QUERY_AND_INDEX_DESIGN.md) | S01/S02/S03/S05、PAID 部分索引、关联索引与受控 Node 工具 |
 | [ADR-002](decisions/ADR-002-database-design.md) | 数据库冻结决策、方案取舍与实施边界 |
-| [项目里程碑](ROADMAP.md) | M0.1/M0.2/M0.3 设计冻结；M1.1/M1.2 已验收、已归档；M1.3 未启动 |
+| [M1.3 精简交付清单 V1.0](milestones/M1.3_DELIVERY_CHECKLIST.md) | 已批准设计归档，0/22 项；实施未启动，Deferred 不进入 M1.3 |
+| [项目管理机制 V1.1](engineering/PROJECT_MANAGEMENT.md) | Delivery Roadmap、两个 Backlog 与明确确认后准入规则 |
+| [Product Backlog](product/PRODUCT_BACKLOG.md) | REQ-001～007，全部 Deferred |
+| [Engineering Backlog](engineering/ENGINEERING_BACKLOG.md) | ENG-001～008，全部 Deferred；保留 M1.3 基本正确性要求 |
+| [项目里程碑](ROADMAP.md) | M0.1/M0.2/M0.3 设计冻结；M1.1/M1.2 已验收、已归档；M1.3 设计已归档、实施未启动 |
 | [M1.1 工程验证记录](testing/M1.1_VERIFICATION.md) | Monorepo 交付、依赖版本、运行证据、环境限制及变更清单 |
 | [M1.1 V1.0 阶段归档](milestones/M1.1_ARCHIVE.md) | 已验收、已归档的统一入口；基线、证据、范围和限制 |
 | [M1.2 V1.0 阶段归档](milestones/M1.2_ARCHIVE.md) | 工程阶段已关闭，Engineering READY / Learning Pending：实现、审计、复盘、原始证据与固定提交入口 |
@@ -211,3 +215,11 @@ M1.1复盘已由用户检查，本次保留其原文；M1.2复盘待用户审核
 按用户批准的归档核验与工程关闭两项执行：仓库内 READY 复审、M1.2 复盘、设计/测试证据及 Git 提交均已核齐，43 项指纹检查匹配；正式登记 **Engineering READY / Learning Pending**，未发现工程归档阻塞。证据路径、固定版本、独立审计 Work Thread 引用和学习遗留项见[阶段归档第 8 节](milestones/M1.2_ARCHIVE.md#8-正式工程关闭2026-11-15)，当前状态同步[里程碑](ROADMAP.md)。
 
 本次仅更新三份状态/索引文档，保留历史审计和学习自评原文；历史测试未冒称本次重跑。M1.3 未启动，方案设计等待单独授权，不编写 Seed 方案。按既有 Git 工作流创建本地文档提交，不 Push。
+
+## M1.3 范围调整与归档（2026-11-16）
+
+来源：用户本次提供完整《M1.3 最终精简交付清单 V1.0（待归档）》及项目级长期管理规则 V1.1、第一批 REQ / ENG 条目，并授权归档。前序会话助手正文仍为引用占位符，本次以用户补充全文为直接依据。
+
+已归档[精简清单](milestones/M1.3_DELIVERY_CHECKLIST.md)、[管理机制](engineering/PROJECT_MANAGEMENT.md)、[Product Backlog](product/PRODUCT_BACKLOG.md)、[Engineering Backlog](engineering/ENGINEERING_BACKLOG.md)。核心冻结规则与历史原文保留，具体范围调整及实施配置资料缺口见清单第 4 节。REQ-001～007、ENG-001～008 全部 Deferred，不进入 M1.3；逐项触发条件与验收标准未提供，待明确确认。
+
+当前状态为设计归档、实施未启动，0/22 项。历史段落的未启动/等待设计授权为当时状态。本次无 Seed、迁移、Schema 或业务代码变更，不宣称 Schema Ready、Data Ready 或 M1.3 验收通过。
