@@ -1,10 +1,8 @@
 # Enterprise Analytics Agent
 
 M1.1工程骨架与M1.2数据库基线均已验收、归档。已冻结的M0设计见[文档索引](docs/README.md)。
-现已交付服务健康链路、PostgreSQL五表、Prisma Schema/Client与初始迁移；M1.3 范围已批准并归档，实施未启动。
+现已交付服务健康链路、PostgreSQL五表、Prisma Schema/Client与初始迁移；M1.3未启动。
 
-- [M1.3 精简交付清单 V1.0](docs/milestones/M1.3_DELIVERY_CHECKLIST.md)：设计归档、0/22 项，未执行 Seed 或迁移；REQ / ENG 均 Deferred。
-- [项目管理机制 V1.1](docs/engineering/PROJECT_MANAGEMENT.md)：Delivery Roadmap 与两个 Backlog 的维护和准入规则。
 - [M1.2 V1.0归档](docs/milestones/M1.2_ARCHIVE.md)：当前阶段、设计差异、验证证据与约束边界。
 - [数据库使用说明](docs/development/M1.2_DATABASE.md)：连接配置、迁移/检查、本机PostgreSQL启停。
 - [M1.2实测记录](docs/testing/M1.2_VERIFICATION.md)：准确命令、结果与历史失败修正。
@@ -143,7 +141,3 @@ M1.2已验收、已归档；M1.3未启动，业务实现与设计缺口仍以已
 
 2026-11-12的M1.1归档与2026-11-11运行证据保持历史记录；2026-11-14完成M1.2实施验证并在用户验收后归档。
 本次归档只更新文档并静态核对，不新增seed、业务分析工具或Agent。
-
-## M1.3 范围归档（2026-11-16）
-
-当前 M1.3 状态为范围已批准、设计已归档、实施未启动；上文既往“M1.3未启动”为历史工程状态。保留冻结核心业务规则，本次只归档精简交付清单、管理机制与 REQ-001～007 / ENG-001～008。Deferred 不进入 M1.3；本次未修改 Schema、执行迁移或 Seed，未确认 Data Ready。
