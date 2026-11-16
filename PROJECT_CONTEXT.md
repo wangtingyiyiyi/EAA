@@ -1,0 +1,28 @@
+# Enterprise Analytics Agent — 跨 Thread 项目入口
+
+更新日期：2026-11-16（Asia/Shanghai）。本文件为项目交接入口；历史冻结设计、已实施功能、待设计参数及 Deferred 长期待办分别记录。
+
+## 当前状态与本次授权
+
+- M1.2 数据库工程已正式关闭：Engineering READY / Learning Pending，见 [M1.2 归档](docs/milestones/M1.2_ARCHIVE.md#8-正式工程关闭2026-11-15)。学习状态不等于工程状态。
+- 当前里程碑 M1.3 Seed 数据初始化：范围已批准、设计已归档，实施未启动，交付清单 0/22。目标为可信演示数据与 Data Ready，目前未达到 Data Ready。
+- 本次任务仅文档归档，不执行 Seed、迁移，不修改 Schema 或业务代码；后续 Thread 不因本文件自动获得数据库操作或代码实施授权。
+
+## 四类记录及阅读顺序
+
+| 类别 | 入口 | 状态 / 边界 |
+| --- | --- | --- |
+| 已冻结设计 | [M1.3 Seed 设计](docs/architecture/M1.3_SEED_DESIGN.md)、[精简交付清单 V1.0](docs/milestones/M1.3_DELIVERY_CHECKLIST.md) | 固定种子 20261115；[2024-11-01 00:00:00+08:00, 2026-11-15 20:00:00+08:00)，PAID 主数据；详细参数见设计记录 |
+| 已实施功能 | [M1.2 实施说明](docs/development/M1.2_DATABASE.md)、[阶段归档](docs/milestones/M1.2_ARCHIVE.md) | 五表、Prisma、初始迁移及约束；M1.3 商品维度和 Seed 尚未实施 |
+| 待设计参数 | [Seed 设计第 8 节](docs/architecture/M1.3_SEED_DESIGN.md#8-待设计参数及资料缺口) | 具体产品字典与未明确抽样 / 字段细节不补造；需补充或确认后才能作为实施规格 |
+| Deferred 长期待办 | [Product Backlog](docs/product/PRODUCT_BACKLOG.md)、[Engineering Backlog](docs/engineering/ENGINEERING_BACKLOG.md) | REQ-001～007、ENG-001～008 均 Deferred，不进入 M1.3 |
+
+## 管理与跨 Thread 协作
+
+遵循 [AI Collaboration Protocol V1.0](docs/engineering/AI_COLLABORATION_PROTOCOL.md)：Main 负责设计决策、范围批准与最终验收，Work 按 Task Contract 执行并返回 Delivery Report；Git 仓库是跨 Thread 的权威事实来源，本文件是上下文入口。缺少关键上下文时停止依赖它的工作并报告，不自行补造。
+
+[Delivery Roadmap](docs/ROADMAP.md)维护当前获批交付范围；[项目长期管理机制 V1.1](docs/engineering/PROJECT_MANAGEMENT.md)维护两个 Backlog 的准入规则，Milestone Review 在每个里程碑结束时复盘两个待办池。Deferred 必须经明确确认才能进入实际开发范围。
+
+开始工作先读 [AGENTS.md](AGENTS.md)、本入口、[文档索引](docs/README.md)与任务相关规格，检查 Git 分支、HEAD、工作区、暂存区及并发修改。遵守 [Git 工作流 V1.0](docs/engineering/GIT_WORKFLOW.md)，保留 sources/ 只读及历史冻结文档，不覆盖其他 Thread 修改。
+
+既有记录与最新范围的差异见 [Seed 设计第 1 节](docs/architecture/M1.3_SEED_DESIGN.md#1-与既有冻结文档的差异核对)：商品维度、三状态与 PAID 主数据、时间覆盖、场景注入、高级验收延期，以及 CANCELED / CANCELLED 拼写差异均已显式记录。新增差异先报告，不自行重写冻结规则。
