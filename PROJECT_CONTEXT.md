@@ -29,6 +29,6 @@
 
 ## Product Dictionary V2.0 交接（2026-11-16）
 
-Main 已批准的 [50 行商品字典](docs/architecture/PRODUCT_DICTIONARY_V2.md)现已完整归档：4 类、8 品牌、16 系列；包含稳定 code、category、brand、series、name、固定模拟 CNY price 与 sales_unit。每品牌按原顺序从 001 连续编码；震旦采用 A10 / A20。sales_unit 仅用于 Seed 配置，不新增数据库列。
+Main 已批准的 [50 行商品字典](docs/architecture/PRODUCT_DICTIONARY_V2.md)现已完整归档：4 类、8 品牌、16 系列；包含稳定 code、category、brand、series、name、固定模拟 CNY price 与 sales_unit。编码统一为品牌前缀加连字符与三位序号（例如 `ELE-LEN-001`），每品牌按原顺序从 001 连续编码；震旦采用 A10 / A20。sales_unit 仅用于 Seed 配置，不新增数据库列。
 
 本轮 Task Contract 仅文档归档和本地 Conventional Commit，不 push；不实施 Seed。已有本入口与协作协议承担固定交接，不另建 ACTIVE_TASK.md。后续 Work 先读本入口、协作协议、Seed 设计、商品字典和交付清单，再按新 Task Contract 执行；M1.3 仍未实施、0/22，其余待设计及 Deferred 项保持原状态。

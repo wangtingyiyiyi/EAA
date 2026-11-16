@@ -16,7 +16,7 @@
 
 ## 2. 编码与结构
 
-`code = 品牌前缀 + 三位序号`，直接拼接，例如 `ELE-LEN001`。每品牌按下表原顺序从 001 连续编号，跨系列不重置。编码与整行属性稳定唯一映射，不因名称排序或价格变化重新编号；后续变更须经 Main 明确批准。
+`code = 品牌前缀 + "-" + 三位序号`，品牌前缀与序号之间使用连字符，例如 `ELE-LEN-001`。每品牌按下表原顺序从 001 连续编号，跨系列不重置。编码与整行属性稳定唯一映射，不因名称排序或价格变化重新编号；后续变更须经 Main 明确批准。
 
 | category | 品类 | brand | 前缀 | 数量 | 序号范围 |
 | --- | --- | --- | --- | --- | --- |
@@ -35,53 +35,53 @@
 
 | code | category | brand | series | name | price | sales_unit |
 | --- | --- | --- | --- | --- | --- | --- |
-| ELE-LEN001 | ELECTRONICS | 联想 | ThinkPad E | E14 商务笔记本 | 5299.00 | 台 |
-| ELE-LEN002 | ELECTRONICS | 联想 | ThinkPad E | E16 商务笔记本 | 5999.00 | 台 |
-| ELE-LEN003 | ELECTRONICS | 联想 | ThinkPad E | E14 高配商务笔记本 | 6799.00 | 台 |
-| ELE-LEN004 | ELECTRONICS | 联想 | ThinkPad E | E16 高配商务笔记本 | 7499.00 | 台 |
-| ELE-LEN005 | ELECTRONICS | 联想 | ThinkBook 14 | 轻薄办公笔记本 | 4499.00 | 台 |
-| ELE-LEN006 | ELECTRONICS | 联想 | ThinkBook 14 | 商务办公笔记本 | 4999.00 | 台 |
-| ELE-LEN007 | ELECTRONICS | 联想 | ThinkBook 14 | 高性能办公笔记本 | 5699.00 | 台 |
-| ELE-LEN008 | ELECTRONICS | 联想 | ThinkBook 14 | 高配办公笔记本 | 6299.00 | 台 |
-| ELE-LOG001 | ELECTRONICS | 罗技 | MX Master | 无线办公鼠标 | 599.00 | 个 |
-| ELE-LOG002 | ELECTRONICS | 罗技 | MX Master | 高精度无线鼠标 | 699.00 | 个 |
-| ELE-LOG003 | ELECTRONICS | 罗技 | MX Master | 商务无线鼠标 | 799.00 | 个 |
-| ELE-LOG004 | ELECTRONICS | 罗技 | MX Master | 多设备无线鼠标 | 899.00 | 个 |
-| ELE-LOG005 | ELECTRONICS | 罗技 | Ergo | 人体工学无线鼠标 | 399.00 | 个 |
-| ELE-LOG006 | ELECTRONICS | 罗技 | Ergo | 垂直人体工学鼠标 | 499.00 | 个 |
-| ELE-LOG007 | ELECTRONICS | 罗技 | Ergo | 轨迹球无线鼠标 | 599.00 | 个 |
-| ELE-LOG008 | ELECTRONICS | 罗技 | Ergo | 高级人体工学鼠标 | 699.00 | 个 |
-| OFF-DEL001 | OFFICE_SUPPLIES | 得力 | 莱茵河 | A4 70g 复印纸 | 28.00 | 包 |
-| OFF-DEL002 | OFFICE_SUPPLIES | 得力 | 莱茵河 | A4 80g 复印纸 | 35.00 | 包 |
-| OFF-DEL003 | OFFICE_SUPPLIES | 得力 | 莱茵河 | A3 70g 复印纸 | 49.00 | 包 |
-| OFF-DEL004 | OFFICE_SUPPLIES | 得力 | 莱茵河 | A3 80g 复印纸 | 59.00 | 包 |
-| OFF-DEL005 | OFFICE_SUPPLIES | 得力 | 金佳铂 | A4 70g 复印纸 | 32.00 | 包 |
-| OFF-DEL006 | OFFICE_SUPPLIES | 得力 | 金佳铂 | A4 80g 复印纸 | 39.00 | 包 |
-| OFF-DEL007 | OFFICE_SUPPLIES | 得力 | 金佳铂 | A3 80g 复印纸 | 65.00 | 包 |
-| OFF-MG001 | OFFICE_SUPPLIES | 晨光 | 孔庙祈福 | 中性笔 12 支装 | 36.00 | 盒 |
-| OFF-MG002 | OFFICE_SUPPLIES | 晨光 | 孔庙祈福 | 按动中性笔 12 支装 | 42.00 | 盒 |
-| OFF-MG003 | OFFICE_SUPPLIES | 晨光 | 孔庙祈福 | 文具礼盒 | 89.00 | 盒 |
-| OFF-MG004 | OFFICE_SUPPLIES | 晨光 | 孔庙祈福 | 笔记本套装 | 59.00 | 套 |
-| OFF-MG005 | OFFICE_SUPPLIES | 晨光 | 大馥大桂 | 中性笔 12 支装 | 39.00 | 盒 |
-| OFF-MG006 | OFFICE_SUPPLIES | 晨光 | 大馥大桂 | 笔记本套装 | 69.00 | 套 |
-| OFF-MG007 | OFFICE_SUPPLIES | 晨光 | 大馥大桂 | 文具礼盒 | 99.00 | 盒 |
-| CON-VIN001 | CONSUMABLES | 维达 | 超韧 | 3 层抽纸 6 包装 | 29.00 | 提 |
-| CON-VIN002 | CONSUMABLES | 维达 | 超韧 | 4 层抽纸 6 包装 | 35.00 | 提 |
-| CON-VIN003 | CONSUMABLES | 维达 | 超韧 | 4 层卷纸 12 卷装 | 39.00 | 提 |
-| CON-VIN004 | CONSUMABLES | 维达 | 蓝色经典 | 3 层抽纸 6 包装 | 25.00 | 提 |
-| CON-VIN005 | CONSUMABLES | 维达 | 蓝色经典 | 3 层卷纸 10 卷装 | 32.00 | 提 |
-| CON-VIN006 | CONSUMABLES | 维达 | 蓝色经典 | 4 层卷纸 12 卷装 | 42.00 | 提 |
-| CON-BRE001 | CONSUMABLES | 清风 | 原木 | 3 层抽纸 6 包装 | 26.00 | 提 |
-| CON-BRE002 | CONSUMABLES | 清风 | 原木 | 3 层卷纸 10 卷装 | 30.00 | 提 |
-| CON-BRE003 | CONSUMABLES | 清风 | 原木 | 商用抽纸 12 包装 | 59.00 | 箱 |
-| CON-BRE004 | CONSUMABLES | 清风 | 金装 | 4 层抽纸 6 包装 | 35.00 | 提 |
-| CON-BRE005 | CONSUMABLES | 清风 | 金装 | 4 层卷纸 12 卷装 | 45.00 | 提 |
-| CON-BRE006 | CONSUMABLES | 清风 | 金装 | 商用抽纸 12 包装 | 79.00 | 箱 |
-| FUR-IKE001 | FURNITURE | 宜家 | MICKE 米克 | 小型办公桌 | 499.00 | 件 |
-| FUR-IKE002 | FURNITURE | 宜家 | MICKE 米克 | 双抽屉办公桌 | 799.00 | 件 |
-| FUR-IKE003 | FURNITURE | 宜家 | MITTZON 米特丛 | 标准办公桌 | 1299.00 | 件 |
-| FUR-IKE004 | FURNITURE | 宜家 | MITTZON 米特丛 | 升降办公桌 | 2499.00 | 件 |
-| FUR-AUR001 | FURNITURE | 震旦 | A10 | 中背办公椅 | 899.00 | 件 |
-| FUR-AUR002 | FURNITURE | 震旦 | A10 | 高背办公椅 | 1299.00 | 件 |
-| FUR-AUR003 | FURNITURE | 震旦 | A20 | 标准办公椅 | 1099.00 | 件 |
-| FUR-AUR004 | FURNITURE | 震旦 | A20 | 高背办公椅 | 1599.00 | 件 |
+| ELE-LEN-001 | ELECTRONICS | 联想 | ThinkPad E | E14 商务笔记本 | 5299.00 | 台 |
+| ELE-LEN-002 | ELECTRONICS | 联想 | ThinkPad E | E16 商务笔记本 | 5999.00 | 台 |
+| ELE-LEN-003 | ELECTRONICS | 联想 | ThinkPad E | E14 高配商务笔记本 | 6799.00 | 台 |
+| ELE-LEN-004 | ELECTRONICS | 联想 | ThinkPad E | E16 高配商务笔记本 | 7499.00 | 台 |
+| ELE-LEN-005 | ELECTRONICS | 联想 | ThinkBook 14 | 轻薄办公笔记本 | 4499.00 | 台 |
+| ELE-LEN-006 | ELECTRONICS | 联想 | ThinkBook 14 | 商务办公笔记本 | 4999.00 | 台 |
+| ELE-LEN-007 | ELECTRONICS | 联想 | ThinkBook 14 | 高性能办公笔记本 | 5699.00 | 台 |
+| ELE-LEN-008 | ELECTRONICS | 联想 | ThinkBook 14 | 高配办公笔记本 | 6299.00 | 台 |
+| ELE-LOG-001 | ELECTRONICS | 罗技 | MX Master | 无线办公鼠标 | 599.00 | 个 |
+| ELE-LOG-002 | ELECTRONICS | 罗技 | MX Master | 高精度无线鼠标 | 699.00 | 个 |
+| ELE-LOG-003 | ELECTRONICS | 罗技 | MX Master | 商务无线鼠标 | 799.00 | 个 |
+| ELE-LOG-004 | ELECTRONICS | 罗技 | MX Master | 多设备无线鼠标 | 899.00 | 个 |
+| ELE-LOG-005 | ELECTRONICS | 罗技 | Ergo | 人体工学无线鼠标 | 399.00 | 个 |
+| ELE-LOG-006 | ELECTRONICS | 罗技 | Ergo | 垂直人体工学鼠标 | 499.00 | 个 |
+| ELE-LOG-007 | ELECTRONICS | 罗技 | Ergo | 轨迹球无线鼠标 | 599.00 | 个 |
+| ELE-LOG-008 | ELECTRONICS | 罗技 | Ergo | 高级人体工学鼠标 | 699.00 | 个 |
+| OFF-DEL-001 | OFFICE_SUPPLIES | 得力 | 莱茵河 | A4 70g 复印纸 | 28.00 | 包 |
+| OFF-DEL-002 | OFFICE_SUPPLIES | 得力 | 莱茵河 | A4 80g 复印纸 | 35.00 | 包 |
+| OFF-DEL-003 | OFFICE_SUPPLIES | 得力 | 莱茵河 | A3 70g 复印纸 | 49.00 | 包 |
+| OFF-DEL-004 | OFFICE_SUPPLIES | 得力 | 莱茵河 | A3 80g 复印纸 | 59.00 | 包 |
+| OFF-DEL-005 | OFFICE_SUPPLIES | 得力 | 金佳铂 | A4 70g 复印纸 | 32.00 | 包 |
+| OFF-DEL-006 | OFFICE_SUPPLIES | 得力 | 金佳铂 | A4 80g 复印纸 | 39.00 | 包 |
+| OFF-DEL-007 | OFFICE_SUPPLIES | 得力 | 金佳铂 | A3 80g 复印纸 | 65.00 | 包 |
+| OFF-MG-001 | OFFICE_SUPPLIES | 晨光 | 孔庙祈福 | 中性笔 12 支装 | 36.00 | 盒 |
+| OFF-MG-002 | OFFICE_SUPPLIES | 晨光 | 孔庙祈福 | 按动中性笔 12 支装 | 42.00 | 盒 |
+| OFF-MG-003 | OFFICE_SUPPLIES | 晨光 | 孔庙祈福 | 文具礼盒 | 89.00 | 盒 |
+| OFF-MG-004 | OFFICE_SUPPLIES | 晨光 | 孔庙祈福 | 笔记本套装 | 59.00 | 套 |
+| OFF-MG-005 | OFFICE_SUPPLIES | 晨光 | 大馥大桂 | 中性笔 12 支装 | 39.00 | 盒 |
+| OFF-MG-006 | OFFICE_SUPPLIES | 晨光 | 大馥大桂 | 笔记本套装 | 69.00 | 套 |
+| OFF-MG-007 | OFFICE_SUPPLIES | 晨光 | 大馥大桂 | 文具礼盒 | 99.00 | 盒 |
+| CON-VIN-001 | CONSUMABLES | 维达 | 超韧 | 3 层抽纸 6 包装 | 29.00 | 提 |
+| CON-VIN-002 | CONSUMABLES | 维达 | 超韧 | 4 层抽纸 6 包装 | 35.00 | 提 |
+| CON-VIN-003 | CONSUMABLES | 维达 | 超韧 | 4 层卷纸 12 卷装 | 39.00 | 提 |
+| CON-VIN-004 | CONSUMABLES | 维达 | 蓝色经典 | 3 层抽纸 6 包装 | 25.00 | 提 |
+| CON-VIN-005 | CONSUMABLES | 维达 | 蓝色经典 | 3 层卷纸 10 卷装 | 32.00 | 提 |
+| CON-VIN-006 | CONSUMABLES | 维达 | 蓝色经典 | 4 层卷纸 12 卷装 | 42.00 | 提 |
+| CON-BRE-001 | CONSUMABLES | 清风 | 原木 | 3 层抽纸 6 包装 | 26.00 | 提 |
+| CON-BRE-002 | CONSUMABLES | 清风 | 原木 | 3 层卷纸 10 卷装 | 30.00 | 提 |
+| CON-BRE-003 | CONSUMABLES | 清风 | 原木 | 商用抽纸 12 包装 | 59.00 | 箱 |
+| CON-BRE-004 | CONSUMABLES | 清风 | 金装 | 4 层抽纸 6 包装 | 35.00 | 提 |
+| CON-BRE-005 | CONSUMABLES | 清风 | 金装 | 4 层卷纸 12 卷装 | 45.00 | 提 |
+| CON-BRE-006 | CONSUMABLES | 清风 | 金装 | 商用抽纸 12 包装 | 79.00 | 箱 |
+| FUR-IKE-001 | FURNITURE | 宜家 | MICKE 米克 | 小型办公桌 | 499.00 | 件 |
+| FUR-IKE-002 | FURNITURE | 宜家 | MICKE 米克 | 双抽屉办公桌 | 799.00 | 件 |
+| FUR-IKE-003 | FURNITURE | 宜家 | MITTZON 米特丛 | 标准办公桌 | 1299.00 | 件 |
+| FUR-IKE-004 | FURNITURE | 宜家 | MITTZON 米特丛 | 升降办公桌 | 2499.00 | 件 |
+| FUR-AUR-001 | FURNITURE | 震旦 | A10 | 中背办公椅 | 899.00 | 件 |
+| FUR-AUR-002 | FURNITURE | 震旦 | A10 | 高背办公椅 | 1299.00 | 件 |
+| FUR-AUR-003 | FURNITURE | 震旦 | A20 | 标准办公椅 | 1099.00 | 件 |
+| FUR-AUR-004 | FURNITURE | 震旦 | A20 | 高背办公椅 | 1599.00 | 件 |
