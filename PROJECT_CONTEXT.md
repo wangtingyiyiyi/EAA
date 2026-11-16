@@ -12,9 +12,9 @@
 
 | 类别 | 入口 | 状态 / 边界 |
 | --- | --- | --- |
-| 已冻结设计 | [M1.3 Seed 设计](docs/architecture/M1.3_SEED_DESIGN.md)、[精简交付清单 V1.0](docs/milestones/M1.3_DELIVERY_CHECKLIST.md) | 固定种子 20261115；[2024-11-01 00:00:00+08:00, 2026-11-15 20:00:00+08:00)，PAID 主数据；详细参数见设计记录 |
+| 已冻结设计 | [M1.3 Seed 设计](docs/architecture/M1.3_SEED_DESIGN.md)、[精简交付清单 V1.0](docs/milestones/M1.3_DELIVERY_CHECKLIST.md)、[Product Dictionary V2.0](docs/architecture/PRODUCT_DICTIONARY_V2.md) | 固定种子 20261115；[2024-11-01 00:00:00+08:00, 2026-11-15 20:00:00+08:00)，PAID 主数据；详细参数见设计记录 |
 | 已实施功能 | [M1.2 实施说明](docs/development/M1.2_DATABASE.md)、[阶段归档](docs/milestones/M1.2_ARCHIVE.md) | 五表、Prisma、初始迁移及约束；M1.3 商品维度和 Seed 尚未实施 |
-| 待设计参数 | [Seed 设计第 8 节](docs/architecture/M1.3_SEED_DESIGN.md#8-待设计参数及资料缺口) | 具体产品字典与未明确抽样 / 字段细节不补造；需补充或确认后才能作为实施规格 |
+| 待设计参数 | [Seed 设计第 8 节](docs/architecture/M1.3_SEED_DESIGN.md#8-待设计参数及资料缺口) | 产品字典已归档；其余未明确抽样 / 字段细节仍待补充或确认，不补造 |
 | Deferred 长期待办 | [Product Backlog](docs/product/PRODUCT_BACKLOG.md)、[Engineering Backlog](docs/engineering/ENGINEERING_BACKLOG.md) | REQ-001～007、ENG-001～008 均 Deferred，不进入 M1.3 |
 
 ## 管理与跨 Thread 协作
@@ -26,3 +26,9 @@
 开始工作先读 [AGENTS.md](AGENTS.md)、本入口、[文档索引](docs/README.md)与任务相关规格，检查 Git 分支、HEAD、工作区、暂存区及并发修改。遵守 [Git 工作流 V1.0](docs/engineering/GIT_WORKFLOW.md)，保留 sources/ 只读及历史冻结文档，不覆盖其他 Thread 修改。
 
 既有记录与最新范围的差异见 [Seed 设计第 1 节](docs/architecture/M1.3_SEED_DESIGN.md#1-与既有冻结文档的差异核对)：商品维度、三状态与 PAID 主数据、时间覆盖、场景注入、高级验收延期，以及 CANCELED / CANCELLED 拼写差异均已显式记录。新增差异先报告，不自行重写冻结规则。
+
+## Product Dictionary V2.0 交接（2026-11-16）
+
+Main 已批准的 [50 行商品字典](docs/architecture/PRODUCT_DICTIONARY_V2.md)现已完整归档：4 类、8 品牌、16 系列；包含稳定 code、category、brand、series、name、固定模拟 CNY price 与 sales_unit。每品牌按原顺序从 001 连续编码；震旦采用 A10 / A20。sales_unit 仅用于 Seed 配置，不新增数据库列。
+
+本轮 Task Contract 仅文档归档和本地 Conventional Commit，不 push；不实施 Seed。已有本入口与协作协议承担固定交接，不另建 ACTIVE_TASK.md。后续 Work 先读本入口、协作协议、Seed 设计、商品字典和交付清单，再按新 Task Contract 执行；M1.3 仍未实施、0/22，其余待设计及 Deferred 项保持原状态。

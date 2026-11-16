@@ -3,6 +3,7 @@
 M1.1工程骨架与M1.2数据库基线均已验收、归档。已冻结的M0设计见[文档索引](docs/README.md)。
 现已交付服务健康链路、PostgreSQL五表、Prisma Schema/Client与初始迁移；M1.3 范围已批准并归档，实施未启动。
 
+- [Product Dictionary V2.0](docs/architecture/PRODUCT_DICTIONARY_V2.md)：50 行商品、固定模拟人民币价格、稳定编码与仅用于 Seed 配置的销售单位；已归档、未实施。
 - [M1.3 精简交付清单 V1.0](docs/milestones/M1.3_DELIVERY_CHECKLIST.md)：设计归档、0/22 项，未执行 Seed 或迁移；REQ / ENG 均 Deferred。
 - [项目管理机制 V1.1](docs/engineering/PROJECT_MANAGEMENT.md)：Delivery Roadmap 与两个 Backlog 的维护和准入规则。
 - [AI Collaboration Protocol V1.0](docs/engineering/AI_COLLABORATION_PROTOCOL.md)：Main / Work 职责、Task Contract、权威事实来源与 Delivery Report。

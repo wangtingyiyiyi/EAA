@@ -21,6 +21,7 @@
 | [项目管理机制 V1.1](engineering/PROJECT_MANAGEMENT.md) | Delivery Roadmap、两个 Backlog 与明确确认后准入规则 |
 | [AI Collaboration Protocol V1.0](engineering/AI_COLLABORATION_PROTOCOL.md) | Main / Work 职责、Task Contract、Git 权威事实来源与 Delivery Report |
 | [M1.3 Seed 冻结设计](architecture/M1.3_SEED_DESIGN.md) | 冻结参数、历史差异与第 8 节待设计资料 |
+| [Product Dictionary V2.0](architecture/PRODUCT_DICTIONARY_V2.md) | Main 已批准的 50 行固定商品、稳定编码、模拟 CNY 价格与仅用于 Seed 配置的 sales_unit；震旦 A10 / A20 |
 | [Product Backlog](product/PRODUCT_BACKLOG.md) | REQ-001～007，全部 Deferred |
 | [Engineering Backlog](engineering/ENGINEERING_BACKLOG.md) | ENG-001～008，全部 Deferred；保留 M1.3 基本正确性要求 |
 | [项目里程碑](ROADMAP.md) | M0.1/M0.2/M0.3 设计冻结；M1.1/M1.2 已验收、已归档；M1.3 设计已归档、实施未启动 |
@@ -235,3 +236,7 @@ M1.1复盘已由用户检查，本次保留其原文；M1.2复盘待用户审核
 `e28c55a` 曾提交 M1.3 精简清单、管理机制及 REQ / ENG Backlog，随后被 `5f2eea5` 撤销。本次依据用户《Task Contract — M1.3 归档恢复与固化》，核对并保留工作区已有归档成果、Seed 冻结设计和 PROJECT_CONTEXT.md，补充 [AI Collaboration Protocol V1.0](engineering/AI_COLLABORATION_PROTOCOL.md)，将文档恢复固化；不改写历史冻结设计。前文“本次”等用语保留原归档语境。
 
 本次仅文档归档；M1.3 仍为实施未启动、0/22，REQ-001～007、ENG-001～008 全部 Deferred。未执行 Seed、迁移或业务开发；待设计参数与 Backlog 待确认项继续保留，不以本次提交宣称 Data Ready 或最终验收通过。
+
+## Product Dictionary V2.0 归档（2026-11-16）
+
+依据本次用户提供的完整权威数据，归档 [Product Dictionary V2.0](architecture/PRODUCT_DICTIONARY_V2.md)：4 类、8 品牌、16 系列、50 商品，按原顺序为每品牌连续编码，固定模拟人民币单价与销售单位。Seed 设计中的商品字典缺口已补齐；此前“尚未冻结”保留为历史状态，当前以字典及更新后的 Seed 设计为准。sales_unit 仅 Seed 配置，不新增数据库列；本次仅文档改动，未实施 Seed 或迁移，M1.3 仍为 0/22，其他待设计与 Deferred 项不变。
