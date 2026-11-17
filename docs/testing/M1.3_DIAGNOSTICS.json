@@ -1,0 +1,742 @@
+{
+  "status": "REPORTED / 待 Main 审阅; no soft thresholds",
+  "quantile": "R7 linear interpolation (n-1)*p",
+  "frequency": {
+    "theoretical": {
+      "distribution": "U(0.8,1.2)",
+      "mean": 1
+    },
+    "actual": {
+      "n": 200,
+      "mean": 1.0068170962481666,
+      "min": 0.8003722447464964,
+      "p10": 0.8457642311089706,
+      "p50": 1.0140794131336655,
+      "p90": 1.169581513882941,
+      "max": 1.1994167336053314
+    }
+  },
+  "orders_by_activity": {
+    "LOW": {
+      "customers": 60,
+      "base_monthly_lambda": 0.5,
+      "expected_orders": 737.9480676848834,
+      "actual_orders": 777,
+      "per_customer": {
+        "n": 60,
+        "mean": 12.95,
+        "min": 5,
+        "p10": 8.9,
+        "p50": 13,
+        "p90": 18,
+        "max": 20
+      }
+    },
+    "MEDIUM": {
+      "customers": 100,
+      "base_monthly_lambda": 2,
+      "expected_orders": 4857.408331865156,
+      "actual_orders": 4899,
+      "per_customer": {
+        "n": 100,
+        "mean": 48.99,
+        "min": 28,
+        "p10": 37.9,
+        "p50": 49,
+        "p90": 60.10000000000001,
+        "max": 76
+      }
+    },
+    "HIGH": {
+      "customers": 40,
+      "base_monthly_lambda": 5,
+      "expected_orders": 4978.910434757633,
+      "actual_orders": 4912,
+      "per_customer": {
+        "n": 40,
+        "mean": 122.8,
+        "min": 93,
+        "p10": 102.6,
+        "p50": 122.5,
+        "p90": 151,
+        "max": 159
+      }
+    }
+  },
+  "amount_by_activity": {
+    "LOW": {
+      "n": 777,
+      "mean_cny": 5537.39897039897,
+      "p10_cny": 309.6,
+      "p50_cny": 2635,
+      "p90_cny": 14594.8,
+      "soft_target_cny": [
+        300,
+        2000
+      ],
+      "below": 0.0978120978120978,
+      "within": 0.33976833976833976,
+      "above": 0.5624195624195624
+    },
+    "MEDIUM": {
+      "n": 4899,
+      "mean_cny": 5980.776076750357,
+      "p10_cny": 419.8,
+      "p50_cny": 2622,
+      "p90_cny": 16647.799999999992,
+      "soft_target_cny": [
+        1000,
+        4000
+      ],
+      "below": 0.2439273321085936,
+      "within": 0.3525209226372729,
+      "above": 0.4035517452541335
+    },
+    "HIGH": {
+      "n": 4912,
+      "mean_cny": 6755.46661237785,
+      "p10_cny": 499,
+      "p50_cny": 3069,
+      "p90_cny": 18993.600000000002,
+      "soft_target_cny": [
+        3000,
+        8000
+      ],
+      "below": 0.49491042345276876,
+      "within": 0.24735342019543974,
+      "above": 0.25773615635179153
+    }
+  },
+  "quantity_tiers": {
+    "LOW": {
+      "theoretical": {
+        "small": 0.75,
+        "medium": 0.2,
+        "large": 0.05
+      },
+      "actual": {
+        "small": {
+          "count": 1596,
+          "proportion": 0.7546099290780142
+        },
+        "medium": {
+          "count": 417,
+          "proportion": 0.1971631205673759
+        },
+        "large": {
+          "count": 102,
+          "proportion": 0.04822695035460993
+        }
+      }
+    },
+    "MEDIUM": {
+      "theoretical": {
+        "small": 0.6,
+        "medium": 0.3,
+        "large": 0.1
+      },
+      "actual": {
+        "small": {
+          "count": 7829,
+          "proportion": 0.6028336028336029
+        },
+        "medium": {
+          "count": 3859,
+          "proportion": 0.2971432971432971
+        },
+        "large": {
+          "count": 1299,
+          "proportion": 0.10002310002310003
+        }
+      }
+    },
+    "HIGH": {
+      "theoretical": {
+        "small": 0.45,
+        "medium": 0.4,
+        "large": 0.15
+      },
+      "actual": {
+        "small": {
+          "count": 5887,
+          "proportion": 0.45052422132088465
+        },
+        "medium": {
+          "count": 5185,
+          "proportion": 0.39680110201270374
+        },
+        "large": {
+          "count": 1995,
+          "proportion": 0.15267467666641157
+        }
+      }
+    }
+  },
+  "preference": {
+    "ELECTRONICS": {
+      "theoretical": {
+        "ELECTRONICS": 0.6,
+        "OFFICE_SUPPLIES": 0.13333333333333333,
+        "CONSUMABLES": 0.13333333333333333,
+        "FURNITURE": 0.13333333333333333
+      },
+      "actual": {
+        "ELECTRONICS": {
+          "count": 4389,
+          "proportion": 0.5956840390879479
+        },
+        "OFFICE_SUPPLIES": {
+          "count": 1039,
+          "proportion": 0.14101520086862107
+        },
+        "CONSUMABLES": {
+          "count": 992,
+          "proportion": 0.13463626492942454
+        },
+        "FURNITURE": {
+          "count": 948,
+          "proportion": 0.12866449511400652
+        }
+      }
+    },
+    "OFFICE_SUPPLIES": {
+      "theoretical": {
+        "ELECTRONICS": 0.13333333333333333,
+        "OFFICE_SUPPLIES": 0.6,
+        "CONSUMABLES": 0.13333333333333333,
+        "FURNITURE": 0.13333333333333333
+      },
+      "actual": {
+        "ELECTRONICS": {
+          "count": 1368,
+          "proportion": 0.13714285714285715
+        },
+        "OFFICE_SUPPLIES": {
+          "count": 5923,
+          "proportion": 0.5937844611528822
+        },
+        "CONSUMABLES": {
+          "count": 1332,
+          "proportion": 0.13353383458646617
+        },
+        "FURNITURE": {
+          "count": 1352,
+          "proportion": 0.1355388471177945
+        }
+      }
+    },
+    "CONSUMABLES": {
+      "theoretical": {
+        "ELECTRONICS": 0.13333333333333333,
+        "OFFICE_SUPPLIES": 0.13333333333333333,
+        "CONSUMABLES": 0.6,
+        "FURNITURE": 0.13333333333333333
+      },
+      "actual": {
+        "ELECTRONICS": {
+          "count": 1025,
+          "proportion": 0.14605300655457396
+        },
+        "OFFICE_SUPPLIES": {
+          "count": 906,
+          "proportion": 0.12909660872043316
+        },
+        "CONSUMABLES": {
+          "count": 4158,
+          "proportion": 0.5924764890282131
+        },
+        "FURNITURE": {
+          "count": 929,
+          "proportion": 0.1323738956967797
+        }
+      }
+    },
+    "FURNITURE": {
+      "theoretical": {
+        "ELECTRONICS": 0.13333333333333333,
+        "OFFICE_SUPPLIES": 0.13333333333333333,
+        "CONSUMABLES": 0.13333333333333333,
+        "FURNITURE": 0.6
+      },
+      "actual": {
+        "ELECTRONICS": {
+          "count": 507,
+          "proportion": 0.133140756302521
+        },
+        "OFFICE_SUPPLIES": {
+          "count": 505,
+          "proportion": 0.1326155462184874
+        },
+        "CONSUMABLES": {
+          "count": 542,
+          "proportion": 0.14233193277310924
+        },
+        "FURNITURE": {
+          "count": 2254,
+          "proportion": 0.5919117647058824
+        }
+      }
+    }
+  },
+  "order_lines": {
+    "theoretical": {
+      "1": 0.2,
+      "2": 0.3,
+      "3": 0.25,
+      "4": 0.15,
+      "5": 0.1
+    },
+    "actual": {
+      "1": {
+        "count": 2082,
+        "proportion": 0.196637703060068
+      },
+      "2": {
+        "count": 3189,
+        "proportion": 0.3011900264450321
+      },
+      "3": {
+        "count": 2647,
+        "proportion": 0.25
+      },
+      "4": {
+        "count": 1582,
+        "proportion": 0.1494144314318096
+      },
+      "5": {
+        "count": 1088,
+        "proportion": 0.10275783906309029
+      }
+    }
+  },
+  "payment_delay": {
+    "theoretical": {
+      "0": 0.5,
+      "1": 0.25,
+      "2": 0.2,
+      "3": 0.05
+    },
+    "actual": {
+      "0": {
+        "count": 5301,
+        "proportion": 0.5006611258027956
+      },
+      "1": {
+        "count": 2597,
+        "proportion": 0.24527767283717417
+      },
+      "2": {
+        "count": 2172,
+        "proportion": 0.20513789195315452
+      },
+      "3": {
+        "count": 518,
+        "proportion": 0.048923309406875705
+      }
+    },
+    "left_boundary_conditioned_orders": 25,
+    "conditional_expected_counts": [
+      5296.403570888375,
+      2647.748492659517,
+      2115.58130743704,
+      528.266629015404
+    ],
+    "seconds": {
+      "n": 10588,
+      "mean": 21256.900925576123,
+      "min": 0,
+      "p10": 693,
+      "p50": 3596,
+      "p90": 69433.70000000003,
+      "max": 172727
+    }
+  },
+  "paid_time": {
+    "theoretical_full_month": {
+      "weekday": 0.85,
+      "work_hours": 0.85,
+      "slots": {
+        "0-6": 0.01125,
+        "6-9": 0.045,
+        "9-12": 0.34,
+        "12-14": 0.1275,
+        "14-18": 0.3825,
+        "18-22": 0.09,
+        "22-24": 0.00375
+      }
+    },
+    "theoretical_with_partial_month": {
+      "weekday": 0.8495738305313912,
+      "work_hours": 0.85003121659912,
+      "slots": {
+        "0-6": 0.011250413160870755,
+        "6-9": 0.04500165264348302,
+        "9-12": 0.34001248663964845,
+        "12-14": 0.1275046824898688,
+        "14-18": 0.38251404746960604,
+        "18-22": 0.0899694049078285,
+        "22-24": 0.003747312688695462
+      }
+    },
+    "actual": {
+      "n": 10588,
+      "weekday": 0.8526633925198338,
+      "work_hours": 0.847941065357008,
+      "slots": {
+        "9-12": {
+          "count": 3571,
+          "proportion": 0.33726860596902153
+        },
+        "14-18": {
+          "count": 4084,
+          "proportion": 0.38571968265961465
+        },
+        "6-9": {
+          "count": 482,
+          "proportion": 0.045523233849641104
+        },
+        "0-6": {
+          "count": 108,
+          "proportion": 0.010200226671703816
+        },
+        "18-22": {
+          "count": 989,
+          "proportion": 0.09340763128069512
+        },
+        "12-14": {
+          "count": 1323,
+          "proportion": 0.12495277672837174
+        },
+        "22-24": {
+          "count": 31,
+          "proportion": 0.002927842840952021
+        }
+      }
+    }
+  },
+  "monthly": {
+    "2024-11": {
+      "legal_time_weight_ratio": 1.0000000000000013,
+      "expected_orders": 477.96220638002,
+      "orders": 475,
+      "cents": "309155400"
+    },
+    "2024-12": {
+      "legal_time_weight_ratio": 1.0000000000000007,
+      "expected_orders": 521.4133160509306,
+      "orders": 502,
+      "cents": "289408000"
+    },
+    "2025-01": {
+      "legal_time_weight_ratio": 0.9999999999999991,
+      "expected_orders": 391.0599870381971,
+      "orders": 398,
+      "cents": "234370800"
+    },
+    "2025-02": {
+      "legal_time_weight_ratio": 0.9999999999999988,
+      "expected_orders": 325.88332253183097,
+      "orders": 340,
+      "cents": "209490700"
+    },
+    "2025-03": {
+      "legal_time_weight_ratio": 1.0000000000000004,
+      "expected_orders": 477.9622063800195,
+      "orders": 501,
+      "cents": "314251500"
+    },
+    "2025-04": {
+      "legal_time_weight_ratio": 1.0000000000000007,
+      "expected_orders": 434.51109670910887,
+      "orders": 469,
+      "cents": "288687400"
+    },
+    "2025-05": {
+      "legal_time_weight_ratio": 1.0000000000000009,
+      "expected_orders": 434.51109670910887,
+      "orders": 454,
+      "cents": "270602400"
+    },
+    "2025-06": {
+      "legal_time_weight_ratio": 1.0000000000000013,
+      "expected_orders": 434.511096709109,
+      "orders": 428,
+      "cents": "277021000"
+    },
+    "2025-07": {
+      "legal_time_weight_ratio": 0.9999999999999991,
+      "expected_orders": 412.7855418736527,
+      "orders": 399,
+      "cents": "255055700"
+    },
+    "2025-08": {
+      "legal_time_weight_ratio": 1.0000000000000004,
+      "expected_orders": 412.7855418736534,
+      "orders": 383,
+      "cents": "237468400"
+    },
+    "2025-09": {
+      "legal_time_weight_ratio": 1.0000000000000007,
+      "expected_orders": 456.23665154456427,
+      "orders": 495,
+      "cents": "334768500"
+    },
+    "2025-10": {
+      "legal_time_weight_ratio": 0.9999999999999991,
+      "expected_orders": 391.0599870381971,
+      "orders": 427,
+      "cents": "262989700"
+    },
+    "2025-11": {
+      "legal_time_weight_ratio": 0.999999999999998,
+      "expected_orders": 477.9622063800184,
+      "orders": 448,
+      "cents": "298513400"
+    },
+    "2025-12": {
+      "legal_time_weight_ratio": 0.9999999999999991,
+      "expected_orders": 521.4133160509298,
+      "orders": 477,
+      "cents": "320600000"
+    },
+    "2026-01": {
+      "legal_time_weight_ratio": 1.0000000000000009,
+      "expected_orders": 391.05998703819773,
+      "orders": 383,
+      "cents": "242280900"
+    },
+    "2026-02": {
+      "legal_time_weight_ratio": 0.9999999999999987,
+      "expected_orders": 325.88332253183097,
+      "orders": 316,
+      "cents": "202940100"
+    },
+    "2026-03": {
+      "legal_time_weight_ratio": 1.0000000000000007,
+      "expected_orders": 477.96220638001967,
+      "orders": 477,
+      "cents": "282081800"
+    },
+    "2026-04": {
+      "legal_time_weight_ratio": 1.0000000000000007,
+      "expected_orders": 434.51109670910887,
+      "orders": 413,
+      "cents": "248185300"
+    },
+    "2026-05": {
+      "legal_time_weight_ratio": 1.0000000000000004,
+      "expected_orders": 434.5110967091087,
+      "orders": 442,
+      "cents": "298569400"
+    },
+    "2026-06": {
+      "legal_time_weight_ratio": 1.0000000000000007,
+      "expected_orders": 434.51109670910887,
+      "orders": 414,
+      "cents": "257406800"
+    },
+    "2026-07": {
+      "legal_time_weight_ratio": 0.9999999999999991,
+      "expected_orders": 412.7855418736527,
+      "orders": 404,
+      "cents": "282639300"
+    },
+    "2026-08": {
+      "legal_time_weight_ratio": 1.0000000000000004,
+      "expected_orders": 412.7855418736534,
+      "orders": 456,
+      "cents": "289783900"
+    },
+    "2026-09": {
+      "legal_time_weight_ratio": 1.0000000000000007,
+      "expected_orders": 456.23665154456427,
+      "orders": 461,
+      "cents": "268176100"
+    },
+    "2026-10": {
+      "legal_time_weight_ratio": 1.0000000000000009,
+      "expected_orders": 391.05998703819773,
+      "orders": 369,
+      "cents": "248354000"
+    },
+    "2026-11": {
+      "legal_time_weight_ratio": 0.4872827380952382,
+      "expected_orders": 232.9027326308972,
+      "orders": 257,
+      "cents": "155722800"
+    }
+  },
+  "quarterly": {
+    "2024-Q4": {
+      "orders": 977,
+      "cents": "598563400"
+    },
+    "2025-Q1": {
+      "orders": 1239,
+      "cents": "758113000"
+    },
+    "2025-Q2": {
+      "orders": 1351,
+      "cents": "836310800"
+    },
+    "2025-Q3": {
+      "orders": 1277,
+      "cents": "827292600"
+    },
+    "2025-Q4": {
+      "orders": 1352,
+      "cents": "882103100"
+    },
+    "2026-Q2": {
+      "orders": 1269,
+      "cents": "804161500"
+    },
+    "2026-Q3": {
+      "orders": 1321,
+      "cents": "840599300"
+    },
+    "2026-Q1": {
+      "orders": 1176,
+      "cents": "727302800"
+    },
+    "2026-Q4": {
+      "orders": 626,
+      "cents": "404076800"
+    }
+  },
+  "regional_ranking": [
+    {
+      "region": "CC",
+      "name": "华中",
+      "cents": "1529404100"
+    },
+    {
+      "region": "EC",
+      "name": "华东",
+      "cents": "1497605600"
+    },
+    {
+      "region": "SC",
+      "name": "华南",
+      "cents": "1425406000"
+    },
+    {
+      "region": "NC",
+      "name": "华北",
+      "cents": "1326515200"
+    },
+    {
+      "region": "SW",
+      "name": "西南",
+      "cents": "899592400"
+    }
+  ],
+  "s01": {
+    "window": [
+      "2024-10-31T16:00:00.000Z",
+      "2026-11-15T12:00:00.000Z"
+    ],
+    "orders": 10588,
+    "cents": "6678523300"
+  },
+  "s02": {
+    "month": {
+      "windows": {
+        "start": "2026-10-31T16:00:00.000Z",
+        "end": "2026-11-15T12:00:00.000Z",
+        "previousStart": "2026-09-30T16:00:00.000Z",
+        "previousEnd": "2026-10-15T12:00:00.000Z",
+        "truncated": false
+      },
+      "current_cents": "155722800",
+      "previous_cents": "110318500",
+      "delta_cents": "45404300",
+      "rate": 0.4115746678934177,
+      "zero_base": null,
+      "coverage": "covered",
+      "comparison": "same elapsed calendar days and time"
+    },
+    "quarter": {
+      "windows": {
+        "start": "2026-09-30T16:00:00.000Z",
+        "end": "2026-11-15T12:00:00.000Z",
+        "previousStart": "2026-06-30T16:00:00.000Z",
+        "previousEnd": "2026-08-15T12:00:00.000Z",
+        "truncated": false
+      },
+      "current_cents": "404076800",
+      "previous_cents": "401837800",
+      "delta_cents": "2239000",
+      "rate": 0.005571899905882423,
+      "zero_base": null,
+      "coverage": "covered",
+      "comparison": "same elapsed calendar days and time"
+    }
+  },
+  "s05": {
+    "windows": {
+      "start": "2026-09-30T16:00:00.000Z",
+      "end": "2026-11-15T12:00:00.000Z",
+      "previousStart": "2026-06-30T16:00:00.000Z",
+      "previousEnd": "2026-08-15T12:00:00.000Z",
+      "truncated": false
+    },
+    "current_cents": "98711000",
+    "previous_cents": "92019500",
+    "delta_cents": "6691500",
+    "rate": 0.07271828253794033,
+    "zero_base": null,
+    "decline": false,
+    "current_orders": 185,
+    "previous_orders": 176,
+    "interpretation": "客户与商品为不同拆解视角；不相加，不表示真实因果",
+    "decompositions": {
+      "customer": {
+        "groups": 56,
+        "current_cents": "98711000",
+        "previous_cents": "92019500",
+        "delta_cents": "6691500",
+        "conservation": "PASS",
+        "details": ".local/m13/development/diagnostics.json (not committed)"
+      },
+      "product": {
+        "groups": 50,
+        "current_cents": "98711000",
+        "previous_cents": "92019500",
+        "delta_cents": "6691500",
+        "conservation": "PASS",
+        "details": ".local/m13/development/diagnostics.json (not committed)"
+      }
+    },
+    "last_complete_quarter": {
+      "windows": [
+        "2026Q3",
+        "2026Q2"
+      ],
+      "current_cents": "181206700",
+      "previous_cents": "172199900",
+      "delta_cents": "9006800",
+      "rate": 0.052304327702861614,
+      "zero_base": null,
+      "decline": false
+    }
+  },
+  "empty_result": {
+    "window": [
+      "2026-11-15T12:00:00.000Z",
+      "2026-12-01T00:00:00+08:00"
+    ],
+    "current_cents": "0",
+    "previous_cents": "0",
+    "delta_cents": "0",
+    "rate": null,
+    "zero_base": "both_zero",
+    "orders": 0,
+    "coverage": "outside generated coverage; not a business growth comparison"
+  },
+  "task_id": "M1.3-SEED-IMPLEMENT-01",
+  "implementation_commit": "7deb3135d24051e49cf950fd2ff9b0693d75580b",
+  "source": "Actual committed development database, read-only independent verification",
+  "checked_at": "2026-11-17T03:07:55.530Z",
+  "main_acceptance": "PENDING"
+}

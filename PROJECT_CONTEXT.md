@@ -5,16 +5,16 @@
 ## 当前状态与本次授权
 
 - M1.2 数据库工程已正式关闭：Engineering READY / Learning Pending，见 [M1.2 归档](docs/milestones/M1.2_ARCHIVE.md#8-正式工程关闭2026-11-15)。学习状态不等于工程状态。
-- 当前里程碑 M1.3 Seed 数据初始化：范围及 D01～D11 已批准并归档，实施未启动，交付清单 0/22。目标为可信演示数据与 Data Ready，目前未达到 Data Ready。
-- 本次任务仅文档归档，不执行 Seed、迁移，不修改 Schema 或业务代码；后续 Thread 不因本文件自动获得数据库操作或代码实施授权。
+- 当前里程碑 M1.3 Seed 数据初始化：按 M1.3-SEED-IMPLEMENT-01 完成实施、两库迁移、开发库正式 Seed、独立验证及统计诊断；交付清单 21/22，E04 的 Data Ready 确认待 Main。[交付报告](docs/testing/M1.3_DELIVERY_REPORT.md)及[使用说明](docs/development/M1.3_SEED.md)为实施交接入口，不自行标记 Data Ready。
+- 最新授权为 M1.3-SEED-IMPLEMENT-01：允许 M1.3 代码、测试、必要迁移、授权本地开发/测试库 Seed 与本地 Git 提交；不允许生产操作、删除未经授权业务数据或 push。任务交付后停止，Main 最终验收；后续 Thread 不因本文件自动获得额外数据库或开发授权。
 
 ## 四类记录及阅读顺序
 
 | 类别 | 入口 | 状态 / 边界 |
 | --- | --- | --- |
 | 已冻结设计 | [M1.3 Seed 设计](docs/architecture/M1.3_SEED_DESIGN.md)、[精简交付清单 V1.0](docs/milestones/M1.3_DELIVERY_CHECKLIST.md)、[Product Dictionary V2.0](docs/architecture/PRODUCT_DICTIONARY_V2.md) | 固定种子 20261115；[2024-11-01 00:00:00+08:00, 2026-11-15 20:00:00+08:00)，PAID 主数据；详细参数见设计记录 |
-| 已实施功能 | [M1.2 实施说明](docs/development/M1.2_DATABASE.md)、[阶段归档](docs/milestones/M1.2_ARCHIVE.md) | 五表、Prisma、初始迁移及约束；M1.3 商品维度和 Seed 尚未实施 |
-| 实施级确认项 | [Seed 设计第 8 节](docs/architecture/M1.3_SEED_DESIGN.md#8-实施级细节与确认项) | D01～D11 已归档；D02 月订单对象键已补充冻结，运行版本及随机数消费规则须在实现中固定，正式预期值待独立实测 |
+| 已实施功能 | [M1.2 实施说明](docs/development/M1.2_DATABASE.md)、[阶段归档](docs/milestones/M1.2_ARCHIVE.md) | 五表、Prisma、初始迁移及约束；M1.3 商品维度与 Seed 的本轮实施证据另见交付报告 |
+| 实施级确认项 | [Seed 设计第 8 节](docs/architecture/M1.3_SEED_DESIGN.md#8-实施级细节与确认项) | D01～D11 已归档；D02 月订单对象键已补充冻结，CPython 3.11.15 与随机数消费规则已固定并测试，正式独立实测已记录于 M1.3 使用说明与交付报告 |
 | Deferred 长期待办 | [Product Backlog](docs/product/PRODUCT_BACKLOG.md)、[Engineering Backlog](docs/engineering/ENGINEERING_BACKLOG.md) | REQ-001～007、ENG-001～008 均 Deferred，不进入 M1.3 |
 
 ## 管理与跨 Thread 协作
@@ -38,3 +38,11 @@ Main 已批准的 [50 行商品字典](docs/architecture/PRODUCT_DICTIONARY_V2.m
 依据 M1.3-DESIGN-ARCHIVE-01，将 Main 已批准的标识、随机流、画像、F_c、商品选择、B-Lite 数量、延迟截断、Product 字段与迁移前提、独立验证和统计诊断整合至 Seed 设计。D08 已由 Main 补充确认采用商品字典的四个英文 category 编码，中文仅作显示名称；商品字典不变。
 
 本次仅更新必要设计与交付入口文档并创建本地提交，不 push，不实施 Seed、Schema、迁移或业务代码。月订单对象键已由 M1.3-D02-KEY-ARCHIVE-02 补充冻结，唯一格式见 Seed 设计第 2.1 节；其余实现级细节见第 8 节。M1.3 仍未实施、0/22，REQ / ENG 仍全部 Deferred，归档不等于 Main 最终验收。
+
+## M1.3 Seed 实施交付（2026-11-17）
+
+代码提交 `7deb3135d24051e49cf950fd2ff9b0693d75580b`，基线 `4cb75392af7ca667b13b996fa4db04cb75fa86ee`，分支 main；交付文档另作本地提交，不 push。按本次正式授权执行，前文“未实施 / 0/22 / 仅归档”均保留原归档语境。冻结设计及字典未改动。
+
+实际生成 5 区域、200 客户、50 商品、10,588 个 PAID 订单、28,169 条明细，销售额 6,678,523,300 分；独立读库与 SQL 交叉核算通过，隔离测试库全部夹具回滚。CPython 固定为已有 3.11.15，数量单值档仍消费 randint。华东季度同进度实际增长 7.2718%，不制造下降。
+
+[交付报告](docs/testing/M1.3_DELIVERY_REPORT.md)、[验证摘要](docs/testing/M1.3_VALIDATION.json)、[统计诊断](docs/testing/M1.3_DIAGNOSTICS.json)、[执行说明](docs/development/M1.3_SEED.md)。21/22 项实施证据已提交；E04 的 Data Ready、最终里程碑验收仍由 Main 决定。REQ / ENG 继续全部 Deferred，未进入下一里程碑。

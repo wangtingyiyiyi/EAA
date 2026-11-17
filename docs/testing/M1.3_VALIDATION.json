@@ -1,0 +1,158 @@
+{
+  "status": "PASS",
+  "counts": {
+    "regions": 5,
+    "customers": 200,
+    "products": 50,
+    "orders": 10588,
+    "items": 28169
+  },
+  "total_cents": "6678523300",
+  "sql_cross_checks": [
+    "global: 1 groups PASS",
+    "region: 5 groups PASS",
+    "customer: 200 groups PASS",
+    "month: 25 groups PASS",
+    "quarter: 9 groups PASS",
+    "product: 50 groups PASS",
+    "month.current: 257 orders, 155722800 cents PASS",
+    "month.previous: 168 orders, 110318500 cents PASS",
+    "EC.month.current: 81 orders, 48595300 cents PASS",
+    "EC.month.previous: 51 orders, 23059800 cents PASS",
+    "quarter.current: 626 orders, 404076800 cents PASS",
+    "quarter.previous: 613 orders, 401837800 cents PASS",
+    "EC.quarter.current: 185 orders, 98711000 cents PASS",
+    "EC.quarter.previous: 176 orders, 92019500 cents PASS",
+    "empty: 0 orders, 0 cents PASS",
+    "Product VARCHAR/NOT NULL/no-default/CHECK catalog PASS"
+  ],
+  "checked_at": "2026-11-17T03:07:55.530Z",
+  "database": "enterprise_analytics",
+  "task_id": "M1.3-SEED-IMPLEMENT-01",
+  "baseline": "4cb75392af7ca667b13b996fa4db04cb75fa86ee",
+  "implementation_commit": "7deb3135d24051e49cf950fd2ff9b0693d75580b",
+  "runtime": {
+    "python": "CPython 3.11.15",
+    "node": "24.0.0",
+    "pnpm": "8.10.0",
+    "prisma": "6.19.0",
+    "postgresql": "17.11"
+  },
+  "before": {
+    "development": {
+      "identity": {
+        "database": "enterprise_analytics",
+        "role": "eaa",
+        "address": "127.0.0.1/32",
+        "port": 55432,
+        "superuser": false
+      },
+      "migrations": [
+        {
+          "migration_name": "20261112020000_m12_initial",
+          "finished_at": "2026-11-14T01:50:45.660Z",
+          "rolled_back_at": null
+        }
+      ],
+      "counts": {
+        "regions": 0,
+        "customers": 0,
+        "products": 0,
+        "sales_orders": 0,
+        "sales_order_items": 0
+      }
+    },
+    "test": {
+      "identity": {
+        "database": "enterprise_analytics_test",
+        "role": "eaa",
+        "address": "127.0.0.1/32",
+        "port": 55432,
+        "superuser": false
+      },
+      "migrations": [
+        {
+          "migration_name": "20261112020000_m12_initial",
+          "finished_at": "2026-11-14T01:50:50.502Z",
+          "rolled_back_at": null
+        }
+      ],
+      "counts": {
+        "regions": 0,
+        "customers": 0,
+        "products": 0,
+        "sales_orders": 0,
+        "sales_order_items": 0
+      }
+    }
+  },
+  "final_database_state": {
+    "development": {
+      "identity": {
+        "database": "enterprise_analytics",
+        "role": "eaa",
+        "address": "127.0.0.1/32",
+        "port": 55432,
+        "superuser": false
+      },
+      "migrations": [
+        {
+          "migration_name": "20261112020000_m12_initial",
+          "finished_at": "2026-11-14T01:50:45.660Z",
+          "rolled_back_at": null
+        },
+        {
+          "migration_name": "20261117030000_m13_product_dimensions",
+          "finished_at": "2026-11-17T03:04:03.491Z",
+          "rolled_back_at": null
+        }
+      ],
+      "counts": {
+        "regions": 5,
+        "customers": 200,
+        "products": 50,
+        "sales_orders": 10588,
+        "sales_order_items": 28169
+      },
+      "migration_checksums": "PASS",
+      "times": [
+        {
+          "min_created": "2024-10-31T17:01:17.000Z",
+          "max_created": "2026-11-15T07:19:47.000Z",
+          "min_paid": "2024-10-31T17:19:16.000Z",
+          "max_paid": "2026-11-15T08:40:32.000Z"
+        }
+      ]
+    },
+    "test": {
+      "identity": {
+        "database": "enterprise_analytics_test",
+        "role": "eaa",
+        "address": "127.0.0.1/32",
+        "port": 55432,
+        "superuser": false
+      },
+      "migrations": [
+        {
+          "migration_name": "20261112020000_m12_initial",
+          "finished_at": "2026-11-14T01:50:50.502Z",
+          "rolled_back_at": null
+        },
+        {
+          "migration_name": "20261117030000_m13_product_dimensions",
+          "finished_at": "2026-11-17T03:01:14.167Z",
+          "rolled_back_at": null
+        }
+      ],
+      "counts": {
+        "regions": 0,
+        "customers": 0,
+        "products": 0,
+        "sales_orders": 0,
+        "sales_order_items": 0
+      },
+      "migration_checksums": "PASS"
+    }
+  },
+  "main_acceptance": "PENDING; no Data Ready declaration"
+}
