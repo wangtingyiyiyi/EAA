@@ -14,7 +14,7 @@
 | --- | --- | --- |
 | 已冻结设计 | [M1.3 Seed 设计](docs/architecture/M1.3_SEED_DESIGN.md)、[精简交付清单 V1.0](docs/milestones/M1.3_DELIVERY_CHECKLIST.md)、[Product Dictionary V2.0](docs/architecture/PRODUCT_DICTIONARY_V2.md) | 固定种子 20261115；[2024-11-01 00:00:00+08:00, 2026-11-15 20:00:00+08:00)，PAID 主数据；详细参数见设计记录 |
 | 已实施功能 | [M1.2 实施说明](docs/development/M1.2_DATABASE.md)、[阶段归档](docs/milestones/M1.2_ARCHIVE.md) | 五表、Prisma、初始迁移及约束；M1.3 商品维度和 Seed 尚未实施 |
-| 实施级确认项 | [Seed 设计第 8 节](docs/architecture/M1.3_SEED_DESIGN.md#8-实施级细节与确认项) | D01～D11 已归档；月订单对象键连接格式待 Main 确认，运行版本及随机数消费规则须在实现中固定，正式预期值待独立实测 |
+| 实施级确认项 | [Seed 设计第 8 节](docs/architecture/M1.3_SEED_DESIGN.md#8-实施级细节与确认项) | D01～D11 已归档；D02 月订单对象键已补充冻结，运行版本及随机数消费规则须在实现中固定，正式预期值待独立实测 |
 | Deferred 长期待办 | [Product Backlog](docs/product/PRODUCT_BACKLOG.md)、[Engineering Backlog](docs/engineering/ENGINEERING_BACKLOG.md) | REQ-001～007、ENG-001～008 均 Deferred，不进入 M1.3 |
 
 ## 管理与跨 Thread 协作
@@ -37,4 +37,4 @@ Main 已批准的 [50 行商品字典](docs/architecture/PRODUCT_DICTIONARY_V2.m
 
 依据 M1.3-DESIGN-ARCHIVE-01，将 Main 已批准的标识、随机流、画像、F_c、商品选择、B-Lite 数量、延迟截断、Product 字段与迁移前提、独立验证和统计诊断整合至 Seed 设计。D08 已由 Main 补充确认采用商品字典的四个英文 category 编码，中文仅作显示名称；商品字典不变。
 
-本次仅更新必要设计与交付入口文档并创建本地提交，不 push，不实施 Seed、Schema、迁移或业务代码。月订单对象键连接格式尚未有唯一规定，须由 Main 确认后再实现该随机流；其余实现级细节见第 8 节。M1.3 仍未实施、0/22，REQ / ENG 仍全部 Deferred，归档不等于 Main 最终验收。
+本次仅更新必要设计与交付入口文档并创建本地提交，不 push，不实施 Seed、Schema、迁移或业务代码。月订单对象键已由 M1.3-D02-KEY-ARCHIVE-02 补充冻结，唯一格式见 Seed 设计第 2.1 节；其余实现级细节见第 8 节。M1.3 仍未实施、0/22，REQ / ENG 仍全部 Deferred，归档不等于 Main 最终验收。
