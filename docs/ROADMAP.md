@@ -9,7 +9,7 @@
 | M0.3 数据库设计 V1.0 | **已冻结，最终设计验收通过** | [数据库设计](architecture/DATABASE_DESIGN.md)、[ER 图](architecture/ER_DIAGRAM.md)、[查询与索引](architecture/QUERY_AND_INDEX_DESIGN.md)、[ADR-002](decisions/ADR-002-database-design.md)；五表/关系/约束、四场景查询、索引与 Prisma/DTO/Node 边界已归档；该行记录设计冻结，数据库落地与验证见M1.2，分析工具与产品验证仍未完成 |
 | M1.1 Monorepo 与本地开发环境 | **已验收、已归档（工程范围）** | [阶段归档](milestones/M1.1_ARCHIVE.md)； pnpm workspace、三应用/共享包、实际依赖安装与锁文件、build/typecheck、Node 5 项测试、pytest 2 项、真实健康链路与浏览器检查均通过；见 [验证记录](testing/M1.1_VERIFICATION.md)。该阶段当时仅预留PostgreSQL/Prisma/DeepSeek；数据库后续交付见M1.2 |
 | M1.2 PostgreSQL / Prisma 数据库基线 V1.0 | **工程阶段已关闭；Engineering READY / Learning Pending** | [阶段归档](milestones/M1.2_ARCHIVE.md)、[实测记录](testing/M1.2_VERIFICATION.md)、[首轮独立审计](testing/M1.2_INDEPENDENT_AUDIT.md)、[最新整改复审](testing/M1.2_REAUDIT.md)；五表Schema、初始Migration、CHECK/部分索引、两库真实迁移/连接、40项数据库检查及完整build/typecheck通过；设计差异与跨行约束责任保留 |
-| M1.3 Seed 数据初始化 | **范围已批准、设计已归档；实施未启动（0/22）** | [最终精简交付清单 V1.0](milestones/M1.3_DELIVERY_CHECKLIST.md)；商品维度增量迁移、PAID 演示数据与核心校验为后续实施范围，固定种子 20261115；本次只归档，不执行 Seed 或迁移。REQ / ENG 全部 Deferred |
+| M1.3 Seed 数据初始化 | **范围已批准、设计已归档；实施未启动（0/22）** | [最终精简交付清单 V1.0](milestones/M1.3_DELIVERY_CHECKLIST.md)；商品维度增量迁移、PAID 演示数据与核心校验为后续实施范围，固定种子 20261115；D01～D11 已于 2026-11-17 批准并归档，本次不执行 Seed 或迁移。REQ / ENG 全部 Deferred |
 
 以下保留M0.3归档时的历史状态；M1.1/M1.2的新增授权与实际运行结果见后文，当前状态以上表为准。
 不推测 M0.3 以外的正式排期或交付日期。M0.2 的规模数字为目标，不是硬性条数验收条件。当前没有数据库、生成数据或产品测试执行记录。
@@ -129,4 +129,4 @@ M1.3继续未启动；用户确认READY之前不进入下一里程碑，本次�
 
 完成标准为 Schema Ready、Data Ready、Analysis Ready、Developer Ready 和 Milestone Ready，均以精简清单和真实证据为准，当前全部待实施验证。S05 先核验下降前提，不保证数据必然下降。本次仅设计归档与实施准备，无 Seed、迁移、数据库初始化或业务工具 / Agent 实施；上文“等待设计授权”等为历史状态。
 
-冻结参数及与旧记录的差异见 [M1.3 Seed 设计](architecture/M1.3_SEED_DESIGN.md)，交接入口见 [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md)。时间范围为 [2024-11-01 00:00:00+08:00, 2026-11-15 20:00:00+08:00)，未生成任何数据。具体产品字典已于 2026-11-16 按 Main 批准的 [Product Dictionary V2.0](architecture/PRODUCT_DICTIONARY_V2.md)完整归档，含 50 行稳定编码、固定模拟 CNY 价格及仅用于 Seed 配置的 sales_unit；未明确的其他细节仍待设计。仅文档归档，M1.3 仍为实施未启动、0/22。
+冻结参数及与旧记录的差异见 [M1.3 Seed 设计](architecture/M1.3_SEED_DESIGN.md)，交接入口见 [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md)。时间范围为 [2024-11-01 00:00:00+08:00, 2026-11-15 20:00:00+08:00)，未生成任何数据。具体产品字典已于 2026-11-16 按 Main 批准的 [Product Dictionary V2.0](architecture/PRODUCT_DICTIONARY_V2.md)完整归档，含 50 行稳定编码、固定模拟 CNY 价格及仅用于 Seed 配置的 sales_unit；Main 已于 2026-11-17 通过 M1.3-DESIGN-ARCHIVE-01 批准 D01～D11 并统一归档至 Seed 设计，D08 明确沿用字典英文品类编码。月订单对象键连接格式等实施级事项见 Seed 设计第 8 节；不再将已决抽样、字段和验收规格列为待设计。仅文档归档，M1.3 仍为实施未启动、0/22。

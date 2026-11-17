@@ -1,8 +1,8 @@
 # Enterprise Analytics Agent 文档索引
 
-更新日期：2026-11-16（Asia/Shanghai）。本目录记录产品、业务、数据库设计及工程实施证据；设计冻结与运行验证分开记录。M1.2 工程阶段正式关闭，状态为 **Engineering READY / Learning Pending**，关闭依据见[阶段归档第 8 节](milestones/M1.2_ARCHIVE.md#8-正式工程关闭2026-11-15)；M1.3 范围已批准、精简设计已归档，实施未启动；本次不执行 Seed 或迁移。
+更新日期：2026-11-17（Asia/Shanghai）。本目录记录产品、业务、数据库设计及工程实施证据；设计冻结与运行验证分开记录。M1.2 工程阶段正式关闭，状态为 **Engineering READY / Learning Pending**，关闭依据见[阶段归档第 8 节](milestones/M1.2_ARCHIVE.md#8-正式工程关闭2026-11-15)；M1.3 范围及 D01～D11 已批准并归档，实施未启动；本次不执行 Seed 或迁移。
 
-跨 Thread 项目入口：[PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md)。详细冻结参数与冲突核对见 [M1.3 Seed 设计](architecture/M1.3_SEED_DESIGN.md)，其中第 8 节单独列出待设计参数。
+跨 Thread 项目入口：[PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md)。详细冻结参数与冲突核对见 [M1.3 Seed 设计](architecture/M1.3_SEED_DESIGN.md)，其中第 8 节保留月订单对象键连接格式等实施级确认项，不再将 D01～D11 列为待决策。
 
 ## 阅读入口
 
@@ -20,7 +20,7 @@
 | [M1.3 精简交付清单 V1.0](milestones/M1.3_DELIVERY_CHECKLIST.md) | 已批准设计归档，0/22 项；实施未启动，Deferred 不进入 M1.3 |
 | [项目管理机制 V1.1](engineering/PROJECT_MANAGEMENT.md) | Delivery Roadmap、两个 Backlog 与明确确认后准入规则 |
 | [AI Collaboration Protocol V1.0](engineering/AI_COLLABORATION_PROTOCOL.md) | Main / Work 职责、Task Contract、Git 权威事实来源与 Delivery Report |
-| [M1.3 Seed 冻结设计](architecture/M1.3_SEED_DESIGN.md) | 冻结参数、历史差异与第 8 节待设计资料 |
+| [M1.3 Seed 冻结设计](architecture/M1.3_SEED_DESIGN.md) | D01～D11 冻结规格、历史差异及第 8 节实施级确认项 |
 | [Product Dictionary V2.0](architecture/PRODUCT_DICTIONARY_V2.md) | Main 已批准的 50 行固定商品、稳定编码、模拟 CNY 价格与仅用于 Seed 配置的 sales_unit；震旦 A10 / A20 |
 | [Product Backlog](product/PRODUCT_BACKLOG.md) | REQ-001～007，全部 Deferred |
 | [Engineering Backlog](engineering/ENGINEERING_BACKLOG.md) | ENG-001～008，全部 Deferred；保留 M1.3 基本正确性要求 |
@@ -240,3 +240,7 @@ M1.1复盘已由用户检查，本次保留其原文；M1.2复盘待用户审核
 ## Product Dictionary V2.0 归档（2026-11-16）
 
 依据本次用户提供的完整权威数据，归档 [Product Dictionary V2.0](architecture/PRODUCT_DICTIONARY_V2.md)：4 类、8 品牌、16 系列、50 商品，按原顺序为每品牌连续编码，固定模拟人民币单价与销售单位。Seed 设计中的商品字典缺口已补齐；此前“尚未冻结”保留为历史状态，当前以字典及更新后的 Seed 设计为准。sales_unit 仅 Seed 配置，不新增数据库列；本次仅文档改动，未实施 Seed 或迁移，M1.3 仍为 0/22，其他待设计与 Deferred 项不变。
+
+## M1.3 D01～D11 统一设计归档（2026-11-17）
+
+依据 M1.3-DESIGN-ARCHIVE-01 及 Main 对 D08 英文品类编码的补充确认，更新 Seed 设计、精简交付清单及当前入口，闭合已批准的标识、随机流、画像、数量、时间、字段和验收规格。仅月订单对象键连接格式待 Main 确认，随机数消费及运行版本在实现中固定；正式独立预期待实际生成后核算。商品字典、历史冻结文档及 Delivery Report 原文不变；M1.3 仍为实施未启动、0/22，REQ / ENG 全部 Deferred。未执行 Seed、迁移或数据库操作。
