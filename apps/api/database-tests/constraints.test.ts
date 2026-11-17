@@ -24,7 +24,7 @@ test('PostgreSQL constraints and documented cross-row boundaries', async t => {
     await db.$transaction(async tx => {
       const region = await tx.region.create({ data: { code: prefix, name: prefix } });
       const customer = await tx.customer.create({ data: { code: prefix, name: 'Customer', regionId: region.id } });
-      const product = await tx.product.create({ data: { code: prefix, name: 'Product' } });
+      const product = await tx.product.create({ data: { code: prefix, name: 'Product', category: 'ELECTRONICS', brand: 'Test', series: 'Test' } });
       const createdAt = new Date('2026-01-01T00:00:00.123Z');
       const paidAt = new Date('2026-01-01T00:00:01.456Z');
       const order = await tx.salesOrder.create({ data: {
@@ -86,7 +86,7 @@ test('PostgreSQL constraints and documented cross-row boundaries', async t => {
         ['unique region code', Prisma.sql`INSERT INTO regions(code,name) VALUES(${prefix},${prefix + '-other'})`],
         ['unique region name', Prisma.sql`INSERT INTO regions(code,name) VALUES(${prefix + '-other'},${prefix})`],
         ['unique customer code', Prisma.sql`INSERT INTO customers(code,name,region_id) VALUES(${prefix},'Other',${region.id})`],
-        ['unique product code', Prisma.sql`INSERT INTO products(code,name) VALUES(${prefix},'Other')`],
+        ['unique product code', Prisma.sql`INSERT INTO products(code,name,category,brand,series) VALUES(${prefix},'Other','ELECTRONICS','Test','Test')`],
         ['unique order number', Prisma.sql`INSERT INTO sales_orders(order_no,customer_id,region_id,paid_amount) VALUES(${prefix},${customer.id},${region.id},0)`],
       ] as const) await reject(name, sql, '23505');
       await reject('NOT NULL paid amount', Prisma.sql`UPDATE sales_orders SET paid_amount=NULL WHERE id=${order.id}`, '23502');
@@ -134,7 +134,7 @@ test('PostgreSQL constraints and documented cross-row boundaries', async t => {
           SELECT table_name,column_name,data_type,column_default,numeric_precision,numeric_scale,datetime_precision
           FROM information_schema.columns WHERE table_schema=current_schema()
           AND table_name IN ('regions','customers','products','sales_orders','sales_order_items')`;
-        assert.equal(columns.length,24);
+        assert.equal(columns.length,27);
         for (const c of columns) {
           if (c.column_name==='id') { assert.equal(c.data_type,'bigint'); assert.match(c.column_default!,/nextval/); }
           if (c.column_name.endsWith('_id')) assert.equal(c.data_type,'bigint');

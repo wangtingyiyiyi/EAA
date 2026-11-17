@@ -1,0 +1,452 @@
+[
+  {
+    "code": "ELE-LEN-001",
+    "category": "ELECTRONICS",
+    "brand": "联想",
+    "series": "ThinkPad E",
+    "name": "E14 商务笔记本",
+    "price": "5299.00",
+    "sales_unit": "台"
+  },
+  {
+    "code": "ELE-LEN-002",
+    "category": "ELECTRONICS",
+    "brand": "联想",
+    "series": "ThinkPad E",
+    "name": "E16 商务笔记本",
+    "price": "5999.00",
+    "sales_unit": "台"
+  },
+  {
+    "code": "ELE-LEN-003",
+    "category": "ELECTRONICS",
+    "brand": "联想",
+    "series": "ThinkPad E",
+    "name": "E14 高配商务笔记本",
+    "price": "6799.00",
+    "sales_unit": "台"
+  },
+  {
+    "code": "ELE-LEN-004",
+    "category": "ELECTRONICS",
+    "brand": "联想",
+    "series": "ThinkPad E",
+    "name": "E16 高配商务笔记本",
+    "price": "7499.00",
+    "sales_unit": "台"
+  },
+  {
+    "code": "ELE-LEN-005",
+    "category": "ELECTRONICS",
+    "brand": "联想",
+    "series": "ThinkBook 14",
+    "name": "轻薄办公笔记本",
+    "price": "4499.00",
+    "sales_unit": "台"
+  },
+  {
+    "code": "ELE-LEN-006",
+    "category": "ELECTRONICS",
+    "brand": "联想",
+    "series": "ThinkBook 14",
+    "name": "商务办公笔记本",
+    "price": "4999.00",
+    "sales_unit": "台"
+  },
+  {
+    "code": "ELE-LEN-007",
+    "category": "ELECTRONICS",
+    "brand": "联想",
+    "series": "ThinkBook 14",
+    "name": "高性能办公笔记本",
+    "price": "5699.00",
+    "sales_unit": "台"
+  },
+  {
+    "code": "ELE-LEN-008",
+    "category": "ELECTRONICS",
+    "brand": "联想",
+    "series": "ThinkBook 14",
+    "name": "高配办公笔记本",
+    "price": "6299.00",
+    "sales_unit": "台"
+  },
+  {
+    "code": "ELE-LOG-001",
+    "category": "ELECTRONICS",
+    "brand": "罗技",
+    "series": "MX Master",
+    "name": "无线办公鼠标",
+    "price": "599.00",
+    "sales_unit": "个"
+  },
+  {
+    "code": "ELE-LOG-002",
+    "category": "ELECTRONICS",
+    "brand": "罗技",
+    "series": "MX Master",
+    "name": "高精度无线鼠标",
+    "price": "699.00",
+    "sales_unit": "个"
+  },
+  {
+    "code": "ELE-LOG-003",
+    "category": "ELECTRONICS",
+    "brand": "罗技",
+    "series": "MX Master",
+    "name": "商务无线鼠标",
+    "price": "799.00",
+    "sales_unit": "个"
+  },
+  {
+    "code": "ELE-LOG-004",
+    "category": "ELECTRONICS",
+    "brand": "罗技",
+    "series": "MX Master",
+    "name": "多设备无线鼠标",
+    "price": "899.00",
+    "sales_unit": "个"
+  },
+  {
+    "code": "ELE-LOG-005",
+    "category": "ELECTRONICS",
+    "brand": "罗技",
+    "series": "Ergo",
+    "name": "人体工学无线鼠标",
+    "price": "399.00",
+    "sales_unit": "个"
+  },
+  {
+    "code": "ELE-LOG-006",
+    "category": "ELECTRONICS",
+    "brand": "罗技",
+    "series": "Ergo",
+    "name": "垂直人体工学鼠标",
+    "price": "499.00",
+    "sales_unit": "个"
+  },
+  {
+    "code": "ELE-LOG-007",
+    "category": "ELECTRONICS",
+    "brand": "罗技",
+    "series": "Ergo",
+    "name": "轨迹球无线鼠标",
+    "price": "599.00",
+    "sales_unit": "个"
+  },
+  {
+    "code": "ELE-LOG-008",
+    "category": "ELECTRONICS",
+    "brand": "罗技",
+    "series": "Ergo",
+    "name": "高级人体工学鼠标",
+    "price": "699.00",
+    "sales_unit": "个"
+  },
+  {
+    "code": "OFF-DEL-001",
+    "category": "OFFICE_SUPPLIES",
+    "brand": "得力",
+    "series": "莱茵河",
+    "name": "A4 70g 复印纸",
+    "price": "28.00",
+    "sales_unit": "包"
+  },
+  {
+    "code": "OFF-DEL-002",
+    "category": "OFFICE_SUPPLIES",
+    "brand": "得力",
+    "series": "莱茵河",
+    "name": "A4 80g 复印纸",
+    "price": "35.00",
+    "sales_unit": "包"
+  },
+  {
+    "code": "OFF-DEL-003",
+    "category": "OFFICE_SUPPLIES",
+    "brand": "得力",
+    "series": "莱茵河",
+    "name": "A3 70g 复印纸",
+    "price": "49.00",
+    "sales_unit": "包"
+  },
+  {
+    "code": "OFF-DEL-004",
+    "category": "OFFICE_SUPPLIES",
+    "brand": "得力",
+    "series": "莱茵河",
+    "name": "A3 80g 复印纸",
+    "price": "59.00",
+    "sales_unit": "包"
+  },
+  {
+    "code": "OFF-DEL-005",
+    "category": "OFFICE_SUPPLIES",
+    "brand": "得力",
+    "series": "金佳铂",
+    "name": "A4 70g 复印纸",
+    "price": "32.00",
+    "sales_unit": "包"
+  },
+  {
+    "code": "OFF-DEL-006",
+    "category": "OFFICE_SUPPLIES",
+    "brand": "得力",
+    "series": "金佳铂",
+    "name": "A4 80g 复印纸",
+    "price": "39.00",
+    "sales_unit": "包"
+  },
+  {
+    "code": "OFF-DEL-007",
+    "category": "OFFICE_SUPPLIES",
+    "brand": "得力",
+    "series": "金佳铂",
+    "name": "A3 80g 复印纸",
+    "price": "65.00",
+    "sales_unit": "包"
+  },
+  {
+    "code": "OFF-MG-001",
+    "category": "OFFICE_SUPPLIES",
+    "brand": "晨光",
+    "series": "孔庙祈福",
+    "name": "中性笔 12 支装",
+    "price": "36.00",
+    "sales_unit": "盒"
+  },
+  {
+    "code": "OFF-MG-002",
+    "category": "OFFICE_SUPPLIES",
+    "brand": "晨光",
+    "series": "孔庙祈福",
+    "name": "按动中性笔 12 支装",
+    "price": "42.00",
+    "sales_unit": "盒"
+  },
+  {
+    "code": "OFF-MG-003",
+    "category": "OFFICE_SUPPLIES",
+    "brand": "晨光",
+    "series": "孔庙祈福",
+    "name": "文具礼盒",
+    "price": "89.00",
+    "sales_unit": "盒"
+  },
+  {
+    "code": "OFF-MG-004",
+    "category": "OFFICE_SUPPLIES",
+    "brand": "晨光",
+    "series": "孔庙祈福",
+    "name": "笔记本套装",
+    "price": "59.00",
+    "sales_unit": "套"
+  },
+  {
+    "code": "OFF-MG-005",
+    "category": "OFFICE_SUPPLIES",
+    "brand": "晨光",
+    "series": "大馥大桂",
+    "name": "中性笔 12 支装",
+    "price": "39.00",
+    "sales_unit": "盒"
+  },
+  {
+    "code": "OFF-MG-006",
+    "category": "OFFICE_SUPPLIES",
+    "brand": "晨光",
+    "series": "大馥大桂",
+    "name": "笔记本套装",
+    "price": "69.00",
+    "sales_unit": "套"
+  },
+  {
+    "code": "OFF-MG-007",
+    "category": "OFFICE_SUPPLIES",
+    "brand": "晨光",
+    "series": "大馥大桂",
+    "name": "文具礼盒",
+    "price": "99.00",
+    "sales_unit": "盒"
+  },
+  {
+    "code": "CON-VIN-001",
+    "category": "CONSUMABLES",
+    "brand": "维达",
+    "series": "超韧",
+    "name": "3 层抽纸 6 包装",
+    "price": "29.00",
+    "sales_unit": "提"
+  },
+  {
+    "code": "CON-VIN-002",
+    "category": "CONSUMABLES",
+    "brand": "维达",
+    "series": "超韧",
+    "name": "4 层抽纸 6 包装",
+    "price": "35.00",
+    "sales_unit": "提"
+  },
+  {
+    "code": "CON-VIN-003",
+    "category": "CONSUMABLES",
+    "brand": "维达",
+    "series": "超韧",
+    "name": "4 层卷纸 12 卷装",
+    "price": "39.00",
+    "sales_unit": "提"
+  },
+  {
+    "code": "CON-VIN-004",
+    "category": "CONSUMABLES",
+    "brand": "维达",
+    "series": "蓝色经典",
+    "name": "3 层抽纸 6 包装",
+    "price": "25.00",
+    "sales_unit": "提"
+  },
+  {
+    "code": "CON-VIN-005",
+    "category": "CONSUMABLES",
+    "brand": "维达",
+    "series": "蓝色经典",
+    "name": "3 层卷纸 10 卷装",
+    "price": "32.00",
+    "sales_unit": "提"
+  },
+  {
+    "code": "CON-VIN-006",
+    "category": "CONSUMABLES",
+    "brand": "维达",
+    "series": "蓝色经典",
+    "name": "4 层卷纸 12 卷装",
+    "price": "42.00",
+    "sales_unit": "提"
+  },
+  {
+    "code": "CON-BRE-001",
+    "category": "CONSUMABLES",
+    "brand": "清风",
+    "series": "原木",
+    "name": "3 层抽纸 6 包装",
+    "price": "26.00",
+    "sales_unit": "提"
+  },
+  {
+    "code": "CON-BRE-002",
+    "category": "CONSUMABLES",
+    "brand": "清风",
+    "series": "原木",
+    "name": "3 层卷纸 10 卷装",
+    "price": "30.00",
+    "sales_unit": "提"
+  },
+  {
+    "code": "CON-BRE-003",
+    "category": "CONSUMABLES",
+    "brand": "清风",
+    "series": "原木",
+    "name": "商用抽纸 12 包装",
+    "price": "59.00",
+    "sales_unit": "箱"
+  },
+  {
+    "code": "CON-BRE-004",
+    "category": "CONSUMABLES",
+    "brand": "清风",
+    "series": "金装",
+    "name": "4 层抽纸 6 包装",
+    "price": "35.00",
+    "sales_unit": "提"
+  },
+  {
+    "code": "CON-BRE-005",
+    "category": "CONSUMABLES",
+    "brand": "清风",
+    "series": "金装",
+    "name": "4 层卷纸 12 卷装",
+    "price": "45.00",
+    "sales_unit": "提"
+  },
+  {
+    "code": "CON-BRE-006",
+    "category": "CONSUMABLES",
+    "brand": "清风",
+    "series": "金装",
+    "name": "商用抽纸 12 包装",
+    "price": "79.00",
+    "sales_unit": "箱"
+  },
+  {
+    "code": "FUR-IKE-001",
+    "category": "FURNITURE",
+    "brand": "宜家",
+    "series": "MICKE 米克",
+    "name": "小型办公桌",
+    "price": "499.00",
+    "sales_unit": "件"
+  },
+  {
+    "code": "FUR-IKE-002",
+    "category": "FURNITURE",
+    "brand": "宜家",
+    "series": "MICKE 米克",
+    "name": "双抽屉办公桌",
+    "price": "799.00",
+    "sales_unit": "件"
+  },
+  {
+    "code": "FUR-IKE-003",
+    "category": "FURNITURE",
+    "brand": "宜家",
+    "series": "MITTZON 米特丛",
+    "name": "标准办公桌",
+    "price": "1299.00",
+    "sales_unit": "件"
+  },
+  {
+    "code": "FUR-IKE-004",
+    "category": "FURNITURE",
+    "brand": "宜家",
+    "series": "MITTZON 米特丛",
+    "name": "升降办公桌",
+    "price": "2499.00",
+    "sales_unit": "件"
+  },
+  {
+    "code": "FUR-AUR-001",
+    "category": "FURNITURE",
+    "brand": "震旦",
+    "series": "A10",
+    "name": "中背办公椅",
+    "price": "899.00",
+    "sales_unit": "件"
+  },
+  {
+    "code": "FUR-AUR-002",
+    "category": "FURNITURE",
+    "brand": "震旦",
+    "series": "A10",
+    "name": "高背办公椅",
+    "price": "1299.00",
+    "sales_unit": "件"
+  },
+  {
+    "code": "FUR-AUR-003",
+    "category": "FURNITURE",
+    "brand": "震旦",
+    "series": "A20",
+    "name": "标准办公椅",
+    "price": "1099.00",
+    "sales_unit": "件"
+  },
+  {
+    "code": "FUR-AUR-004",
+    "category": "FURNITURE",
+    "brand": "震旦",
+    "series": "A20",
+    "name": "高背办公椅",
+    "price": "1599.00",
+    "sales_unit": "件"
+  }
+]

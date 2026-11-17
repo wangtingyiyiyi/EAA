@@ -24,7 +24,14 @@
     "db:status": "node scripts/database.mjs status",
     "db:check": "node scripts/database.mjs check",
     "db:test": "node scripts/database.mjs test",
-    "test:env": "node --test scripts/tests/environment.test.mjs"
+    "test:env": "node --test scripts/tests/environment.test.mjs",
+    "seed:preflight": "node scripts/seed/run.mjs preflight",
+    "seed:migrate": "node scripts/seed/run.mjs migrate",
+    "seed:apply": "node scripts/seed/run.mjs apply",
+    "seed:verify": "node scripts/seed/run.mjs verify",
+    "seed:test": "node --test scripts/seed/*.test.mjs",
+    "seed:test:python": "apps/agent/.venv/bin/python -m unittest discover -s scripts/seed -p \"test_*.py\"",
+    "seed:test:database": "node --test scripts/seed/database-tests.mjs"
   },
   "devDependencies": {
     "dotenv": "^17.2.0",
