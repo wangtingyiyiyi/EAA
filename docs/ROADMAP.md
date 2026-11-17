@@ -9,7 +9,7 @@
 | M0.3 数据库设计 V1.0 | **已冻结，最终设计验收通过** | [数据库设计](architecture/DATABASE_DESIGN.md)、[ER 图](architecture/ER_DIAGRAM.md)、[查询与索引](architecture/QUERY_AND_INDEX_DESIGN.md)、[ADR-002](decisions/ADR-002-database-design.md)；五表/关系/约束、四场景查询、索引与 Prisma/DTO/Node 边界已归档；该行记录设计冻结，数据库落地与验证见M1.2，分析工具与产品验证仍未完成 |
 | M1.1 Monorepo 与本地开发环境 | **已验收、已归档（工程范围）** | [阶段归档](milestones/M1.1_ARCHIVE.md)； pnpm workspace、三应用/共享包、实际依赖安装与锁文件、build/typecheck、Node 5 项测试、pytest 2 项、真实健康链路与浏览器检查均通过；见 [验证记录](testing/M1.1_VERIFICATION.md)。该阶段当时仅预留PostgreSQL/Prisma/DeepSeek；数据库后续交付见M1.2 |
 | M1.2 PostgreSQL / Prisma 数据库基线 V1.0 | **工程阶段已关闭；Engineering READY / Learning Pending** | [阶段归档](milestones/M1.2_ARCHIVE.md)、[实测记录](testing/M1.2_VERIFICATION.md)、[首轮独立审计](testing/M1.2_INDEPENDENT_AUDIT.md)、[最新整改复审](testing/M1.2_REAUDIT.md)；五表Schema、初始Migration、CHECK/部分索引、两库真实迁移/连接、40项数据库检查及完整build/typecheck通过；设计差异与跨行约束责任保留 |
-| M1.3 Seed 数据初始化 | **实施与独立验证完成，待 Main 最终验收（21/22）** | [交付报告](testing/M1.3_DELIVERY_REPORT.md)、[清单](milestones/M1.3_DELIVERY_CHECKLIST.md)；两库增量迁移、开发库正式 Seed（10,588 单 / 28,169 明细）、独立整数分与 SQL 验证、统计诊断已完成。E04 的 Data Ready 确认保留给 Main，不关闭里程碑；REQ / ENG 全部 Deferred |
+| M1.3 Seed 数据初始化 | **数据交付已验收 / Data Ready（22/22）；收尾归档待 Main 核对后正式关闭** | [验收归档](milestones/M1.3_ARCHIVE.md)、[清单](milestones/M1.3_DELIVERY_CHECKLIST.md)、[复盘](retrospectives/M1.3_RETROSPECTIVE.md)；Main 已接受独立审计与非阻塞风险，E04 已确认；两个 Backlog 已逐项复核，REQ / ENG 仍全 Deferred。个人学习待自评、未验证，下一阶段未获授权 |
 
 以下保留M0.3归档时的历史状态；M1.1/M1.2的新增授权与实际运行结果见后文，当前状态以上表为准。
 不推测 M0.3 以外的正式排期或交付日期。M0.2 的规模数字为目标，不是硬性条数验收条件。当前没有数据库、生成数据或产品测试执行记录。
@@ -134,3 +134,9 @@ M1.3继续未启动；用户确认READY之前不进入下一里程碑，本次�
 ## M1.3 Seed 实施证据交付（2026-11-17）
 
 按 M1.3-SEED-IMPLEMENT-01 授权完成代码、迁移、测试、正式初始化与独立核算；基线 main `4cb75392af7ca667b13b996fa4db04cb75fa86ee`，实现 `7deb3135d24051e49cf950fd2ff9b0693d75580b`。见[交付报告](testing/M1.3_DELIVERY_REPORT.md)和[使用说明](development/M1.3_SEED.md)。当前仅记录实施与证据，不宣告 Data Ready 或 Main 验收通过；前文未实施状态保留历史语境，Deferred 与下一里程碑未启动。
+
+## M1.3 Data Ready 批准与归档待核对（2026-11-17）
+
+Main Decision — M1.3 Data Ready Acceptance：**APPROVED**。Main 接受 M1.3-FINAL-ACCEPTANCE-01，确认数据交付及 Data Ready；5 / 200 / 50 / 10,588 / 28,169，销售额 ¥66,785,233.00。E04 已确认，清单 22/22；客单价软目标、S05 无下降及本地日志限制为已接受非阻塞风险。
+
+[验收归档](milestones/M1.3_ARCHIVE.md)及[九章复盘](retrospectives/M1.3_RETROSPECTIVE.md)记录批准、证据与两个待办池逐项检查。REQ-001～007、ENG-001～008 均 Deferred；不把字段或局部测试记作完整未来能力。正式关闭须由 Main 核对本次归档；本轮不接触数据库，不改动正式数据，不启动下一里程碑。前文待确认状态保留原交付时点语境。

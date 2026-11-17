@@ -1,10 +1,10 @@
 # Enterprise Analytics Agent
 
 M1.1工程骨架与M1.2数据库基线均已验收、归档。已冻结的M0设计见[文档索引](docs/README.md)。
-现已交付服务健康链路、PostgreSQL五表、Prisma Schema/Client与初始迁移；M1.3 Seed 已实施并完成独立验证，待 Main 最终验收；不自行标记 Data Ready。
+现已交付服务健康链路、PostgreSQL五表、Prisma Schema/Client与初始迁移；M1.3 Seed 已获 Main 批准 **Data Ready**；收尾归档待 Main 核对后正式关闭，见[验收归档](docs/milestones/M1.3_ARCHIVE.md)。
 
 - [Product Dictionary V2.0](docs/architecture/PRODUCT_DICTIONARY_V2.md)：50 行商品、固定模拟人民币价格、稳定编码与仅用于 Seed 配置的销售单位；已按冻结字典完成初始化，见 M1.3 交付报告。
-- [M1.3 精简交付清单 V1.0](docs/milestones/M1.3_DELIVERY_CHECKLIST.md)：21/22 项有实施证据，E04 的 Data Ready 确认待 Main；REQ / ENG 均 Deferred。
+- [M1.3 精简交付清单 V1.0](docs/milestones/M1.3_DELIVERY_CHECKLIST.md)：22/22 项完成，E04 已获 Main 确认；REQ / ENG 复核后均 Deferred。
 - [M1.3 执行说明](docs/development/M1.3_SEED.md) / [交付报告](docs/testing/M1.3_DELIVERY_REPORT.md)：正式 Seed、独立验证与统计诊断。
 - [项目管理机制 V1.1](docs/engineering/PROJECT_MANAGEMENT.md)：Delivery Roadmap 与两个 Backlog 的维护和准入规则。
 - [AI Collaboration Protocol V1.0](docs/engineering/AI_COLLABORATION_PROTOCOL.md)：Main / Work 职责、Task Contract、权威事实来源与 Delivery Report。
@@ -152,3 +152,7 @@ M1.2已验收、已归档；M1.3未启动，业务实现与设计缺口仍以已
 ## M1.3 范围归档（2026-11-16）
 
 当前 M1.3 状态为范围已批准、设计已归档、实施未启动；上文既往“M1.3未启动”为历史工程状态。保留冻结核心业务规则，本次只归档精简交付清单、管理机制与 REQ-001～007 / ENG-001～008。Deferred 不进入 M1.3；本次未修改 Schema、执行迁移或 Seed，未确认 Data Ready。
+
+## M1.3 Data Ready 验收（2026-11-17）
+
+Main 已接受独立验收并批准数据交付；[验收归档](docs/milestones/M1.3_ARCHIVE.md)与[九章复盘](docs/retrospectives/M1.3_RETROSPECTIVE.md)记录证据、保留风险和两个 Backlog 的检查结果。前文未启动等保留历史语境。当前正式数据不得重新生成或调整；本轮仅文档归档，正式关闭待 Main 核对，不启动后续开发。

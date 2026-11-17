@@ -1,6 +1,6 @@
 # Enterprise Analytics Agent 文档索引
 
-更新日期：2026-11-17（Asia/Shanghai）。本目录记录产品、业务、数据库设计及工程实施证据；设计冻结与运行验证分开记录。M1.2 工程阶段正式关闭，状态为 **Engineering READY / Learning Pending**，关闭依据见[阶段归档第 8 节](milestones/M1.2_ARCHIVE.md#8-正式工程关闭2026-11-15)；M1.3 范围及 D01～D11 已批准并归档，实施未启动；本次不执行 Seed 或迁移。
+更新日期：2026-11-17（Asia/Shanghai）。本目录记录产品、业务、数据库设计及工程实施证据；设计冻结与运行验证分开记录。M1.2 工程阶段正式关闭，状态为 **Engineering READY / Learning Pending**，关闭依据见[阶段归档第 8 节](milestones/M1.2_ARCHIVE.md#8-正式工程关闭2026-11-15)；M1.3 数据交付已获 Main 批准 **Data Ready（22/22）**，见[验收归档](milestones/M1.3_ARCHIVE.md)；复盘及 Backlog 检查已记录，收尾归档待 Main 核对后正式关闭。本轮不执行 Seed、迁移或数据库操作。
 
 跨 Thread 项目入口：[PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md)。详细冻结参数与冲突核对见 [M1.3 Seed 设计](architecture/M1.3_SEED_DESIGN.md)，其中第 8 节保留运行版本、随机数消费等实施阶段事项，不再将 D01～D11 列为待决策。
 
@@ -17,14 +17,16 @@
 | [ER 图 M0.3 V1.0](architecture/ER_DIAGRAM.md) | 五表、五条 1:N 与必填外键；含 Mermaid ER 图 |
 | [查询与索引 M0.3 V1.0](architecture/QUERY_AND_INDEX_DESIGN.md) | S01/S02/S03/S05、PAID 部分索引、关联索引与受控 Node 工具 |
 | [ADR-002](decisions/ADR-002-database-design.md) | 数据库冻结决策、方案取舍与实施边界 |
-| [M1.3 精简交付清单 V1.0](milestones/M1.3_DELIVERY_CHECKLIST.md) | 已批准设计归档，0/22 项；实施未启动，Deferred 不进入 M1.3 |
+| [M1.3 精简交付清单 V1.0](milestones/M1.3_DELIVERY_CHECKLIST.md) | 22/22 项完成；E04 的 Data Ready 已由 Main 确认，收尾归档待核对 |
 | [项目管理机制 V1.1](engineering/PROJECT_MANAGEMENT.md) | Delivery Roadmap、两个 Backlog 与明确确认后准入规则 |
 | [AI Collaboration Protocol V1.0](engineering/AI_COLLABORATION_PROTOCOL.md) | Main / Work 职责、Task Contract、Git 权威事实来源与 Delivery Report |
+| [M1.3 验收归档](milestones/M1.3_ARCHIVE.md) | Main Data Ready 批准、审计摘要及保留风险；正式关闭待核对 |
+| [M1.3 九章复盘](retrospectives/M1.3_RETROSPECTIVE.md) | 工程事实、学习材料、能力待自评及 REQ / ENG 逐项复核 |
 | [M1.3 Seed 冻结设计](architecture/M1.3_SEED_DESIGN.md) | D01～D11 冻结规格、历史差异及第 8 节实施级确认项 |
 | [Product Dictionary V2.0](architecture/PRODUCT_DICTIONARY_V2.md) | Main 已批准的 50 行固定商品、稳定编码、模拟 CNY 价格与仅用于 Seed 配置的 sales_unit；震旦 A10 / A20 |
 | [Product Backlog](product/PRODUCT_BACKLOG.md) | REQ-001～007，全部 Deferred |
 | [Engineering Backlog](engineering/ENGINEERING_BACKLOG.md) | ENG-001～008，全部 Deferred；保留 M1.3 基本正确性要求 |
-| [项目里程碑](ROADMAP.md) | M0.1/M0.2/M0.3 设计冻结；M1.1/M1.2 已验收、已归档；M1.3 设计已归档、实施未启动 |
+| [项目里程碑](ROADMAP.md) | M0 设计冻结；M1.1/M1.2 已验收归档；M1.3 Data Ready 已批准，收尾归档待 Main 核对 |
 | [M1.1 工程验证记录](testing/M1.1_VERIFICATION.md) | Monorepo 交付、依赖版本、运行证据、环境限制及变更清单 |
 | [M1.1 V1.0 阶段归档](milestones/M1.1_ARCHIVE.md) | 已验收、已归档的统一入口；基线、证据、范围和限制 |
 | [M1.2 V1.0 阶段归档](milestones/M1.2_ARCHIVE.md) | 工程阶段已关闭，Engineering READY / Learning Pending：实现、审计、复盘、原始证据与固定提交入口 |
@@ -244,3 +246,9 @@ M1.1复盘已由用户检查，本次保留其原文；M1.2复盘待用户审核
 ## M1.3 D01～D11 统一设计归档（2026-11-17）
 
 依据 M1.3-DESIGN-ARCHIVE-01 及 Main 对 D08 英文品类编码的补充确认，更新 Seed 设计、精简交付清单及当前入口，闭合已批准的标识、随机流、画像、数量、时间、字段和验收规格。月订单对象键已通过 M1.3-D02-KEY-ARCHIVE-02 补充冻结；随机数消费及运行版本在实现中固定；正式独立预期待实际生成后核算。商品字典、历史冻结文档及 Delivery Report 原文不变；M1.3 仍为实施未启动、0/22，REQ / ENG 全部 Deferred。未执行 Seed、迁移或数据库操作。
+
+## M1.3 Data Ready 验收归档（2026-11-17）
+
+Main 已接受 M1.3-FINAL-ACCEPTANCE-01，正式批准数据交付及 Data Ready；[验收归档](milestones/M1.3_ARCHIVE.md)保留批准来源、工程 / 审计 / 学习状态的区别、规模和已接受风险。清单 22/22，E04 已确认；[复盘](retrospectives/M1.3_RETROSPECTIVE.md)按九章规范记录，逐项检查两个 Backlog，15 项仍全 Deferred。知识地图只增加既有编号关联，个人能力待自评、未验证。
+
+原实施报告、JSON、冻结设计与字典保持不变；其中 PENDING、21/22 等是历史快照，后续批准以验收归档为准。本轮只做文档与本地提交，不运行测试、Seed、迁移或数据库操作，不调整正式数据。M1.3 正式关闭仍待 Main 核对本次归档，下一阶段未启动。

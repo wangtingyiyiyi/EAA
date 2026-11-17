@@ -32,16 +32,16 @@
 | DB-01-01 | PostgreSQL 与关系型数据库 | 跨领域新知识 | FE-08-05 | 待自评 | L2 | M1.2 / [M1.2复盘](../retrospectives/M1.2_RETROSPECTIVE.md)（04/05/07/08章） | 待自评 |
 | DB-01-02 | Prisma ORM 与类型/运行时边界 | 跨领域新知识 | DB-01-01；FE-02-04 | 待自评 | L3 | M1.2 / [M1.2复盘](../retrospectives/M1.2_RETROSPECTIVE.md)（04/05/07/08章） | 待自评 |
 | DB-01-03 | Migration 与数据库结构演进 | 跨领域新知识 | DB-01-01；DB-01-02 | 待自评 | L3 | M1.2 / [M1.2复盘](../retrospectives/M1.2_RETROSPECTIVE.md)（04/05/07/08章） | 待自评 |
-| DB-02-01 | 事务、原子性与跨行一致性 | 跨领域新知识 | DB-01-01 | 待自评 | L3 | M1.2 / [M1.2复盘](../retrospectives/M1.2_RETROSPECTIVE.md)（04/05/07/08章） | 待自评 |
+| DB-02-01 | 事务、原子性与跨行一致性 | 跨领域新知识 | DB-01-01 | 待自评 | L3 | M1.2 / [M1.2复盘](../retrospectives/M1.2_RETROSPECTIVE.md)（04/05/07/08章）；[M1.3复盘](../retrospectives/M1.3_RETROSPECTIVE.md) | 待自评 |
 | DB-01-04 | 主键、外键、唯一键与引用动作 | 跨领域新知识 | DB-01-01 | 待自评 | L3 | M1.2 / [M1.2复盘](../retrospectives/M1.2_RETROSPECTIVE.md)（04/05/07章） | 待自评 |
 | DB-01-05 | NOT NULL、CHECK与支付状态规则 | 跨领域新知识 | DB-01-04 | 待自评 | L3 | M1.2 / [M1.2复盘](../retrospectives/M1.2_RETROSPECTIVE.md)（04/05/07章） | 待自评 |
-| DB-01-06 | BIGINT、NUMERIC与Decimal精度边界 | 跨领域新知识 | DB-01-01；FE-08-04 | 待自评 | L3 | M1.2 / [M1.2复盘](../retrospectives/M1.2_RETROSPECTIVE.md)（04/05/07章） | 待自评 |
+| DB-01-06 | BIGINT、NUMERIC与Decimal精度边界 | 跨领域新知识 | DB-01-01；FE-08-04 | 待自评 | L3 | M1.2 / [M1.2复盘](../retrospectives/M1.2_RETROSPECTIVE.md)（04/05/07章）；[M1.3复盘](../retrospectives/M1.3_RETROSPECTIVE.md) | 待自评 |
 | DB-01-07 | TIMESTAMPTZ与时间点/时区语义 | 跨领域新知识 | DB-01-01 | 待自评 | L2 | M1.2 / [M1.2复盘](../retrospectives/M1.2_RETROSPECTIVE.md)（04/05/07章） | 待自评 |
 | DB-01-08 | 部分索引与数据库系统目录 | 跨领域新知识 | DB-01-01；DB-01-04 | 待自评 | L2 | M1.2 / [M1.2复盘](../retrospectives/M1.2_RETROSPECTIVE.md)（04/05/07章） | 待自评 |
 | DB-02-02 | 保存点、SQLSTATE与测试回滚 | 跨领域新知识 | DB-02-01；DB-01-05 | 待自评 | L3 | M1.2 / [M1.2复盘](../retrospectives/M1.2_RETROSPECTIVE.md)（04/05/07章） | 待自评 |
 | AI-01-01 | 模型请求与工具调用边界 | 跨领域新知识 | BE-01-01；FE-05-01 | 待自评 | L2 | 待关联；不表示已实现 | 待自评 |
 | ENG-01-01 | Git 暂存、提交与并行协作 | 工程能力专业化 | FE-06-05 | 待自评 | L3 | M1.1 / [M1.1复盘](../retrospectives/M1.1_RETROSPECTIVE.md)；[M1.2复盘](../retrospectives/M1.2_RETROSPECTIVE.md) | 待自评 |
-| ENG-01-02 | 证据、工程验收与学习验收 | 工程能力专业化 | ENG-01-01 | 待自评 | L4 | M1.1 / [M1.1复盘](../retrospectives/M1.1_RETROSPECTIVE.md)；[M1.2复盘](../retrospectives/M1.2_RETROSPECTIVE.md) | 待自评 |
+| ENG-01-02 | 证据、工程验收与学习验收 | 工程能力专业化 | ENG-01-01 | 待自评 | L4 | M1.1 / [M1.1复盘](../retrospectives/M1.1_RETROSPECTIVE.md)；[M1.2复盘](../retrospectives/M1.2_RETROSPECTIVE.md)；[M1.3复盘](../retrospectives/M1.3_RETROSPECTIVE.md) | 待自评 |
 
 ## 练习与证据台账
 
@@ -75,3 +75,13 @@
 ## 2026-11-15：M1.2 复盘关联
 
 新增[M1.2复盘](../retrospectives/M1.2_RETROSPECTIVE.md)，关联DB-01-01/02/03、DB-02-01和ENG-01-01/02，保留M1.1关联；新登记DB-01-04～08与DB-02-02六个稳定编号，覆盖键、CHECK、金额、大整数、时间、部分索引及保存点测试。各项当前等级/学习状态仍待自评，未产生个人能力验证。前端相关入口由独立地图维护。本次不启动M1.3、不改代码或数据库、也不更改工程审计门禁。
+
+## 2026-11-17：M1.3 复盘关联
+
+关联[M1.3复盘](../retrospectives/M1.3_RETROSPECTIVE.md)第 04 / 05 / 07 / 08 章，复用既有编号 DB-01-06、DB-02-01、ENG-01-02，不新增编号、不改变当前 / 目标等级或学习状态。工程 Data Ready 已获 Main 批准；个人练习未执行、自评待完成，学习仍未验证。
+
+| 知识 ID | 建议练习 / 通过标准 | 本人操作 / 证据 | 验证日期 / 方法 / 结果 | 学习状态 |
+| --- | --- | --- | --- | --- |
+| DB-01-06 | P02：手算整数分并找出错误明细；解释展示分位点与财务核算的边界 | 未开始；个人证据待补录 | 未验证 | 待自评 |
+| DB-02-01 | P02：静态推演写入失败前后可见状态；未来隔离环境操作需另授权 | 未开始；个人证据待补录 | 未验证 | 待自评 |
+| ENG-01-02 | P03：分别写硬约束、软诊断、审计建议和 Main 批准，不混淆状态 | 未开始；个人证据待补录 | 未验证 | 待自评 |

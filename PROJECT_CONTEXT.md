@@ -5,8 +5,8 @@
 ## 当前状态与本次授权
 
 - M1.2 数据库工程已正式关闭：Engineering READY / Learning Pending，见 [M1.2 归档](docs/milestones/M1.2_ARCHIVE.md#8-正式工程关闭2026-11-15)。学习状态不等于工程状态。
-- 当前里程碑 M1.3 Seed 数据初始化：按 M1.3-SEED-IMPLEMENT-01 完成实施、两库迁移、开发库正式 Seed、独立验证及统计诊断；交付清单 21/22，E04 的 Data Ready 确认待 Main。[交付报告](docs/testing/M1.3_DELIVERY_REPORT.md)及[使用说明](docs/development/M1.3_SEED.md)为实施交接入口，不自行标记 Data Ready。
-- 最新授权为 M1.3-SEED-IMPLEMENT-01：允许 M1.3 代码、测试、必要迁移、授权本地开发/测试库 Seed 与本地 Git 提交；不允许生产操作、删除未经授权业务数据或 push。任务交付后停止，Main 最终验收；后续 Thread 不因本文件自动获得额外数据库或开发授权。
+- M1.3 数据交付已由 Main 正式接受并确认 **Data Ready**，交付清单 **22/22**（含 E04）。[验收归档](docs/milestones/M1.3_ARCHIVE.md)记录批准与证据；[九章复盘](docs/retrospectives/M1.3_RETROSPECTIVE.md)和两个 Backlog 检查已记录，**收尾归档待 Main 核对后正式关闭 M1.3**。个人学习待自评、未验证。
+- 最新授权为 Main Decision — M1.3 Data Ready Acceptance（APPROVED）：仅做最小验收归档、本地文档提交及复盘 / Backlog 检查，**不授权重新生成、修改或调整当前正式数据**；本轮不执行 Seed、迁移、数据库操作或 push，不启动下一里程碑。后续 Thread 须按新授权执行。
 
 ## 四类记录及阅读顺序
 
@@ -46,3 +46,9 @@ Main 已批准的 [50 行商品字典](docs/architecture/PRODUCT_DICTIONARY_V2.m
 实际生成 5 区域、200 客户、50 商品、10,588 个 PAID 订单、28,169 条明细，销售额 6,678,523,300 分；独立读库与 SQL 交叉核算通过，隔离测试库全部夹具回滚。CPython 固定为已有 3.11.15，数量单值档仍消费 randint。华东季度同进度实际增长 7.2718%，不制造下降。
 
 [交付报告](docs/testing/M1.3_DELIVERY_REPORT.md)、[验证摘要](docs/testing/M1.3_VALIDATION.json)、[统计诊断](docs/testing/M1.3_DIAGNOSTICS.json)、[执行说明](docs/development/M1.3_SEED.md)。21/22 项实施证据已提交；E04 的 Data Ready、最终里程碑验收仍由 Main 决定。REQ / ENG 继续全部 Deferred，未进入下一里程碑。
+
+## M1.3 Data Ready 验收与收尾归档（2026-11-17）
+
+Main 已接受 M1.3-FINAL-ACCEPTANCE-01 并批准 Data Ready：D01～D11 全部 PASS，5 区域 / 200 客户 / 50 商品 / 10,588 个 PAID 订单 / 28,169 明细，销售额 ¥66,785,233.00。客单价软目标偏差、S05 无下降和本地原始日志限制已披露并获接受，见[验收归档](docs/milestones/M1.3_ARCHIVE.md)。
+
+E04 已按 Main 批准勾选；复盘和 REQ-001～007 / ENG-001～008 检查见[复盘第 09 章](docs/retrospectives/M1.3_RETROSPECTIVE.md#09-总结与下一步)。两池继续全部 Deferred，个人能力不自动升级。前文 21/22、Data Ready 待确认及 JSON 的 PENDING 保留为实施交付时点记录；本轮仅归档，正式关闭仍待 Main 核对。
