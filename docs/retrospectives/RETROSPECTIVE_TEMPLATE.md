@@ -187,4 +187,4 @@
 | --- | --- | --- | --- | --- | --- |
 | <填写> | <填写> | <填写> | <填写> | <填写> | <建议不等于实施授权> |
 
-提交前核验：九章齐全；七字段术语完整；三类学习已考虑；四级能力与学习状态分栏；求职表述真实；工程/学习验收分离；证据日期和版本明确；内链有效；Git 范围与并行修改检查通过。按[Git 规范](../engineering/GIT_WORKFLOW.md)提交，提交不自动批准下一阶段。
+提交前核验：九章齐全；七字段术语完整；三类学习已考虑；四级能力与学习状态分栏；求职表述真实；工程/学习验收分离；证据日期和版本明确；内链有效；Git 范围与并行修改检查通过。自 M1.4 起按[协作协议 V1.1 的 Delivery Report 模板](../engineering/AI_COLLABORATION_PROTOCOL.md#4-delivery-report-模板)保留并报告未提交改动，停止写入，待 Main QA；由 Main 亲自选择文件暂存、检查 staged diff 并手动 commit。Work / Codex 默认禁止 add、commit、push、tag；未经 Main QA + Main commit 不算正式交付，提交不自动批准下一阶段。

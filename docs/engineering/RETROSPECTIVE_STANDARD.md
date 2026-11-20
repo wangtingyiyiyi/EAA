@@ -93,6 +93,8 @@
 
 ## 9. Git 与归档验收
 
+M1.4 起的提交权限修订（2026-11-17，M1.4-PROTOCOL-UPDATE-01）：按[Git 工作流 V1.1](GIT_WORKFLOW.md)和[协作协议 V1.1](AI_COLLABORATION_PROTOCOL.md)，Work 保留未提交改动、完整报告后停止；Main QA 后亲自选择文件暂存、检查 staged diff、手动 commit。未经 Main QA + Main commit 不算正式交付。下段 V1.0 流程仅保留为历史记录，不能授权 Work 暂存或提交；其余九章与学习验收规格不变。
+
 遵循[Git 工作流 V1.0](GIT_WORKFLOW.md)：检查根目录、分支、HEAD、状态、暂存区、stash/worktree、冲突及并行修改；只暂存本次明确路径，审查 staged diff、敏感信息和适用检查后创建本地 Conventional Commit，绝不自动 push。目标冲突、归属不清、检查失败或并行状态变化时停止并报告；不覆盖、清理或擅自 stash 他人改动。
 
 本次归档验收范围：规范与冻结规格一致；模板九章完整；术语七字段、面试材料足够支撑零基础学习；前端八领域具备具体点及稳定 ID；四级能力与状态分开追踪；工程真实性及学习/工程验收分离；Markdown 内链有效；五文件范围明确。归档提交不代表任何复盘已实施或个人能力已验证。

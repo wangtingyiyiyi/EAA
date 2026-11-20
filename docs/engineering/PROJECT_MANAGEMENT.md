@@ -22,4 +22,4 @@ Milestone Review：每个里程碑结束时复盘 Product Backlog 与 Engineerin
 
 保留已冻结业务数据规则及历史文档，范围调整通过新版清单和 Roadmap 记录，不静默覆盖原文。设计批准、实现、验证、用户验收和学习状态分别记录；本次归档不代表 M1.3 完成。
 
-本机制不替代 [Git 工作流 V1.0](GIT_WORKFLOW.md)和[里程碑复盘规范 V1.0](RETROSPECTIVE_STANDARD.md)；复盘时增加两个 Backlog 的检查，既有提交安全及复盘要求继续有效。
+本机制不替代 [Git 工作流 V1.1](GIT_WORKFLOW.md)和[里程碑复盘规范 V1.0](RETROSPECTIVE_STANDARD.md)；复盘时增加两个 Backlog 的检查，既有提交安全及复盘要求继续有效；自 M1.4 起提交权限与交付门禁按[协作协议 V1.1](AI_COLLABORATION_PROTOCOL.md)执行，未经 Main QA + Main 手动 commit 不算正式交付。

@@ -6,7 +6,8 @@
 
 - M1.2 数据库工程已正式关闭：Engineering READY / Learning Pending，见 [M1.2 归档](docs/milestones/M1.2_ARCHIVE.md#8-正式工程关闭2026-11-15)。学习状态不等于工程状态。
 - M1.3 数据交付已由 Main 正式接受并确认 **Data Ready**，交付清单 **22/22**（含 E04）。[验收归档](docs/milestones/M1.3_ARCHIVE.md)记录批准与证据；[九章复盘](docs/retrospectives/M1.3_RETROSPECTIVE.md)和两个 Backlog 检查已记录，**收尾归档待 Main 核对后正式关闭 M1.3**。个人学习待自评、未验证。
-- 最新授权为 Main Decision — M1.3 Data Ready Acceptance（APPROVED）：仅做最小验收归档、本地文档提交及复盘 / Backlog 检查，**不授权重新生成、修改或调整当前正式数据**；本轮不执行 Seed、迁移、数据库操作或 push，不启动下一里程碑。后续 Thread 须按新授权执行。
+- 最新任务为 **M1.4-PROTOCOL-UPDATE-01**：仅更新必要协作协议、模板和入口，自 M1.4 起执行 Main-controlled Commit；本次未提交，待 Main QA + 手动 commit，不算正式交付。不运行 Seed、迁移或修改数据库，不启动 M1.4 业务实现。
+- 前次 M1.3 Data Ready Acceptance（APPROVED）仅授权当时的最小验收归档、本地文档提交及复盘 / Backlog 检查，不构成后续任务的提交授权；当前正式数据不得据此重新生成、修改或调整。
 
 ## 四类记录及阅读顺序
 
@@ -19,11 +20,13 @@
 
 ## 管理与跨 Thread 协作
 
-遵循 [AI Collaboration Protocol V1.0](docs/engineering/AI_COLLABORATION_PROTOCOL.md)：Main 负责设计决策、范围批准与最终验收，Work 按 Task Contract 执行并返回 Delivery Report；Git 仓库是跨 Thread 的权威事实来源，本文件是上下文入口。缺少关键上下文时停止依赖它的工作并报告，不自行补造。
+遵循 [AI Collaboration Protocol V1.1](docs/engineering/AI_COLLABORATION_PROTOCOL.md)：Main 负责设计、范围、QA 与手动 commit；Work / Codex 默认禁止 git add、commit、push、tag，同一工作区单写者。Work 完成后保留未提交改动，按协议中的 Task Contract / Delivery Report 模板交接完整文件与 diff、逻辑前后变化、测试风险及 QA 检查点，然后停止写入。Main 给出 APPROVE / REQUEST CHANGES / REJECT；APPROVE 后亲自选择文件暂存、检查 staged diff、手动 commit。未经 Main QA + Main commit 不算正式交付；例外须单任务明确授权。
+
+Git 仓库是跨 Thread 的权威事实来源，本文件是上下文入口。缺少关键上下文时停止依赖它的工作并报告，不自行补造。以下 M1.3 历史段落的本地提交授权仅适用于当时任务。
 
 [Delivery Roadmap](docs/ROADMAP.md)维护当前获批交付范围；[项目长期管理机制 V1.1](docs/engineering/PROJECT_MANAGEMENT.md)维护两个 Backlog 的准入规则，Milestone Review 在每个里程碑结束时复盘两个待办池。Deferred 必须经明确确认才能进入实际开发范围。
 
-开始工作先读 [AGENTS.md](AGENTS.md)、本入口、[文档索引](docs/README.md)与任务相关规格，检查 Git 分支、HEAD、工作区、暂存区及并发修改。遵守 [Git 工作流 V1.0](docs/engineering/GIT_WORKFLOW.md)，保留 sources/ 只读及历史冻结文档，不覆盖其他 Thread 修改。
+开始工作先读 [AGENTS.md](AGENTS.md)、本入口、[文档索引](docs/README.md)与任务相关规格，检查 Git 分支、HEAD、工作区、暂存区、全部未跟踪文件及并发修改；如有既存改动先停止报告。遵守 [Git 工作流 V1.1](docs/engineering/GIT_WORKFLOW.md)，保留 sources/ 只读及历史冻结文档，不覆盖其他 Thread 修改。
 
 既有记录与最新范围的差异见 [Seed 设计第 1 节](docs/architecture/M1.3_SEED_DESIGN.md#1-与既有冻结文档的差异核对)：商品维度、三状态与 PAID 主数据、时间覆盖、场景注入、高级验收延期，以及 CANCELED / CANCELLED 拼写差异均已显式记录。新增差异先报告，不自行重写冻结规则。
 

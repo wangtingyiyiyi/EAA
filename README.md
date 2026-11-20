@@ -7,7 +7,7 @@ M1.1工程骨架与M1.2数据库基线均已验收、归档。已冻结的M0设�
 - [M1.3 精简交付清单 V1.0](docs/milestones/M1.3_DELIVERY_CHECKLIST.md)：22/22 项完成，E04 已获 Main 确认；REQ / ENG 复核后均 Deferred。
 - [M1.3 执行说明](docs/development/M1.3_SEED.md) / [交付报告](docs/testing/M1.3_DELIVERY_REPORT.md)：正式 Seed、独立验证与统计诊断。
 - [项目管理机制 V1.1](docs/engineering/PROJECT_MANAGEMENT.md)：Delivery Roadmap 与两个 Backlog 的维护和准入规则。
-- [AI Collaboration Protocol V1.0](docs/engineering/AI_COLLABORATION_PROTOCOL.md)：Main / Work 职责、Task Contract、权威事实来源与 Delivery Report。
+- [AI Collaboration Protocol V1.1](docs/engineering/AI_COLLABORATION_PROTOCOL.md)：M1.4 起 Main-controlled Commit；Work 单写者、保留未提交改动并报告，Main QA 后亲自暂存和手动 commit；附任务与交付模板。
 - [M1.2 V1.0归档](docs/milestones/M1.2_ARCHIVE.md)：当前阶段、设计差异、验证证据与约束边界。
 - [数据库使用说明](docs/development/M1.2_DATABASE.md)：连接配置、迁移/检查、本机PostgreSQL启停。
 - [M1.2实测记录](docs/testing/M1.2_VERIFICATION.md)：准确命令、结果与历史失败修正。

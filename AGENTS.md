@@ -16,6 +16,14 @@ M0.1/M0.2/M0.3 已冻结文档保留，当前范围与状态见 docs/ROADMAP.md�
 - node_modules、.venv、.local、dist、真实 .env 不提交 Git；保留两份依赖锁文件。
 - 工程不能引用已废弃的旧项目目录；全局已安装的运行时工具不属于旧项目资源。
 
+## M1.4 起的 Main-controlled Commit
+
+遵循 [协作协议 V1.1](docs/engineering/AI_COLLABORATION_PROTOCOL.md)和 [Git 工作流 V1.1](docs/engineering/GIT_WORKFLOW.md)。Work / Codex 默认禁止 git add、commit、push、tag（包括间接执行）；例外只接受 Main 对单个任务的明确授权，不继承历史自动提交授权。
+
+开始修改前核对 branch、完整 HEAD、工作区、暂存区和全部未跟踪文件；如有既存改动先停止报告，不自动 stash 或清理。同一工作区单写者；交接后停止写入，Main QA / 暂存 / commit 期间暂停其他写入。
+
+任务完成后保留未提交改动，按协议模板报告全部修改 / 新增 / 删除文件、逐文件目的与核心逻辑前后变化、测试和风险、git status、diff stat、未跟踪文件及 Main QA 检查点。Main 给出 APPROVE / REQUEST CHANGES / REJECT；APPROVE 后由 Main 亲自选择文件 git add、检查 staged diff、手动 commit。未经 Main QA + Main commit 不算正式交付。
+
 ## 验证与交付
 
 实际执行适用的 build、typecheck、pytest 和服务检查，如实记录警告与环境限制。

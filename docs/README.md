@@ -19,7 +19,7 @@
 | [ADR-002](decisions/ADR-002-database-design.md) | 数据库冻结决策、方案取舍与实施边界 |
 | [M1.3 精简交付清单 V1.0](milestones/M1.3_DELIVERY_CHECKLIST.md) | 22/22 项完成；E04 的 Data Ready 已由 Main 确认，收尾归档待核对 |
 | [项目管理机制 V1.1](engineering/PROJECT_MANAGEMENT.md) | Delivery Roadmap、两个 Backlog 与明确确认后准入规则 |
-| [AI Collaboration Protocol V1.0](engineering/AI_COLLABORATION_PROTOCOL.md) | Main / Work 职责、Task Contract、Git 权威事实来源与 Delivery Report |
+| [AI Collaboration Protocol V1.1](engineering/AI_COLLABORATION_PROTOCOL.md) | M1.4 起 Main-controlled Commit、单写者、未提交交接、Main QA 与任务 / 交付模板 |
 | [M1.3 验收归档](milestones/M1.3_ARCHIVE.md) | Main Data Ready 批准、审计摘要及保留风险；正式关闭待核对 |
 | [M1.3 九章复盘](retrospectives/M1.3_RETROSPECTIVE.md) | 工程事实、学习材料、能力待自评及 REQ / ENG 逐项复核 |
 | [M1.3 Seed 冻结设计](architecture/M1.3_SEED_DESIGN.md) | D01～D11 冻结规格、历史差异及第 8 节实施级确认项 |
@@ -34,7 +34,7 @@
 | [M1.2 验收记录](testing/M1.2_VERIFICATION.md) | 2026-11-14 实测结果、历史失败修正、40 项数据库检查、文件指纹 |
 | [M1.2独立审计](testing/M1.2_INDEPENDENT_AUDIT.md) | 历史首轮NOT READY、原始发现与独立迁移/测试证据 |
 | [M1.2整改复审](testing/M1.2_REAUDIT.md) | 2026-11-14 审计 READY 历史报告：隔离修复、回归转绿、固定 Commit 与两项发现关闭；正式关闭见阶段归档 |
-| [Git工作流规范V1.0](engineering/GIT_WORKFLOW.md) | 已冻结并归档：受控暂存、本地提交、不自动Push及并行工作保护 |
+| [Git 工作流规范 V1.1](engineering/GIT_WORKFLOW.md) | Work 默认禁止 add / commit / push / tag；Main QA 后亲自暂存和提交；保留 V1.0 历史 |
 | [工程架构与技术栈](architecture/ENGINEERING_ARCHITECTURE.md) | 已实现模块、HTTP 链路、共享类型、构建和运行模型 |
 | [本地开发](development/LOCAL_DEVELOPMENT.md) | 环境保护、离线安装、脚本、验证命令与部署边界 |
 | [代码导读](development/CODE_READING_GUIDE.md) | 全文件职责、后端阅读顺序和学习协作约定 |
