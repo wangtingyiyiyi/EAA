@@ -17,3 +17,5 @@ export type SystemHealth = {
   status: 'degraded';
   agent: { status: 'unavailable' };
 };
+
+export type * from './sales.js';
