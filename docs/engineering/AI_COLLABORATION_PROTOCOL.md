@@ -4,7 +4,7 @@
 
 ## 1. 决策、执行与长期角色
 
-- **Main（用户）**：决定目标、范围、优先级和安全边界，指定活动写者，负责最终验收，并亲自选择文件暂存和手动 commit。
+- **Main（用户）**：决定目标、范围、优先级和安全边界，指定活动写者，负责最终验收及 Git 提交决策；Main 明确选择文件后，可亲自执行或明确命令 Work / Codex 代为暂存和 commit。
 - **Chat**：与 Main 讨论产品目标、方案和取舍，维护决策连续性；与 Main 在 Feature / Milestone 层执行 Goal QA。Chat 不以讨论代替 Task 授权或工程证据。
 - **Web / Node / Agent**：长期工程角色，分别负责前端体验、Node API 与数据工具边界、Python Agent 编排与模型侧行为。角色名称描述持续责任域，不永久绑定某个 Thread 或会话。
 - **QA**：独立检查工程质量与交付证据，按风险决定核验深度；不替代 Main 的目标与最终验收。
@@ -23,12 +23,42 @@ Main 对单个 Task 的一次明确授权应同时覆盖：目标、允许与禁
 
 ## 3. 开始工作、单活动写者与交接
 
-开始前读取 [AGENTS.md](../../AGENTS.md)、[项目入口](../../PROJECT_CONTEXT.md)、任务相关规格及 [Git 工作流 V1.1](GIT_WORKFLOW.md)，核对实际仓库、branch、完整 HEAD、工作区 diff、staged diff、全部未跟踪文件、冲突状态和并发写入情况。既存改动的归属无法确认时停止并报告；不得自动 stash、清理、覆盖或提交来制造干净状态。
+所有 Web、Node、Agent、QA 工程 Work Thread 必须使用以下真实 Git 工作树：
+
+- **项目路径**：`/Users/tingyi/Documents/workSpace/tingyi/enterprise-analytics-agent`
+- **目标分支**：`main`
+- **Git Commit 权限**：决策与授权仅 Main；Work / Codex 不得主动提交，仅可按 Main 对当前 Task 的明确指令执行
+- **协作模式**：共享 `main` 工作树、单活动写者、多角色异步协作
+
+ChatGPT 项目镜像只能作为只读参考，不得代替真实 Git 工作树执行工程修改或 Git 验收。真实仓库无法访问时必须停止并报告，不得自行改用镜像目录。
+
+开始实施或 QA 前，读取 [AGENTS.md](../../AGENTS.md)、[项目入口](../../PROJECT_CONTEXT.md)、任务相关规格及 [Git 工作流 V1.1](GIT_WORKFLOW.md)，并在真实仓库执行只读门禁：
+
+1. 确认 Git 根目录与指定项目路径一致。
+2. 确认当前分支为 `main`。
+3. 记录完整 HEAD、staged / unstaged / untracked 状态、已有改动、冲突状态和并发写入情况。
+4. 确认未提交改动不会被擅自清理、覆盖或恢复。
+
+路径、分支或工作区状态不符合预期时必须停止并向 Main 报告。既存改动的归属无法确认时同样停止；不得自动 stash、清理、覆盖或提交来制造干净状态。
 
 - 同一工作区同一时刻只允许一个**活动写者**。其他角色可只读分析，但不得并发修改；独立 worktree 不自动获得写入或提交授权。
 - Main 指定活动写者及写入范围。发现 HEAD、内容、范围或文件归属意外变化时，活动写者停止并报告。
 - 交接后原写者停止写入；Main QA、暂存和 commit 期间保持停写。REQUEST CHANGES 后由 Main 明确指定继续写入者。
-- Work / Codex 默认禁止 `git add`、`git commit`、`git push`、`git tag` 及任何间接等价动作。例外必须由 Main 针对单个 Task 明确动作、文件范围、边界和有效期。
+- Work / Codex 禁止主动执行 `git add`、`git commit`、`git push`、`git tag` 及任何间接等价动作；仅可在 Main 针对当前 Task 明确指定动作、文件范围、边界和有效期后执行。授权不得跨 Task 继承。
+
+### Git 状态与 QA 交接（补充）
+
+当前项目采用共享 `main` 工作树、单活动写者、Main 手动 Commit 模式。本规则不增加新的审批阶段，也不要求每个 Task 创建独立交付快照文档；交付信息可以直接保留在 Work Thread 中。
+
+1. 工程执行 Thread 不得自行执行 Git Commit。完成实施与自测后，保留未提交改动并停止写入。
+2. 交付时记录真实仓库路径、当前分支、完整 HEAD、staged / unstaged / untracked 文件及实际修改范围。
+3. QA Thread 必须在同一个真实 Git 工作树中，基于明确的未提交交付快照进行只读验证。
+4. QA 开始前和结束后必须确认 HEAD 与交付文件内容未发生非预期变化；仅核对 HEAD 不足以证明工作区一致。
+5. QA 不得执行 `git add`、`git commit`、`git reset`、`git restore`、`git clean`，也不得执行其他可能改变、覆盖或丢弃交付改动的操作。
+6. QA PASS 后，由 Main 最终验收、明确选择已验收文件并决定提交；Main 可亲自执行或明确命令 Work / Codex 代为暂存和 commit，不得默认将全部工作区改动一起提交。
+7. QA FAIL 时，原工程师在既有授权范围内修复，随后重新验证受影响内容；不需要先提交失败版本。
+8. 发现无关未提交改动、交付快照不一致或工作区被其他 Thread 修改时，停止 QA 并报告 Main。
+9. Task 只有在 Main 完成最终验收和 Git Commit 后才进入 DONE。
 
 ## 4. Engineering QA 与 Goal QA
 
@@ -56,6 +86,6 @@ Main 对单个 Task 的一次明确授权应同时覆盖：目标、允许与禁
 
 1. 活动写者完成范围内工作和适用 Engineering QA，保留未提交改动，提交 Delivery Report 后停止写入。
 2. Main 阅读完整 diff、验证证据与风险，给出 **APPROVE / REQUEST CHANGES / REJECT**。APPROVE 只覆盖本次实际审阅内容。
-3. APPROVE 后由 Main 亲自选择明确文件执行 `git add`，检查 staged diff、`git diff --cached --check` 和状态，再手动创建 Conventional Commit；不得混入其他任务或未经 QA 的内容。
+3. APPROVE 后由 Main 明确选择文件并下达提交指令；Main 可亲自执行或明确命令 Work / Codex 对指定文件执行 `git add`，检查 staged diff、`git diff --cached --check` 和状态，再创建 Conventional Commit。不得混入其他任务或未经 QA 的内容。
 4. QA 后若 HEAD 或内容变化，重新核对受影响范围。Main 记录最终 commit hash、文件范围与遗留改动，作为后续 Task 基线。
 5. 未经 Main QA + Main commit 不算正式交付；正式交付也不自动等于 Feature / Milestone 关闭、学习验收完成、发布获批或下一 Task 已授权。
