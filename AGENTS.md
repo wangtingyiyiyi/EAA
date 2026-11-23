@@ -3,7 +3,6 @@
 本目录是项目独立源码根目录。工程代码、设计文档和运行脚本均由此目录维护。
 `sources/` 如有资料，按只读参考材料处理；不要修改同步来源原文。
 M0.1/M0.2/M0.3 已冻结文档保留，当前范围与状态见 docs/ROADMAP.md。
-未经明确要求，不进入 M1.2 或实现 Agent 业务。
 
 ## 本机环境与依赖
 
@@ -16,13 +15,13 @@ M0.1/M0.2/M0.3 已冻结文档保留，当前范围与状态见 docs/ROADMAP.md�
 - node_modules、.venv、.local、dist、真实 .env 不提交 Git；保留两份依赖锁文件。
 - 工程不能引用已废弃的旧项目目录；全局已安装的运行时工具不属于旧项目资源。
 
-## M1.4 起的 Main-controlled Commit
+## 协作执行护栏
 
-遵循 [协作协议 V1.1](docs/engineering/AI_COLLABORATION_PROTOCOL.md)和 [Git 工作流 V1.1](docs/engineering/GIT_WORKFLOW.md)。Work / Codex 默认禁止 git add、commit、push、tag（包括间接执行）；例外只接受 Main 对单个任务的明确授权，不继承历史自动提交授权。
+遵循 [协作协议 V2](docs/engineering/AI_COLLABORATION_PROTOCOL.md)和 [Git 工作流 V1.1](docs/engineering/GIT_WORKFLOW.md)。Main 对单个 Task 的一次明确授权必须覆盖目标、边界、唯一活动写者和验收标准；未授权范围不得实施。暂停任务只有 Main 明确恢复后才能继续，**M1.4-02 当前暂停，不得启动或恢复**。
 
-开始修改前核对 branch、完整 HEAD、工作区、暂存区和全部未跟踪文件；如有既存改动先停止报告，不自动 stash 或清理。同一工作区单写者；交接后停止写入，Main QA / 暂存 / commit 期间暂停其他写入。
+开始修改前核对 branch、完整 HEAD、工作区、暂存区和全部未跟踪文件；如有既存改动先停止报告，不自动 stash 或清理。同一工作区同一时刻只允许一个活动写者；交接后停止写入，Main QA / 暂存 / commit 期间暂停其他写入。
 
-任务完成后保留未提交改动，按协议模板报告全部修改 / 新增 / 删除文件、逐文件目的与核心逻辑前后变化、测试和风险、git status、diff stat、未跟踪文件及 Main QA 检查点。Main 给出 APPROVE / REQUEST CHANGES / REJECT；APPROVE 后由 Main 亲自选择文件 git add、检查 staged diff、手动 commit。未经 Main QA + Main commit 不算正式交付。
+Work / Codex 默认禁止 git add、commit、push、tag（包括间接执行）；例外只接受 Main 对单个 Task 的明确授权，不继承历史授权。任务完成后保留未提交改动，按协议交接变更、验证、风险和 Git 状态并停止写入。Main 负责最终验收，亲自选择文件暂存、检查 staged diff 和手动 commit；未经 Main QA + Main commit 不算正式交付。
 
 ## 验证与交付
 
