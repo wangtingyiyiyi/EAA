@@ -1,7 +1,9 @@
-# M1.1 代码导读与协作学习约定
+# M1.1 历史代码导读与协作学习约定
 
 归档日期：2026-11-12。面向已有前端经验、正在学习服务端的项目维护者。
 [阶段归档](../milestones/M1.1_ARCHIVE.md) · [架构](../architecture/ENGINEERING_ARCHITECTURE.md) · [开发操作](LOCAL_DEVELOPMENT.md)
+
+本文是 M1.1 归档时的代码与文件职责快照，不作为当前完整仓库结构清单维护。文中的“当前”、M1.2 未启动及 `sources/` 为空均按 2026-11-12 归档时点理解；当前阶段状态以 [Roadmap](../ROADMAP.md) 为准。
 
 ## 1. 推荐阅读路径
 
@@ -32,9 +34,9 @@ Python 由 Uvicorn 提供 HTTP 运行入口。前后端/服务之间通过网络
 - Monorepo 不是 AI 时代才出现的技术，也不等于前后端未分离；仓库、进程和部署是不同边界。
 - build、类型检查、打包、运行、部署不是同义词。Python 当前可交付源码与锁文件，不必生成 dist。
 
-## 3. 全部文件职责
+## 3. M1.1 归档时的全部文件职责
 
-以下覆盖本次归档完成后的全部跟踪/新增源码与文档文件，不包含依赖、缓存、生成物和 .git。
+以下仅覆盖 M1.1 归档完成时的全部跟踪/新增源码与文档文件，不包含依赖、缓存、生成物和 .git，也不代表后续里程碑新增的当前完整仓库结构。
 文件名与目录不是必须记忆的目标；能解释一段行为应在哪个边界中修改更重要。
 
 | 文件（相对根目录） | 职责 |
@@ -67,7 +69,7 @@ Python 由 Uvicorn 提供 HTTP 运行入口。前后端/服务之间通过网络
 | [apps/web/tsconfig.json](../../apps/web/tsconfig.json) | 浏览器/JSX/Vite 配置的 TS 检查。 |
 | [apps/web/vite.config.ts](../../apps/web/vite.config.ts) | 开发监听、React 插件、/api 开发及预览代理。 |
 | [docs/README.md](../README.md) | 文档索引、来源与变更记录。 |
-| [docs/ROADMAP.md](../ROADMAP.md) | 设计与工程阶段状态，明确 M1.2 未启动。 |
+| [docs/ROADMAP.md](../ROADMAP.md) | 设计与工程阶段状态；在本导读归档时明确 M1.2 未启动，当前状态以其最新正文为准。 |
 | [docs/architecture/BUSINESS_DATA_MODEL.md](../architecture/BUSINESS_DATA_MODEL.md) | M0.2 业务实体、金额/时间口径与数据目标。 |
 | [docs/architecture/DATABASE_DESIGN.md](../architecture/DATABASE_DESIGN.md) | M0.3 五表、字段、约束与 Prisma/DTO 设计。 |
 | [docs/architecture/ENGINEERING_ARCHITECTURE.md](../architecture/ENGINEERING_ARCHITECTURE.md) | M1.1 现有技术栈、职责、通信和构建架构。 |
@@ -101,13 +103,13 @@ Python 由 Uvicorn 提供 HTTP 运行入口。前后端/服务之间通过网络
 ## 4. 不属于源码的本地目录
 
 node_modules 是 Node 依赖，apps/agent/.venv 是隔离 Python 环境，.local 是缓存/日志/截图，dist 是生成产物。
-这些不提交 Git。sources/ 如有资料按只读参考处理；当前为空，因此 Git 不保存这个空目录。
+这些不提交 Git。sources/ 如有资料按只读参考处理；M1.1 归档时为空，因此 Git 不保存该时点的空目录。
 不要把 `.venv` 当虚拟机，也不把本机已有 Python 解释器视为旧项目资源。
 
 ## 5. 后续学习与编码协作
 
 用户要求：需求梳理由助手继续主导，设计与实现阶段应帮助用户自己理解、判断和编写代码。
-此为协作方式，不新增产品功能或打开 M1.2。
+此为 M1.1 归档时记录的协作方式，不新增产品功能；“不打开 M1.2”是当时的阶段边界。
 
 每个实际开发小步建议：
 

@@ -3,6 +3,7 @@
 归档日期：2026-11-16（Asia/Shanghai）。状态：**已批准、已归档**。
 
 依据：用户本次提供的“项目级长期管理规则 V1.1（待归档）”及正式归档授权。管理机制采用以下三个逻辑部分，不新增复杂的任务拆解体系。
+V1.1 的批准与归档是本项目管理机制的历史事实；后续协作协议升级到 V2 不表示本机制重新获批，也不改变下列三个逻辑部分。
 
 | 逻辑部分 | 仓库入口 | 记录内容 |
 | --- | --- | --- |
@@ -22,4 +23,4 @@ Milestone Review：每个里程碑结束时复盘 Product Backlog 与 Engineerin
 
 保留已冻结业务数据规则及历史文档，范围调整通过新版清单和 Roadmap 记录，不静默覆盖原文。设计批准、实现、验证、用户验收和学习状态分别记录；本次归档不代表 M1.3 完成。
 
-本机制不替代 [Git 工作流 V1.1](GIT_WORKFLOW.md)和[里程碑复盘规范 V1.0](RETROSPECTIVE_STANDARD.md)；复盘时增加两个 Backlog 的检查，既有提交安全及复盘要求继续有效；自 M1.4 起提交权限与交付门禁按[协作协议 V1.1](AI_COLLABORATION_PROTOCOL.md)执行，未经 Main QA + Main 手动 commit 不算正式交付。
+本机制不替代 [AI Collaboration Protocol V2](AI_COLLABORATION_PROTOCOL.md)、[Git 工作流 V1.1](GIT_WORKFLOW.md)或[里程碑复盘规范 V1.0](RETROSPECTIVE_STANDARD.md)。V2 是现行 Task 授权、协作与 QA 流程的权威来源；Git 工作流只负责 Git 专属操作规则。复盘时继续检查两个 Backlog，Deferred 仍须 Main 明确授权才能实施；本段不增加新的审批、任务文档或交付流程。
