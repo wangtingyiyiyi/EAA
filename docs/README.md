@@ -1,10 +1,18 @@
 # Enterprise Analytics Agent 文档索引
 
-更新日期：2026-11-17（Asia/Shanghai）。本目录记录产品、业务、数据库设计及工程实施证据；设计冻结与运行验证分开记录。M1.2 工程阶段正式关闭，状态为 **Engineering READY / Learning Pending**，关闭依据见[阶段归档第 8 节](milestones/M1.2_ARCHIVE.md#8-正式工程关闭2026-11-15)；M1.3 数据交付已获 Main 批准 **Data Ready（22/22）**，见[验收归档](milestones/M1.3_ARCHIVE.md)；复盘及 Backlog 检查已记录，收尾归档待 Main 核对后正式关闭。本轮不执行 Seed、迁移或数据库操作。
+更新日期：2026-11-23（Asia/Shanghai）。本目录记录产品与架构决策、工程说明及历史交付证据；设计冻结、实现、验证和 Main 验收分别记录。当前里程碑状态以 [Roadmap](ROADMAP.md) 为准：M1.3 已获 Main 批准 **Data Ready（22/22）**，但整个里程碑暂未认定关闭；M1.4-02 设计与实施合同已归档，实施未授权且当前暂停。
 
 跨 Thread 项目入口：[PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md)。详细冻结参数与冲突核对见 [M1.3 Seed 设计](architecture/M1.3_SEED_DESIGN.md)，其中第 8 节保留运行版本、随机数消费等实施阶段事项，不再将 D01～D11 列为待决策。
 
-## 阅读入口
+## 当前入口与职责
+
+- [Roadmap](ROADMAP.md)：当前里程碑与交付状态。
+- [项目上下文](../PROJECT_CONTEXT.md)：当前任务、暂停项和开始工作所需上下文。
+- [AI Collaboration Protocol V2](engineering/AI_COLLABORATION_PROTOCOL.md)：协作与 QA 流程；[Git 工作流](engineering/GIT_WORKFLOW.md)仅维护 Git 专属规则。
+- [PRD](product/PRD.md)、[MVP](product/MVP_SCOPE.md)和 ADR：产品范围与架构决策；两个 Backlog 记录有意延期工作。
+- Milestone、Testing、Delivery 和 Retrospective 文档保留历史证据，不用历史时点状态覆盖 Roadmap 当前状态。
+
+## 产品、架构、工程与历史导航
 
 | 文档 | 内容 |
 | --- | --- |
@@ -19,14 +27,16 @@
 | [ADR-002](decisions/ADR-002-database-design.md) | 数据库冻结决策、方案取舍与实施边界 |
 | [M1.3 精简交付清单 V1.0](milestones/M1.3_DELIVERY_CHECKLIST.md) | 22/22 项完成；E04 的 Data Ready 已由 Main 确认，收尾归档待核对 |
 | [项目管理机制 V1.1](engineering/PROJECT_MANAGEMENT.md) | Delivery Roadmap、两个 Backlog 与明确确认后准入规则 |
-| [AI Collaboration Protocol V1.1](engineering/AI_COLLABORATION_PROTOCOL.md) | M1.4 起 Main-controlled Commit、单写者、未提交交接、Main QA 与任务 / 交付模板 |
+| [AI Collaboration Protocol V2](engineering/AI_COLLABORATION_PROTOCOL.md) | 当前协作、Task 授权、Engineering / Goal QA、交接与 Main 验收流程的唯一权威来源 |
 | [M1.3 验收归档](milestones/M1.3_ARCHIVE.md) | Main Data Ready 批准、审计摘要及保留风险；正式关闭待核对 |
 | [M1.3 九章复盘](retrospectives/M1.3_RETROSPECTIVE.md) | 工程事实、学习材料、能力待自评及 REQ / ENG 逐项复核 |
 | [M1.3 Seed 冻结设计](architecture/M1.3_SEED_DESIGN.md) | D01～D11 冻结规格、历史差异及第 8 节实施级确认项 |
 | [Product Dictionary V2.0](architecture/PRODUCT_DICTIONARY_V2.md) | Main 已批准的 50 行固定商品、稳定编码、模拟 CNY 价格与仅用于 Seed 配置的 sales_unit；震旦 A10 / A20 |
+| [M1.4-02 销售工具设计 V1.0](architecture/M1.4_02_SALES_TOOLS_DESIGN_V1.md) | 已冻结并归档的两项 Node 只读销售工具设计；实施未授权且当前暂停 |
+| [M1.4-02 实施合同](milestones/TC-M1.4-02-IMPLEMENT-01.md) | 已归档的实施边界、七文件白名单与验收条件；不构成实施授权 |
 | [Product Backlog](product/PRODUCT_BACKLOG.md) | REQ-001～007，全部 Deferred |
 | [Engineering Backlog](engineering/ENGINEERING_BACKLOG.md) | ENG-001～008，全部 Deferred；保留 M1.3 基本正确性要求 |
-| [项目里程碑](ROADMAP.md) | M0 设计冻结；M1.1/M1.2 已验收归档；M1.3 Data Ready 已批准，收尾归档待 Main 核对 |
+| [项目里程碑](ROADMAP.md) | 当前里程碑与交付状态的权威摘要；M1.3 Data Ready 已批准但未认定整体关闭，M1.4-02 暂停 |
 | [M1.1 工程验证记录](testing/M1.1_VERIFICATION.md) | Monorepo 交付、依赖版本、运行证据、环境限制及变更清单 |
 | [M1.1 V1.0 阶段归档](milestones/M1.1_ARCHIVE.md) | 已验收、已归档的统一入口；基线、证据、范围和限制 |
 | [M1.2 V1.0 阶段归档](milestones/M1.2_ARCHIVE.md) | 工程阶段已关闭，Engineering READY / Learning Pending：实现、审计、复盘、原始证据与固定提交入口 |
@@ -37,7 +47,7 @@
 | [Git 工作流规范 V1.1](engineering/GIT_WORKFLOW.md) | Work 默认禁止 add / commit / push / tag；Main QA 后亲自暂存和提交；保留 V1.0 历史 |
 | [工程架构与技术栈](architecture/ENGINEERING_ARCHITECTURE.md) | 已实现模块、HTTP 链路、共享类型、构建和运行模型 |
 | [本地开发](development/LOCAL_DEVELOPMENT.md) | 环境保护、离线安装、脚本、验证命令与部署边界 |
-| [代码导读](development/CODE_READING_GUIDE.md) | 全文件职责、后端阅读顺序和学习协作约定 |
+| [M1.1 历史代码导读](development/CODE_READING_GUIDE.md) | M1.1 归档时的文件职责快照、后端阅读顺序和学习协作约定；不作为实时全仓清单维护 |
 | [ADR-003](decisions/ADR-003-monorepo-engineering.md) | Monorepo、双后端、共享包和环境策略的已实施取舍 |
 | [独立迁移验证](testing/RELOCATION_VERIFICATION.md) | 离线验证、清理旧副本和失败重试记录 |
 

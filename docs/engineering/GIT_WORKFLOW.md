@@ -1,20 +1,20 @@
 # Git 工作流规范 V1.1
 
-更新日期：2026-11-17（Asia/Shanghai）。依据：M1.4-PROTOCOL-UPDATE-01；自 M1.4 起执行 **Main-controlled Commit**，包括本次协议更新。本文改动待 Main QA + 手动 commit 后才算正式交付。
+更新日期：2026-11-23（Asia/Shanghai）。依据：M1.4-PROTOCOL-UPDATE-01；自 M1.4 起执行 **Main-controlled Commit**。本规范已归档；当前 Task 授权、协作及 QA 流程以 [AI Collaboration Protocol V2](AI_COLLABORATION_PROTOCOL.md) 为唯一权威来源，本文只维护 Git 专属操作规则。
 
 ## 现行规则（M1.4 起）
 
 1. Work / Codex 默认禁止 git add、commit、push、tag，禁止通过脚本、别名、GUI 等间接执行；历史自动提交授权失效。例外必须由 Main 对单个任务明确授权动作、文件范围、边界与有效期，不得跨任务继承。
-2. 开始前检查实际仓库、branch、完整 HEAD、工作区、暂存区和全部未跟踪文件；同时检查 stash / worktree、冲突、合并 / 变基、锁文件及并发状态。有既存改动先停止并报告，不自动 stash、清理、覆盖或提交。
-3. 同一工作区单写者，由 Main 分配。Work 交接即停止写入；Main QA、暂存和提交期间暂停其他写入。独立 worktree 不提供额外权限；发现意外变化停止报告。
-4. Work 只做获批修改和适用验证，保留未提交改动；提供全部修改 / 新增 / 删除文件及逐文件目的、核心逻辑前后变化、测试与风险、完整 Git 状态、diff stat、未跟踪文件内容或 diff，以及 Main QA 检查点。详细模板见[协作协议](AI_COLLABORATION_PROTOCOL.md#4-delivery-report-模板)。纯文档检查内容、Markdown、链接及 `git diff --check`，不重跑无关数据库或应用测试。
+2. 按 [V2 开始工作与交接规则](AI_COLLABORATION_PROTOCOL.md#3-开始工作单活动写者与交接)检查实际仓库、branch、完整 HEAD、工作区、暂存区、全部未跟踪文件，以及 stash / worktree、冲突、合并 / 变基、锁文件和并发状态。有既存改动先停止并报告，不自动 stash、清理、覆盖或提交。
+3. 单活动写者、交接和 QA 停写要求以 V2 为准；Git 层面不得借独立 worktree、stash 或其他引用绕过 Task 权限，发现 HEAD 或内容意外变化时停止报告。
+4. Git 交接须提供完整状态、diff stat、暂存区和未跟踪文件信息；完整 Delivery Report 要求见 [V2 文档与交付报告](AI_COLLABORATION_PROTOCOL.md#5-文档与交付报告)。纯文档修改检查内容、Markdown、链接及 `git diff --check`，不重跑无关数据库或应用测试。
 5. Main 审核并给出 APPROVE / REQUEST CHANGES / REJECT；APPROVE 不授权 Work 暂存或提交。Main 亲自按明确路径选择文件 git add，核对 staged diff、`git diff --cached --check` 与状态，再手动创建 Conventional Commit。任何 QA 后的内容或 HEAD 变化须重新核对，必要时补充 QA。
 6. 未经 Main QA + Main commit 不算正式交付。Main 记录最终 hash、文件范围及剩余改动，后续 Work 以此为基线。不自动关闭里程碑或推送远程。
 7. 不提交真实 .env、密钥、令牌、数据库密码、客户数据、本机数据库、依赖、缓存、日志或构建产物；不通过强制添加绕过忽略规则。只修改本任务必要文件，保留历史与失败证据。
 
 ## 历史规则 V1.0（仅历史记录，M1.4 起不再授权执行）
 
-以下 V1.0 原文保留供核查 M1.4 以前的授权与执行记录；其中自动 commit、Work 暂存、stash 和提交后报告流程不能作为当前任务的执行授权，现行流程以上文和[协作协议 V1.1](AI_COLLABORATION_PROTOCOL.md)为准。
+以下 V1.0 原文保留供核查 M1.4 以前的授权与执行记录；其中自动 commit、Work 暂存、stash 和提交后报告流程不能作为当前任务的执行授权，现行流程以上文和[协作协议 V2](AI_COLLABORATION_PROTOCOL.md)为准。
 
 状态：已冻结。归档日期：2026-11-14（Asia/Shanghai）。适用范围：Enterprise Analytics Agent 现有项目仓库与参与协作的各个 Thread。
 

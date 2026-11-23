@@ -6,7 +6,9 @@
 
 - M1.2 数据库工程已正式关闭：Engineering READY / Learning Pending，见 [M1.2 归档](docs/milestones/M1.2_ARCHIVE.md#8-正式工程关闭2026-11-15)。学习状态不等于工程状态。
 - M1.3 数据交付已由 Main 正式接受并确认 **Data Ready**，交付清单 **22/22**（含 E04）。批准、证据、已接受风险与复盘见 [验收归档](docs/milestones/M1.3_ARCHIVE.md)及[九章复盘](docs/retrospectives/M1.3_RETROSPECTIVE.md)；个人学习状态与工程状态分开记录。
-- 当前协作流程以 [AI Collaboration Protocol V2](docs/engineering/AI_COLLABORATION_PROTOCOL.md)为唯一权威来源。**M1.4-02 当前暂停，只有 Main 明确恢复后才能启动或继续**；V2 文档迁移不构成恢复、不授权业务实现，也不授权 Seed、迁移或数据库写入。
+- M1.3 整个里程碑暂未认定关闭；Data Ready 不授权下一阶段，也不得据此重新生成或调整正式数据。
+- M1.4 销售分析基础模块已提交；[M1.4-02 设计](docs/architecture/M1.4_02_SALES_TOOLS_DESIGN_V1.md)与[实施合同](docs/milestones/TC-M1.4-02-IMPLEMENT-01.md)已归档。**实施未授权且当前暂停**，只有 Main 明确恢复并另行授权后才能启动。
+- 当前维护动作仅为 DOC-CLEANUP-01 文档校准，不构成 M1.4-02 恢复、业务实现、Seed、迁移或数据库写入授权。
 - 前次 M1.3 Data Ready Acceptance（APPROVED）仅授权当时的最小验收归档、本地文档提交及复盘 / Backlog 检查，不构成后续任务的提交授权；当前正式数据不得据此重新生成、修改或调整。
 
 ## 四类记录及阅读顺序
@@ -17,41 +19,17 @@
 | 已实施功能 | [M1.2 实施说明](docs/development/M1.2_DATABASE.md)、[阶段归档](docs/milestones/M1.2_ARCHIVE.md) | 五表、Prisma、初始迁移及约束；M1.3 商品维度与 Seed 的本轮实施证据另见交付报告 |
 | 实施级确认项 | [Seed 设计第 8 节](docs/architecture/M1.3_SEED_DESIGN.md#8-实施级细节与确认项) | D01～D11 已归档；D02 月订单对象键已补充冻结，CPython 3.11.15 与随机数消费规则已固定并测试，正式独立实测已记录于 M1.3 使用说明与交付报告 |
 | Deferred 长期待办 | [Product Backlog](docs/product/PRODUCT_BACKLOG.md)、[Engineering Backlog](docs/engineering/ENGINEERING_BACKLOG.md) | REQ-001～007、ENG-001～008 均 Deferred，不进入 M1.3 |
+| 当前暂停设计 / 合同 | [M1.4-02 设计](docs/architecture/M1.4_02_SALES_TOOLS_DESIGN_V1.md)、[实施合同](docs/milestones/TC-M1.4-02-IMPLEMENT-01.md) | 已归档；实施未授权且暂停，最终 Repository / tools 尚未实现 |
 
 ## 管理与跨 Thread 协作
 
-遵循 [AI Collaboration Protocol V2](docs/engineering/AI_COLLABORATION_PROTOCOL.md)：Main 的一次 Task 授权覆盖目标、边界、唯一活动写者和验收标准；Web / Node / Agent / QA 为可换会话的长期角色，Feature Owner 仅协调依赖和交接。Engineering QA 按风险分级，Feature / Milestone 的 Goal QA 由 Main + Chat 负责。Work 完成后在会话中交接变更、验证、风险和 Git 状态并停止写入；只有权威事实变化时才更新长期文档。Main 负责最终验收、亲自暂存并手动 commit。
+协作与 QA 流程只以 [AI Collaboration Protocol V2](docs/engineering/AI_COLLABORATION_PROTOCOL.md) 为权威；Git 专属操作见 [Git 工作流](docs/engineering/GIT_WORKFLOW.md)，环境和安全硬护栏见 [AGENTS.md](AGENTS.md)。[Roadmap](docs/ROADMAP.md)维护当前里程碑状态，[项目管理机制](docs/engineering/PROJECT_MANAGEMENT.md)及两个 Backlog 维护延期工作的准入边界。历史授权不得继承，暂停任务不会自动恢复。
 
-Git 仓库是跨 Thread 的权威事实来源，本文件是上下文入口。缺少关键上下文时停止依赖它的工作并报告，不自行补造。以下 M1.3 历史段落的本地提交授权仅适用于当时任务。
+开始工作先在真实 Git 仓库读取上述入口和任务相关规格，核对路径、分支、HEAD、staged / unstaged / untracked 状态及并发修改。缺少关键上下文或既存改动归属不明时停止报告；不得改用 ChatGPT 项目镜像、覆盖其他 Thread 修改或改写冻结历史。
 
-[Delivery Roadmap](docs/ROADMAP.md)维护当前获批交付范围；[项目长期管理机制 V1.1](docs/engineering/PROJECT_MANAGEMENT.md)维护两个 Backlog 的准入规则，Milestone Review 在每个里程碑结束时复盘两个待办池。Deferred 必须经明确确认才能进入实际开发范围。
+## 历史交接索引
 
-开始工作先读 [AGENTS.md](AGENTS.md)、本入口、[文档索引](docs/README.md)与任务相关规格，检查 Git 分支、HEAD、工作区、暂存区、全部未跟踪文件及并发修改；既存改动归属不明时停止报告。遵守 [Git 工作流 V1.1](docs/engineering/GIT_WORKFLOW.md)，保留 sources/ 只读及历史冻结文档，不覆盖其他 Thread 修改。暂停 Task 不因依赖就绪或会话换代自动恢复。
-
-既有记录与最新范围的差异见 [Seed 设计第 1 节](docs/architecture/M1.3_SEED_DESIGN.md#1-与既有冻结文档的差异核对)：商品维度、三状态与 PAID 主数据、时间覆盖、场景注入、高级验收延期，以及 CANCELED / CANCELLED 拼写差异均已显式记录。新增差异先报告，不自行重写冻结规则。
-
-## Product Dictionary V2.0 交接（2026-11-16）
-
-Main 已批准的 [50 行商品字典](docs/architecture/PRODUCT_DICTIONARY_V2.md)现已完整归档：4 类、8 品牌、16 系列；包含稳定 code、category、brand、series、name、固定模拟 CNY price 与 sales_unit。编码统一为品牌前缀加连字符与三位序号（例如 `ELE-LEN-001`），每品牌按原顺序从 001 连续编码；震旦采用 A10 / A20。sales_unit 仅用于 Seed 配置，不新增数据库列。
-
-本轮 Task Contract 仅文档归档和本地 Conventional Commit，不 push；不实施 Seed。已有本入口与协作协议承担固定交接，不另建 ACTIVE_TASK.md。后续 Work 先读本入口、协作协议、Seed 设计、商品字典和交付清单，再按新 Task Contract 执行；M1.3 仍未实施、0/22，其余待设计及 Deferred 项保持原状态。
-
-## D01～D11 统一设计归档（2026-11-17）
-
-依据 M1.3-DESIGN-ARCHIVE-01，将 Main 已批准的标识、随机流、画像、F_c、商品选择、B-Lite 数量、延迟截断、Product 字段与迁移前提、独立验证和统计诊断整合至 Seed 设计。D08 已由 Main 补充确认采用商品字典的四个英文 category 编码，中文仅作显示名称；商品字典不变。
-
-本次仅更新必要设计与交付入口文档并创建本地提交，不 push，不实施 Seed、Schema、迁移或业务代码。月订单对象键已由 M1.3-D02-KEY-ARCHIVE-02 补充冻结，唯一格式见 Seed 设计第 2.1 节；其余实现级细节见第 8 节。M1.3 仍未实施、0/22，REQ / ENG 仍全部 Deferred，归档不等于 Main 最终验收。
-
-## M1.3 Seed 实施交付（2026-11-17）
-
-代码提交 `7deb3135d24051e49cf950fd2ff9b0693d75580b`，基线 `4cb75392af7ca667b13b996fa4db04cb75fa86ee`，分支 main；交付文档另作本地提交，不 push。按本次正式授权执行，前文“未实施 / 0/22 / 仅归档”均保留原归档语境。冻结设计及字典未改动。
-
-实际生成 5 区域、200 客户、50 商品、10,588 个 PAID 订单、28,169 条明细，销售额 6,678,523,300 分；独立读库与 SQL 交叉核算通过，隔离测试库全部夹具回滚。CPython 固定为已有 3.11.15，数量单值档仍消费 randint。华东季度同进度实际增长 7.2718%，不制造下降。
-
-[交付报告](docs/testing/M1.3_DELIVERY_REPORT.md)、[验证摘要](docs/testing/M1.3_VALIDATION.json)、[统计诊断](docs/testing/M1.3_DIAGNOSTICS.json)、[执行说明](docs/development/M1.3_SEED.md)。21/22 项实施证据已提交；E04 的 Data Ready、最终里程碑验收仍由 Main 决定。REQ / ENG 继续全部 Deferred，未进入下一里程碑。
-
-## M1.3 Data Ready 验收与收尾归档（2026-11-17）
-
-Main 已接受 M1.3-FINAL-ACCEPTANCE-01 并批准 Data Ready：D01～D11 全部 PASS，5 区域 / 200 客户 / 50 商品 / 10,588 个 PAID 订单 / 28,169 明细，销售额 ¥66,785,233.00。客单价软目标偏差、S05 无下降和本地原始日志限制已披露并获接受，见[验收归档](docs/milestones/M1.3_ARCHIVE.md)。
-
-E04 已按 Main 批准勾选；复盘和 REQ-001～007 / ENG-001～008 检查见[复盘第 09 章](docs/retrospectives/M1.3_RETROSPECTIVE.md#09-总结与下一步)。两池继续全部 Deferred，个人能力不自动升级。前文 21/22、Data Ready 待确认及 JSON 的 PENDING 保留为实施交付时点记录；本轮仅归档，正式关闭仍待 Main 核对。
+- M1.3 商品字典与 D01～D11 冻结规格：[Product Dictionary V2.0](docs/architecture/PRODUCT_DICTIONARY_V2.md)、[Seed 设计](docs/architecture/M1.3_SEED_DESIGN.md)。
+- M1.3 实施与验证：[执行说明](docs/development/M1.3_SEED.md)、[交付报告](docs/testing/M1.3_DELIVERY_REPORT.md)、[验证摘要](docs/testing/M1.3_VALIDATION.json)、[统计诊断](docs/testing/M1.3_DIAGNOSTICS.json)。
+- M1.3 Data Ready 批准、风险与 Backlog 复核：[验收归档](docs/milestones/M1.3_ARCHIVE.md)、[复盘](docs/retrospectives/M1.3_RETROSPECTIVE.md)。历史文件中的“未实施”“21/22”“PENDING”等按各自记录时点理解，不覆盖当前状态。
+- M1.4 销售分析基础提交：`ef9b5201b6c539eda70a833a091cf0719a089c99`；M1.4-02 设计和合同归档提交：`80dabf4`。当前暂停状态以上文及 Roadmap 为准。

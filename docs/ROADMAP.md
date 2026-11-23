@@ -5,8 +5,9 @@
 ## 当前状态
 
 - M1.3 数据交付已获 Main 批准为 **Data Ready（22/22）**；批准证据与已接受风险见对应验收归档。下方历史章节保留各时点原义。
+- M1.3 整个里程碑暂未认定关闭；Data Ready 不自动等于里程碑关闭或授权下一阶段。
 - 协作流程以 [AI Collaboration Protocol V2](engineering/AI_COLLABORATION_PROTOCOL.md)为唯一权威来源。
-- **M1.4-02 当前暂停**，只有 Main 明确恢复后才能启动或继续；当前状态不授权业务实现、数据库写入或推进 Deferred Backlog。
+- M1.4 已提交销售分析共享契约及校验、期间、Decimal、可信上下文等基础模块。**M1.4-02 的设计与实施合同已归档，实施未授权且当前暂停**；只有 Main 明确恢复并另行授权后才能实施。
 
 | 里程碑 | 状态 | 归档及边界 |
 | --- | --- | --- |
@@ -16,6 +17,7 @@
 | M1.1 Monorepo 与本地开发环境 | **已验收、已归档（工程范围）** | [阶段归档](milestones/M1.1_ARCHIVE.md)； pnpm workspace、三应用/共享包、实际依赖安装与锁文件、build/typecheck、Node 5 项测试、pytest 2 项、真实健康链路与浏览器检查均通过；见 [验证记录](testing/M1.1_VERIFICATION.md)。该阶段当时仅预留PostgreSQL/Prisma/DeepSeek；数据库后续交付见M1.2 |
 | M1.2 PostgreSQL / Prisma 数据库基线 V1.0 | **工程阶段已关闭；Engineering READY / Learning Pending** | [阶段归档](milestones/M1.2_ARCHIVE.md)、[实测记录](testing/M1.2_VERIFICATION.md)、[首轮独立审计](testing/M1.2_INDEPENDENT_AUDIT.md)、[最新整改复审](testing/M1.2_REAUDIT.md)；五表Schema、初始Migration、CHECK/部分索引、两库真实迁移/连接、40项数据库检查及完整build/typecheck通过；设计差异与跨行约束责任保留 |
 | M1.3 Seed 数据初始化 | **数据交付已验收 / Data Ready（22/22）** | [验收归档](milestones/M1.3_ARCHIVE.md)、[清单](milestones/M1.3_DELIVERY_CHECKLIST.md)、[复盘](retrospectives/M1.3_RETROSPECTIVE.md)；Main 已接受独立审计与非阻塞风险，E04 已确认；两个 Backlog 已逐项复核，REQ / ENG 仍全 Deferred。个人学习待自评、未验证；M1.4-02 当前暂停，下一阶段未恢复 |
+| M1.4 销售分析基础与只读工具 | **基础模块已提交；M1.4-02 设计/合同已归档，实施未授权且暂停** | 销售共享 DTO、参数校验、期间、Decimal、错误与可信上下文基础见提交 `ef9b520`；[M1.4-02 设计](architecture/M1.4_02_SALES_TOOLS_DESIGN_V1.md)与[实施合同](milestones/TC-M1.4-02-IMPLEMENT-01.md)见提交 `80dabf4`。最终 Repository、两项销售工具及数据库集成测试尚未实施；不代表 S01/S02/S03/S05 端到端完成 |
 
 以下保留M0.3归档时的历史状态；M1.1/M1.2的新增授权与实际运行结果见后文，当前状态以上表为准。
 不推测 M0.3 以外的正式排期或交付日期。M0.2 的规模数字为目标，不是硬性条数验收条件。当前没有数据库、生成数据或产品测试执行记录。

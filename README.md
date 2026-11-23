@@ -1,19 +1,20 @@
 # Enterprise Analytics Agent
 
-M1.1工程骨架与M1.2数据库基线均已验收、归档。已冻结的M0设计见[文档索引](docs/README.md)。
-现已交付服务健康链路、PostgreSQL五表、Prisma Schema/Client与初始迁移；M1.3 Seed 已获 Main 批准 **Data Ready**；收尾归档待 Main 核对后正式关闭，见[验收归档](docs/milestones/M1.3_ARCHIVE.md)。
+当前已交付 M1.1 工程骨架、M1.2 PostgreSQL/Prisma 数据库基线和 M1.3 Seed 数据；M1.3 已获 Main 批准 **Data Ready（22/22）**，但整个里程碑暂未认定关闭。当前里程碑状态以 [Roadmap](docs/ROADMAP.md) 为准。
+
+M1.4 已提交销售分析共享契约及校验、期间、Decimal、可信上下文等基础模块。M1.4-02 的[设计](docs/architecture/M1.4_02_SALES_TOOLS_DESIGN_V1.md)与[实施合同](docs/milestones/TC-M1.4-02-IMPLEMENT-01.md)已经归档，但实施未授权且当前暂停；尚未实现最终销售 Repository 和工具入口。
 
 - [Product Dictionary V2.0](docs/architecture/PRODUCT_DICTIONARY_V2.md)：50 行商品、固定模拟人民币价格、稳定编码与仅用于 Seed 配置的销售单位；已按冻结字典完成初始化，见 M1.3 交付报告。
 - [M1.3 精简交付清单 V1.0](docs/milestones/M1.3_DELIVERY_CHECKLIST.md)：22/22 项完成，E04 已获 Main 确认；REQ / ENG 复核后均 Deferred。
 - [M1.3 执行说明](docs/development/M1.3_SEED.md) / [交付报告](docs/testing/M1.3_DELIVERY_REPORT.md)：正式 Seed、独立验证与统计诊断。
 - [项目管理机制 V1.1](docs/engineering/PROJECT_MANAGEMENT.md)：Delivery Roadmap 与两个 Backlog 的维护和准入规则。
-- [AI Collaboration Protocol V1.1](docs/engineering/AI_COLLABORATION_PROTOCOL.md)：M1.4 起 Main-controlled Commit；Work 单写者、保留未提交改动并报告，Main QA 后亲自暂存和手动 commit；附任务与交付模板。
+- [AI Collaboration Protocol V2](docs/engineering/AI_COLLABORATION_PROTOCOL.md)：当前协作与 QA 流程的唯一权威来源。
 - [M1.2 V1.0归档](docs/milestones/M1.2_ARCHIVE.md)：当前阶段、设计差异、验证证据与约束边界。
 - [数据库使用说明](docs/development/M1.2_DATABASE.md)：连接配置、迁移/检查、本机PostgreSQL启停。
 - [M1.2实测记录](docs/testing/M1.2_VERIFICATION.md)：准确命令、结果与历史失败修正。
 - [M1.1 V1.0归档](docs/milestones/M1.1_ARCHIVE.md)：工程骨架及健康链路的历史交付。
 
-跨 Thread 工作请先阅读 [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md)，核对已冻结、已实施、待设计及 Deferred 状态。
+跨 Thread 工作请先阅读 [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md)。产品范围见 PRD / MVP / ADR，有意延期工作见两个 Backlog，历史证据见 Milestone / Testing / Delivery / Retrospective；[文档索引](docs/README.md)提供完整导航。
 
 ## 目录
 
@@ -21,8 +22,8 @@ M1.1工程骨架与M1.2数据库基线均已验收、归档。已冻结的M0设�
 apps/web         React + TypeScript + Vite + Ant Design + ECharts
 apps/api         Node.js + TypeScript + Express + Prisma；prisma/ 为五表 Schema 和迁移
 apps/agent       Python + FastAPI + Pydantic + pytest；DeepSeek 仅预留配置
-packages/shared  TypeScript 健康接口共享类型
-scripts          安装入口、开发启动、数据库命令、健康链路与浏览器验证
+packages/shared  TypeScript 健康接口与销售分析共享契约
+scripts          安装、开发、数据库、Seed、健康链路与浏览器验证入口
 ```
 
 ## 本地安装
@@ -135,7 +136,7 @@ Node 自身存活响应：`{"service":"api","status":"ok"}`。
 迁移验证、环境约束与旧副本清理结果见 [迁移记录](docs/testing/RELOCATION_VERIFICATION.md)。
 项目具备可克隆的源码、配置与锁文件；初始数据库迁移已在本机验证，生产部署与发布配置尚未实施。
 `.env`、缓存、依赖、构建产物和本地日志都由 `.gitignore` 排除。
-M1.2已验收、已归档；M1.3未启动，业务实现与设计缺口仍以已归档文档为准。
+以下“工程文档阅读”和 M1.3 范围归档段落保留各自归档时点的历史语境，不代表当前里程碑状态；当前状态以本文顶部和 [Roadmap](docs/ROADMAP.md) 为准。
 
 
 ## 工程文档阅读
@@ -143,15 +144,15 @@ M1.2已验收、已归档；M1.3未启动，业务实现与设计缺口仍以已
 - [阶段归档](docs/milestones/M1.1_ARCHIVE.md)：交付、基线、证据与排除范围。
 - [架构与技术栈](docs/architecture/ENGINEERING_ARCHITECTURE.md)：模块职责、请求链路和构建模型。
 - [本地开发](docs/development/LOCAL_DEVELOPMENT.md)：环境、脚本、验证命令和交付方式。
-- [代码导读](docs/development/CODE_READING_GUIDE.md)：全部文件职责、后端阅读路径和学习协作。
+- [M1.1 历史代码导读](docs/development/CODE_READING_GUIDE.md)：M1.1 归档时的文件职责快照、后端阅读路径和学习协作；不作为实时全仓清单维护。
 - [ADR-003](docs/decisions/ADR-003-monorepo-engineering.md)：现有工程选择的理由与代价。
 
 2026-11-12的M1.1归档与2026-11-11运行证据保持历史记录；2026-11-14完成M1.2实施验证并在用户验收后归档。
 本次归档只更新文档并静态核对，不新增seed、业务分析工具或Agent。
 
-## M1.3 范围归档（2026-11-16）
+## M1.3 范围归档（2026-11-16，历史记录）
 
-当前 M1.3 状态为范围已批准、设计已归档、实施未启动；上文既往“M1.3未启动”为历史工程状态。保留冻结核心业务规则，本次只归档精简交付清单、管理机制与 REQ-001～007 / ENG-001～008。Deferred 不进入 M1.3；本次未修改 Schema、执行迁移或 Seed，未确认 Data Ready。
+该时点 M1.3 状态为范围已批准、设计已归档、实施未启动。保留冻结核心业务规则，本次只归档精简交付清单、管理机制与 REQ-001～007 / ENG-001～008。Deferred 不进入 M1.3；该次未修改 Schema、执行迁移或 Seed，未确认 Data Ready。
 
 ## M1.3 Data Ready 验收（2026-11-17）
 
