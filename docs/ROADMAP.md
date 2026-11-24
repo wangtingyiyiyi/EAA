@@ -8,6 +8,8 @@
 - M1.3 整个里程碑暂未认定关闭；Data Ready 不自动等于里程碑关闭或授权下一阶段。
 - 协作流程以 [AI Collaboration Protocol V2](engineering/AI_COLLABORATION_PROTOCOL.md)为唯一权威来源。
 - M1.4-02 两项 Node 只读销售工具及测试已由 Main 验收并提交 `da78e78`，Task **DONE**；[验收与提交记录](#m14-02-accepted)保存完整 hash、QA 结论及保留项。M1.4 整体尚未宣告关闭，后续 Task 须单独批准。
+- M1.4-03 已由 Main 验收并提交 `74d5c4c`，Task **DONE**；[当前验收记录](#m14-03-accepted)登记内部 HTTP 入口、测试目录和标准类型检查。R-02 已解决，AT-17/18 继续 NOT VERIFIED。
+- 下一优先级为真实 Agent S01；[实施任务书 V0.2 草案](milestones/AGENT_S01_IMPLEMENTATION_DRAFT.md)以 `74d5c4c` 为基线，模型、依赖下载和调用预算待 Main 确认，当前不开始实施。下方 M1.4-02 的检查限制与后续待确认表述保留其验收时点含义。
 
 | 里程碑 | 状态 | 归档及边界 |
 | --- | --- | --- |
@@ -17,7 +19,7 @@
 | M1.1 Monorepo 与本地开发环境 | **已验收、已归档（工程范围）** | [阶段归档](milestones/M1.1_ARCHIVE.md)； pnpm workspace、三应用/共享包、实际依赖安装与锁文件、build/typecheck、Node 5 项测试、pytest 2 项、真实健康链路与浏览器检查均通过；见 [验证记录](testing/M1.1_VERIFICATION.md)。该阶段当时仅预留PostgreSQL/Prisma/DeepSeek；数据库后续交付见M1.2 |
 | M1.2 PostgreSQL / Prisma 数据库基线 V1.0 | **工程阶段已关闭；Engineering READY / Learning Pending** | [阶段归档](milestones/M1.2_ARCHIVE.md)、[实测记录](testing/M1.2_VERIFICATION.md)、[首轮独立审计](testing/M1.2_INDEPENDENT_AUDIT.md)、[最新整改复审](testing/M1.2_REAUDIT.md)；五表Schema、初始Migration、CHECK/部分索引、两库真实迁移/连接、40项数据库检查及完整build/typecheck通过；设计差异与跨行约束责任保留 |
 | M1.3 Seed 数据初始化 | **数据交付已验收 / Data Ready（22/22）** | [验收归档](milestones/M1.3_ARCHIVE.md)、[清单](milestones/M1.3_DELIVERY_CHECKLIST.md)、[复盘](retrospectives/M1.3_RETROSPECTIVE.md)；Main 已接受独立审计与非阻塞风险，E04 已确认；两个 Backlog 已逐项复核，REQ / ENG 仍全 Deferred。个人学习待自评、未验证；M1.4-02 已验收并提交，后续任务未自动授权 |
-| M1.4 销售分析基础与只读工具 | **基础模块已提交；M1.4-02 已验收并提交（Task DONE）；整体关闭待 Goal QA** | 基础模块 `ef9b520`；[冻结设计](architecture/M1.4_02_SALES_TOOLS_DESIGN_V1.md)及[实施合同](milestones/TC-M1.4-02-IMPLEMENT-01.md)归档 `80dabf4`；Node Repository、两项工具、单元与 PostgreSQL 集成测试交付 `da78e78`。完整基线及 R-02=A、AT-17/18 保留项见[验收记录](#m14-02-accepted)；HTTP / Agent / Web 及产品端到端验收未完成 |
+| M1.4 销售分析基础与只读工具 | **M1.4-02、M1.4-03 已验收并提交；整体关闭待 Goal QA** | 基础 `ef9b520`；两工具交付 `da78e78`；内部销售 HTTP、独立销售测试目录和类型构建链交付 `74d5c4c`。见[最新验收记录](#m14-03-accepted)；R-02 已解决，AT-17/18 保留。真实 Agent S01 处于待授权任务书阶段，Agent/Web 产品端到端验收尚未完成 |
 
 以下保留M0.3归档时的历史状态；M1.1/M1.2的新增授权与实际运行结果见后文，当前状态以上表为准。
 不推测 M0.3 以外的正式排期或交付日期。M0.2 的规模数字为目标，不是硬性条数验收条件。当前没有数据库、生成数据或产品测试执行记录。
@@ -192,3 +194,52 @@ Node Engineer 聊天 `01a2072f-3187-77e1-b389-15a20241172f` 保存 Main 实施�
 - **产品与里程碑边界保留。** 本次只验收 Node 业务工具；HTTP、Python Agent、LLM、Web 及 S01/S02/S03/S05 产品端到端验收未完成。M1.4 整体关闭仍由 Main + Chat Goal QA 决定；M1.4-03 目标、合同和负责人仍待 Main 确认，任何后续 Task 均未自动授权。
 
 历史冻结设计、合同正文及原验收矩阵保持原文；其中“暂停”“IMPLEMENTATION NOT AUTHORIZED”“NOT VERIFIED”等描述属于冻结时点，当前 Task 状态以本节为准。M1.3 已接受的 Data Ready 及其整体关闭待核对状态不因本次交付改变。
+
+
+<a id="m14-03-accepted"></a>
+
+## M1.4-03 验收与正式提交（2026-11-24）
+
+**状态：Main 已验收并提交，TC-M1.4-03-IMPLEMENT-01 为 DONE。** Main 在收到目录与 TypeScript 修订的独立 QA PASS 后明确指示提交，并要求记录“已验收并提交”、commit 与 R-02 解决状态。本 Task 的完成不关闭整个 M1.4。
+
+### 正式基线与交付范围
+
+| 项目 | 记录 |
+| --- | --- |
+| 分支 | `main` |
+| 实施及独立 QA 基线 | `d022de8100af8f7c6070a6844fb3a502c7740cf5` |
+| 正式提交 | `74d5c4ca10c0531243af589d7bddb77f86b7ba62`（`74d5c4c`） |
+| 提交信息 | `feat(api): expose internal sales metrics gateway` |
+| 交付范围 | 内部销售 HTTP、鉴权及可信装配、生命周期与安全错误、七个销售单测独立目录、标准类型/构建入口及 README/非敏感配置说明 |
+| Git 统计 | 14 个文件，829 行新增、37 行删除；六个已跟踪测试识别为重命名，新增 gateway 业务模块与 gateway 测试 |
+| 内容核对 | 提交前后全部 14 个现存文件与最终 QA 内容哈希一致，六个旧测试路径已移除；提交后工作区干净 |
+
+只开放 `POST /internal/tools/get_sales_metrics`，loopback-only、内部 Bearer 鉴权，复用既有 Repository/Tools，Node 注入可信上下文。七个销售单测由 `apps/api/src/sales/` 移至 `apps/api/tests/sales/`；生产编译排除测试，标准类型检查包含测试。Shared DTO、SQL/业务计算/事务口径、Prisma、迁移、Seed、数据库测试、Agent/Web 业务、依赖和锁文件均未改变；ignored dist 不在提交中。
+
+### 独立 QA 与验证证据
+
+原 Node Engineer 聊天 `01a2072f-3187-77e1-b389-15a20241172f` 保存交付及修订报告；原 QA Engineer 聊天 `01a20754-7d67-7400-9b42-a9e488549efd` 保存各轮 `QA-M1.4-03-IMPLEMENT-01` 报告。以下引用既有执行证据，本次文档维护未重新运行测试、服务、数据库或模型。
+
+| 检查 | 最终结果与证据边界 |
+| --- | --- |
+| 原四项缺陷 | 启动即关闭、未完成 JSON 期限、异常启动日志脱敏、完整响应示例均已修复；修复独立复审于 2026-11-24 19:10 PASS，AC-01～12 通过 |
+| 目录/类型独立复审 | 2026-11-24 19:28:24～19:32:50；PASS，无 BLOCKER/MAJOR/MINOR；四项既有修复继续关闭 |
+| 测试保全 | 63/63 PASS，零跳过/取消/待办；七个移动测试与前版本内容比较通过，仅必要路径调整 |
+| 标准类型检查 | shared 标准检查、`pnpm --filter @eaa/api typecheck`、根 `pnpm typecheck` 均由 Node 和 QA 实际执行 PASS |
+| 声明恢复 | QA 分别制造缺失声明、陈旧销售声明，直接编译器按预期失败，标准 API/根检查自动重建 shared 后 PASS |
+| 生产构建 | Node 的 API 与根 build PASS；QA 独立 API build PASS，11 个业务 JS、零测试文件；QA 未独立重跑根完整 build |
+| 固定 S01 真实 HTTP | 19:10 修复复审中独立执行一次 2026-10、scope={}、无 baseline 的有限只读查询，返回 `2483540.00` CNY、369 单、AOV `6730.46`，与已验收 M1.3 独立预期一致；目录/类型末轮未重跑数据库 |
+| 编辑器边界 | 截图 TS2305 已由编译器复现并修复；未直接观察 VSCode 当前实时诊断，缓存仍可按 README 重新加载 |
+| 最终快照 | QA 工作区指纹 `6fb08bc653108cbd35fa4891f44404df50208b35cc275438d2d91191b33ca540`；tracked diff SHA-256 `3d119e23c63dc01065e0c982904e73579f6459386d1c152c18c1c2c6a4dc6475`；提交前复核相同 |
+
+### R-02 解决与保留项
+
+- **R-02 已解决。** 旧 shared dist 缺少销售声明是类型错误根因；API 标准 build/typecheck 现在先构建 shared，根命令按依赖顺序调用，标准 API 和全项目类型检查实际 PASS。当前结果不再使用内存联合检查作为替代。
+- **AT-17：NOT VERIFIED。** 固定 S01 查询不能替代持久化正式数据的全局/区域/客户/商品独立全面核算。
+- **AT-18：NOT VERIFIED。** 正式 SELECT 的执行计划、BUFFERS 与耗时审计未完成。
+- M1.4-02 冻结时的 R-02=A、不刷新 dist、七文件范围和当时的标准 API FAIL 继续按原时点保存；Main 随后明确要求目录与 TS 修复，后续授权和新验证不回写历史结果。
+- 真实 Python Agent、LLM Tool Calling 和产品端到端验收未完成；M1.4 整体关闭仍由 Main + Chat Goal QA 决定。
+
+### 下一步
+
+第一优先级为跑通真实 Agent S01。[V0.2 实施任务书草案](milestones/AGENT_S01_IMPLEMENTATION_DRAFT.md)已更新至本提交基线，明确模型、依赖下载、调用预算和授权边界。当前仅文档准备，Agent 实施尚未授权；本次状态同步不授权安装、服务启动、数据库或付费模型调用，也不继承上一任务的 Git 提交权限。
