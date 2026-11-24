@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import type { SalesRepository } from './repository.js';
-import { createSalesTools } from './tools.js';
-import { DEMO_AS_OF, DEMO_COVERAGE } from './periods.js';
+import type { SalesRepository } from '../../src/sales/repository.js';
+import { createSalesTools } from '../../src/sales/tools.js';
+import { DEMO_AS_OF, DEMO_COVERAGE } from '../../src/sales/periods.js';
 
 const trusted = {
   analysisId: 'analysis-001', analysisAsOf: DEMO_AS_OF,
@@ -227,10 +227,10 @@ test('AT-13: Repository failures are redacted into the safe public error protoco
 test('AT-20: fresh Repository and tools imports do not connect, write or start a service', () => {
   const names = ['repository', 'tools'];
   for (const name of names) {
-    const source = readFileSync(new URL(`./${name}.ts`, import.meta.url), 'utf8');
+    const source = readFileSync(new URL(`../../src/sales/${name}.ts`, import.meta.url), 'utf8');
     assert.doesNotMatch(source, /scripts\/seed|from\s+['"][^'"]*database|process\.env|Date\.now\(/);
   }
-  const urls = names.map(name => new URL(`./${name}.ts`, import.meta.url).href);
+  const urls = names.map(name => new URL(`../../src/sales/${name}.ts`, import.meta.url).href);
   const script = `
     import fs from 'node:fs';
     import net from 'node:net';

@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { Prisma } from '@prisma/client';
-import { SalesAnalysisError } from './errors.js';
+import { SalesAnalysisError } from '../../src/sales/errors.js';
 import {
   createBoundSalesRepository, createSalesRepository,
   type SalesQueryExecutor,
-} from './repository.js';
+} from '../../src/sales/repository.js';
 
 const current = { start: '2026-11-01T00:00:00+08:00', endExclusive: '2026-11-15T20:00:00+08:00' };
 const baseline = { start: '2026-10-01T00:00:00+08:00', endExclusive: '2026-10-15T20:00:00+08:00' };
@@ -167,7 +167,7 @@ test('AT-02/03/05/12: fixed bound queries preserve parameters and exact metrics 
 });
 
 test('AT-02/21: Repository contains no unsafe raw or dynamic model-controlled SQL structure', () => {
-  const source = readFileSync(new URL('./repository.ts', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../../src/sales/repository.ts', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /\$queryRawUnsafe|\$executeRawUnsafe|Prisma\.raw|execute_sql|run_query/);
   assert.doesNotMatch(source, /process\.env|scripts\/seed/);
 });

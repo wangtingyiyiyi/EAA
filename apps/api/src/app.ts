@@ -1,7 +1,46 @@
 import express from 'express';
-import type { ApiHealth, SystemHealth } from '@eaa/shared';
+import { timingSafeEqual } from 'node:crypto';
+import type {
+  ApiHealth, SalesMetricsResult, SalesToolError, SystemHealth,
+} from '@eaa/shared';
 
-export function createApp(agentBaseUrl: string, timeoutMs: number) {
+export type SalesHttpGatewayOptions = {
+  bearerToken?: string;
+  requestTimeoutMs: number;
+  getSalesMetrics?: (value: unknown) => Promise<SalesMetricsResult | SalesToolError>;
+};
+
+function validBearer(header: string | undefined, expected: string): boolean {
+  if (!header?.startsWith('Bearer ')) return false;
+  const supplied = Buffer.from(header.slice('Bearer '.length));
+  const trusted = Buffer.from(expected);
+  return supplied.length === trusted.length && timingSafeEqual(supplied, trusted);
+}
+
+function businessStatus(error: SalesToolError): number {
+  if (error.code === 'FORBIDDEN') return 403;
+  if (error.code === 'QUERY_TIMEOUT') return 504;
+  if (['COVERAGE_UNKNOWN', 'RECONCILIATION_FAILED', 'DATA_SOURCE_UNAVAILABLE'].includes(error.code)) {
+    return 503;
+  }
+  return 400;
+}
+
+const unavailable = {
+  status: 'error', code: 'SERVICE_UNAVAILABLE', message: 'Service unavailable.',
+} as const;
+
+const gatewayTimeout = {
+  status: 'error', code: 'GATEWAY_TIMEOUT', message: 'Gateway request timed out.',
+} as const;
+
+type GatewayDeadline = Promise<null>;
+
+export function createApp(
+  agentBaseUrl: string,
+  timeoutMs: number,
+  salesGateway: SalesHttpGatewayOptions = { requestTimeoutMs: 12000 },
+) {
   const app = express();
   app.disable('x-powered-by');
   app.get('/api/health', (_req, res) => {
@@ -29,6 +68,64 @@ export function createApp(agentBaseUrl: string, timeoutMs: number) {
     } finally {
       clearTimeout(timer);
     }
+  });
+  app.post('/internal/tools/get_sales_metrics', (req, res, next) => {
+    if (!salesGateway.bearerToken?.trim() || !salesGateway.getSalesMetrics) {
+      res.status(503).json(unavailable);
+      return;
+    }
+    if (!validBearer(req.get('authorization'), salesGateway.bearerToken)) {
+      res.status(401).json({ status: 'error', code: 'UNAUTHORIZED', message: 'Unauthorized.' });
+      return;
+    }
+    next();
+  }, (req, res, next) => {
+    if (!req.is('application/json')) {
+      res.status(415).json({
+        status: 'error', code: 'UNSUPPORTED_MEDIA_TYPE', message: 'Content-Type must be application/json.',
+      });
+      return;
+    }
+    next();
+  }, (_req, res, next) => {
+    let resolveDeadline: (value: null) => void = () => {};
+    const deadline: GatewayDeadline = new Promise(resolve => { resolveDeadline = resolve; });
+    const timer = setTimeout(() => {
+      resolveDeadline(null);
+      if (!res.headersSent) {
+        res.set('connection', 'close');
+        res.status(504).json(gatewayTimeout);
+      }
+    }, salesGateway.requestTimeoutMs);
+    res.locals.salesGatewayDeadline = deadline;
+    const clearDeadline = () => clearTimeout(timer);
+    res.once('finish', clearDeadline);
+    res.once('close', clearDeadline);
+    next();
+  }, express.json({ limit: '16kb', strict: true }), async (req, res) => {
+    try {
+      const work = Promise.resolve().then(() => salesGateway.getSalesMetrics!(req.body));
+      const deadline = res.locals.salesGatewayDeadline as GatewayDeadline;
+      const result = await Promise.race([work, deadline]);
+      if (result === null) {
+        // The response is bounded; the Repository transaction retains its independent DB deadline.
+        void work.catch(() => {});
+        if (!res.headersSent) res.status(504).json(gatewayTimeout);
+        return;
+      }
+      res.status(result.status === 'ok' ? 200 : businessStatus(result)).json(result);
+    } catch {
+      if (!res.headersSent) res.status(503).json(unavailable);
+    }
+  });
+  app.use((error: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    if (res.headersSent) return;
+    const status = typeof error === 'object' && error !== null && 'status' in error
+      && typeof error.status === 'number' && error.status === 413 ? 413 : 400;
+    res.status(status).json({
+      status: 'error', code: status === 413 ? 'PAYLOAD_TOO_LARGE' : 'INVALID_JSON',
+      message: status === 413 ? 'Request body is too large.' : 'Request body must be valid JSON.',
+    });
   });
   return app;
 }

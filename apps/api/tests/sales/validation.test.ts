@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { SalesAnalysisError, toSalesToolError } from './errors.js';
+import { SalesAnalysisError, toSalesToolError } from '../../src/sales/errors.js';
 import {
   comparisonMode, parseTimestamp, validateDimensionQuery, validatePeriod,
   validateRegionId, validateSalesQuery,
-} from './validation.js';
+} from '../../src/sales/validation.js';
 
 const period = { start: '2026-11-01T00:00:00+08:00', endExclusive: '2026-11-15T20:00:00+08:00' };
 const baseline = { start: '2026-10-01T00:00:00+08:00', endExclusive: '2026-10-15T20:00:00+08:00' };

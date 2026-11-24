@@ -4,7 +4,7 @@ import { Prisma } from '@prisma/client';
 import {
   calculateSalesMetricChange, calculateSalesMetrics, contributionToNetChange,
   formatMoney, matchingStatus, percentageChange, serializeCount,
-} from './decimal.js';
+} from '../../src/sales/decimal.js';
 
 test('AT-06: Decimal exact arithmetic, half-up positive/negative, normalized zero', () => {
   const before = Prisma.Decimal.precision;

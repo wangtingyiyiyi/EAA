@@ -3,10 +3,12 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import type { AnalysisResultContext, DimensionResult, SalesMetricsResult, SalesToolError } from '@eaa/shared';
-import { assertSameAnalysis, prepareAnalysis, validateTrustedContext, type AnalysisPolicy } from './context.js';
-import { calculateSalesMetrics, matchingStatus } from './decimal.js';
-import { SalesAnalysisError } from './errors.js';
-import { calendarComparison, DEMO_AS_OF, DEMO_COVERAGE } from './periods.js';
+import {
+  assertSameAnalysis, prepareAnalysis, validateTrustedContext, type AnalysisPolicy,
+} from '../../src/sales/context.js';
+import { calculateSalesMetrics, matchingStatus } from '../../src/sales/decimal.js';
+import { SalesAnalysisError } from '../../src/sales/errors.js';
+import { calendarComparison, DEMO_AS_OF, DEMO_COVERAGE } from '../../src/sales/periods.js';
 
 const trusted = {
   analysisId: 'fixture-analysis', analysisAsOf: DEMO_AS_OF,
@@ -234,10 +236,10 @@ test('FIX-AT-04/06: public analysis differences reject in both directions withou
 test('AT-11: fresh imports cannot write files/connect sockets; no Seed or database module dependency', () => {
   const names = ['validation', 'periods', 'decimal', 'context', 'errors'];
   for (const name of names) {
-    const source = readFileSync(new URL('./' + name + '.ts', import.meta.url), 'utf8');
+    const source = readFileSync(new URL('../../src/sales/' + name + '.ts', import.meta.url), 'utf8');
     assert.doesNotMatch(source, /scripts\/seed|from\s+['"][^'"]*database|Date\.now\(/);
   }
-  const moduleUrls = names.map(name => new URL('./' + name + '.ts', import.meta.url).href);
+  const moduleUrls = names.map(name => new URL('../../src/sales/' + name + '.ts', import.meta.url).href);
   moduleUrls.push(new URL('../../../../packages/shared/src/index.ts', import.meta.url).href);
   const script = `
     import fs from 'node:fs';

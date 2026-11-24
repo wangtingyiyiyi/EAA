@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { calendarComparison, DEMO_AS_OF, DEMO_COVERAGE, naturalPeriod } from './periods.js';
+import {
+  calendarComparison, DEMO_AS_OF, DEMO_COVERAGE, naturalPeriod,
+} from '../../src/sales/periods.js';
 
 test('AT-03: Shanghai natural month and quarter, UTC date crossing midnight', () => {
   assert.deepEqual(naturalPeriod('month', '2026-10-31T16:00:00Z'), {

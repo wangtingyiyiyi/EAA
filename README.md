@@ -20,7 +20,7 @@ M1.4 已提交销售分析基础模块；M1.4-02 的 Node Repository、`get_sale
 
 ```text
 apps/web         React + TypeScript + Vite + Ant Design + ECharts
-apps/api         Node.js + TypeScript + Express + Prisma；prisma/ 为五表 Schema 和迁移
+apps/api         Node.js + TypeScript + Express + Prisma；tests/sales/ 为销售测试，prisma/ 为五表 Schema 和迁移
 apps/agent       Python + FastAPI + Pydantic + pytest；DeepSeek 仅预留配置
 packages/shared  TypeScript 健康接口与销售分析共享契约
 scripts          安装、开发、数据库、Seed、健康链路与浏览器验证入口
@@ -66,6 +66,8 @@ pnpm dev
 - `DATABASE_URL`：Node/Prisma 使用的应用库连接；健康启动不自动迁移或建库。
 - `TEST_DATABASE_URL`：独立约束测试库，名称以 `_test` 结尾，由 `pnpm db:test` 使用。
 - `AGENT_BASE_URL` / `AGENT_TIMEOUT_MS`：Node 访问 Python，超时默认 2000ms，包含响应体读取。
+- `INTERNAL_TOOL_BEARER_TOKEN`：启用 Node 内部销售入口的服务端凭据，至少 32 字节；留空时入口保持关闭，不匿名降级。
+- `INTERNAL_TOOL_HTTP_TIMEOUT_MS`：内部销售 HTTP 响应期限，默认 12000ms；允许 11000～30000ms。
 - `API_PROXY_TARGET`：Vite 服务端代理地址，浏览器请求同源 `/api`；没有数据库或模型凭据的 `VITE_*` 变量。
 - `API_HOST/API_PORT`、`AGENT_HOST/AGENT_PORT`、`WEB_HOST/WEB_PORT`：本地服务监听设置。
 - `DEEPSEEK_*`：仅预留，M1.1 不使用，无密钥也可运行。后续集成需显式设计 Python 配置传递。
@@ -100,6 +102,11 @@ pnpm test:agent
 pnpm test:smoke
 ```
 
+标准 API build/typecheck 会先构建 `@eaa/shared` 声明，避免编辑器或编译器读取陈旧 `dist`。
+销售业务源码位于 `apps/api/src/sales`，对应测试独立位于 `apps/api/tests/sales`；生产编译不包含测试源码，
+`tsconfig.check.json` 仍会同时检查生产代码与测试。若 VSCode 在执行检查前已打开旧声明，运行
+`pnpm typecheck` 后重新载入 TypeScript 工程即可读取已更新声明。
+
 `test:smoke` 使用构建产物、临时空闲端口和真实 Python 服务，验证 Web 页面、代理与健康链路，
 再停止 Python 验证 503；结束后清理测试进程。先执行 build 和 setup:agent。
 Node 单测覆盖成功、非 2xx、错误响应结构、无响应、响应体卡住；不依赖外部模型或数据库。
@@ -128,6 +135,108 @@ Python 健康响应：`{"service":"agent","status":"ok"}`。
 Node 自身存活响应：`{"service":"api","status":"ok"}`。
 链路成功 200；Python 不可用/超时/响应不符则 503，`status` 为 `degraded`。
 这些结果只证明 HTTP 服务健康，不能作为数据库、模型或产品功能就绪的证据。
+
+## Agent 内部销售调用
+
+Node 仅在 loopback 地址提供一个内部业务入口：
+
+- `POST http://127.0.0.1:3001/internal/tools/get_sales_metrics`
+- `Content-Type: application/json`
+- `Authorization: Bearer <INTERNAL_TOOL_BEARER_TOKEN>`
+- Body 严格采用既有 `SalesQuery`；不接受工具名、SQL、表名、可信版本或权限字段。
+
+固定 2026 年 10 月 S01 请求示例：
+
+```json
+{
+  "scope": {},
+  "currentPeriod": {
+    "start": "2026-10-01T00:00:00+08:00",
+    "endExclusive": "2026-11-01T00:00:00+08:00"
+  }
+}
+```
+
+成功时 HTTP 200，响应沿用 `SalesMetricsResult`。固定 S01 的完整脱敏示例：
+
+```json
+{
+  "status": "ok",
+  "tool": "get_sales_metrics",
+  "context": {
+    "analysisId": "<opaque-analysis-id>",
+    "analysisAsOf": "2026-11-15T12:00:00.000Z",
+    "datasetVersion": "m1.3-sales-data-v1",
+    "metricDefinitionVersion": "m1.4-sales-metrics-v1",
+    "calculationVersion": "m1.4-02-sales-tools-v1",
+    "timezone": "Asia/Shanghai",
+    "currency": "CNY",
+    "metric": "paid_sales_amount",
+    "scope": {},
+    "comparisonMode": "single",
+    "comparisonBasis": null,
+    "currentPeriod": {
+      "start": "2026-09-30T16:00:00.000Z",
+      "endExclusive": "2026-10-31T16:00:00.000Z"
+    },
+    "baselinePeriod": null,
+    "baselineTruncated": false,
+    "coverageStatus": "complete"
+  },
+  "current": {
+    "salesAmount": "2483540.00",
+    "orderCount": "369",
+    "averageOrderValue": "6730.46"
+  },
+  "baseline": null,
+  "change": null,
+  "matching": {
+    "current": "has_orders",
+    "baseline": null
+  },
+  "warnings": []
+}
+```
+
+当前已接受数据的独立预期为 `salesAmount="2483540.00"`、`orderCount="369"`、
+`averageOrderValue="6730.46"`、货币 CNY；实际值仍须由获准的真实 HTTP smoke 验证。
+业务输入错误返回原 `SalesToolError`：参数/范围/期间/coverage insufficient 为 400，`FORBIDDEN` 为 403，
+`COVERAGE_UNKNOWN`、`RECONCILIATION_FAILED`、`DATA_SOURCE_UNAVAILABLE` 为 503，`QUERY_TIMEOUT` 为 504。
+缺失或错误 Bearer Token 返回固定 401；未配置入口返回固定 503；无效 JSON/Content-Type 使用固定 HTTP 安全错误体。
+
+业务错误仍是共享契约中的完整 `SalesToolError`，例如 HTTP 400：
+
+```json
+{
+  "status": "error",
+  "tool": "get_sales_metrics",
+  "code": "INVALID_ARGUMENT",
+  "message": "Invalid sales analysis argument.",
+  "analysisId": "<opaque-analysis-id>",
+  "retryable": false
+}
+```
+
+鉴权、媒体类型、JSON 解析、请求体大小、入口未配置和 HTTP 期限属于传输层错误；它们使用固定安全错误体，
+不冒充 `SalesToolError`，因此没有 `tool`、`analysisId` 或 `retryable` 字段。例如缺失或错误 Token 的 HTTP 401：
+
+```json
+{
+  "status": "error",
+  "code": "UNAUTHORIZED",
+  "message": "Unauthorized."
+}
+```
+
+HTTP 期限耗尽时同样返回传输层错误体，状态为 504、`code` 为 `GATEWAY_TIMEOUT`。
+
+服务端固定注入 `analysisAsOf=2026-11-15T20:00:00+08:00`、已验收 coverage、时区及三项版本，
+请求方不能覆盖。已通过鉴权且声明 JSON 的请求，从请求体读取开始即受默认 12 秒 HTTP 绝对期限约束；
+Node 的请求读取期限使用同一配置。Repository 继续使用已验收的 5 秒 statement timeout、
+10 秒事务期限和 2 秒 maxWait。HTTP 超时不声明即时取消数据库查询；底层事务仍受独立期限约束。
+进程收到 SIGINT/SIGTERM 后会协调尚未完成的监听，再停止服务并只释放一次 Prisma Client；监听失败也会释放资源。
+当前未开放 `analyze_sales_by_dimension`，
+该 HTTP smoke 也不代表真实 LLM Tool Calling 已完成。
 
 ## 资料与交付
 

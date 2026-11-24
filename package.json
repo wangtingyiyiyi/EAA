@@ -8,8 +8,8 @@
     "pnpm": "8.10.0"
   },
   "scripts": {
-    "build": "pnpm --filter @eaa/shared build && pnpm --filter @eaa/api build && pnpm --filter @eaa/web build",
-    "typecheck": "pnpm --filter @eaa/shared typecheck && pnpm --filter @eaa/api typecheck && pnpm --filter @eaa/web typecheck",
+    "build": "pnpm --filter @eaa/api build && pnpm --filter @eaa/web build",
+    "typecheck": "pnpm --filter @eaa/api typecheck && pnpm --filter @eaa/web typecheck",
     "dev": "node scripts/check-env.mjs && pnpm --filter @eaa/shared build && node scripts/dev.mjs",
     "setup:agent": "node scripts/check-env.mjs && node scripts/agent.mjs sync",
     "test:agent": "node scripts/agent.mjs test",
