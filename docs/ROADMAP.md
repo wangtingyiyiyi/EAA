@@ -1,13 +1,13 @@
 # Enterprise Analytics Agent 里程碑状态
 
-更新日期：2026-11-23（Asia/Shanghai）。本表分别记录设计冻结与工程验证；M0 阶段的设计通过不代表产品开发或测试通过。
+更新日期：2026-11-24（Asia/Shanghai）。本表分别记录设计冻结与工程验证；M0 阶段的设计通过不代表产品开发或测试通过。
 
 ## 当前状态
 
 - M1.3 数据交付已获 Main 批准为 **Data Ready（22/22）**；批准证据与已接受风险见对应验收归档。下方历史章节保留各时点原义。
 - M1.3 整个里程碑暂未认定关闭；Data Ready 不自动等于里程碑关闭或授权下一阶段。
 - 协作流程以 [AI Collaboration Protocol V2](engineering/AI_COLLABORATION_PROTOCOL.md)为唯一权威来源。
-- M1.4 已提交销售分析共享契约及校验、期间、Decimal、可信上下文等基础模块。**M1.4-02 的设计与实施合同已归档，实施未授权且当前暂停**；只有 Main 明确恢复并另行授权后才能实施。
+- M1.4-02 两项 Node 只读销售工具及测试已由 Main 验收并提交 `da78e78`，Task **DONE**；[验收与提交记录](#m14-02-accepted)保存完整 hash、QA 结论及保留项。M1.4 整体尚未宣告关闭，后续 Task 须单独批准。
 
 | 里程碑 | 状态 | 归档及边界 |
 | --- | --- | --- |
@@ -16,8 +16,8 @@
 | M0.3 数据库设计 V1.0 | **已冻结，最终设计验收通过** | [数据库设计](architecture/DATABASE_DESIGN.md)、[ER 图](architecture/ER_DIAGRAM.md)、[查询与索引](architecture/QUERY_AND_INDEX_DESIGN.md)、[ADR-002](decisions/ADR-002-database-design.md)；五表/关系/约束、四场景查询、索引与 Prisma/DTO/Node 边界已归档；该行记录设计冻结，数据库落地与验证见M1.2，分析工具与产品验证仍未完成 |
 | M1.1 Monorepo 与本地开发环境 | **已验收、已归档（工程范围）** | [阶段归档](milestones/M1.1_ARCHIVE.md)； pnpm workspace、三应用/共享包、实际依赖安装与锁文件、build/typecheck、Node 5 项测试、pytest 2 项、真实健康链路与浏览器检查均通过；见 [验证记录](testing/M1.1_VERIFICATION.md)。该阶段当时仅预留PostgreSQL/Prisma/DeepSeek；数据库后续交付见M1.2 |
 | M1.2 PostgreSQL / Prisma 数据库基线 V1.0 | **工程阶段已关闭；Engineering READY / Learning Pending** | [阶段归档](milestones/M1.2_ARCHIVE.md)、[实测记录](testing/M1.2_VERIFICATION.md)、[首轮独立审计](testing/M1.2_INDEPENDENT_AUDIT.md)、[最新整改复审](testing/M1.2_REAUDIT.md)；五表Schema、初始Migration、CHECK/部分索引、两库真实迁移/连接、40项数据库检查及完整build/typecheck通过；设计差异与跨行约束责任保留 |
-| M1.3 Seed 数据初始化 | **数据交付已验收 / Data Ready（22/22）** | [验收归档](milestones/M1.3_ARCHIVE.md)、[清单](milestones/M1.3_DELIVERY_CHECKLIST.md)、[复盘](retrospectives/M1.3_RETROSPECTIVE.md)；Main 已接受独立审计与非阻塞风险，E04 已确认；两个 Backlog 已逐项复核，REQ / ENG 仍全 Deferred。个人学习待自评、未验证；M1.4-02 当前暂停，下一阶段未恢复 |
-| M1.4 销售分析基础与只读工具 | **基础模块已提交；M1.4-02 设计/合同已归档，实施未授权且暂停** | 销售共享 DTO、参数校验、期间、Decimal、错误与可信上下文基础见提交 `ef9b520`；[M1.4-02 设计](architecture/M1.4_02_SALES_TOOLS_DESIGN_V1.md)与[实施合同](milestones/TC-M1.4-02-IMPLEMENT-01.md)见提交 `80dabf4`。最终 Repository、两项销售工具及数据库集成测试尚未实施；不代表 S01/S02/S03/S05 端到端完成 |
+| M1.3 Seed 数据初始化 | **数据交付已验收 / Data Ready（22/22）** | [验收归档](milestones/M1.3_ARCHIVE.md)、[清单](milestones/M1.3_DELIVERY_CHECKLIST.md)、[复盘](retrospectives/M1.3_RETROSPECTIVE.md)；Main 已接受独立审计与非阻塞风险，E04 已确认；两个 Backlog 已逐项复核，REQ / ENG 仍全 Deferred。个人学习待自评、未验证；M1.4-02 已验收并提交，后续任务未自动授权 |
+| M1.4 销售分析基础与只读工具 | **基础模块已提交；M1.4-02 已验收并提交（Task DONE）；整体关闭待 Goal QA** | 基础模块 `ef9b520`；[冻结设计](architecture/M1.4_02_SALES_TOOLS_DESIGN_V1.md)及[实施合同](milestones/TC-M1.4-02-IMPLEMENT-01.md)归档 `80dabf4`；Node Repository、两项工具、单元与 PostgreSQL 集成测试交付 `da78e78`。完整基线及 R-02=A、AT-17/18 保留项见[验收记录](#m14-02-accepted)；HTTP / Agent / Web 及产品端到端验收未完成 |
 
 以下保留M0.3归档时的历史状态；M1.1/M1.2的新增授权与实际运行结果见后文，当前状态以上表为准。
 不推测 M0.3 以外的正式排期或交付日期。M0.2 的规模数字为目标，不是硬性条数验收条件。当前没有数据库、生成数据或产品测试执行记录。
@@ -148,3 +148,47 @@ M1.3继续未启动；用户确认READY之前不进入下一里程碑，本次�
 Main Decision — M1.3 Data Ready Acceptance：**APPROVED**。Main 接受 M1.3-FINAL-ACCEPTANCE-01，确认数据交付及 Data Ready；5 / 200 / 50 / 10,588 / 28,169，销售额 ¥66,785,233.00。E04 已确认，清单 22/22；客单价软目标、S05 无下降及本地日志限制为已接受非阻塞风险。
 
 [验收归档](milestones/M1.3_ARCHIVE.md)及[九章复盘](retrospectives/M1.3_RETROSPECTIVE.md)记录批准、证据与两个待办池逐项检查。REQ-001～007、ENG-001～008 均 Deferred；不把字段或局部测试记作完整未来能力。正式关闭须由 Main 核对本次归档；本轮不接触数据库，不改动正式数据，不启动下一里程碑。前文待确认状态保留原交付时点语境。
+
+
+<a id="m14-02-accepted"></a>
+
+## M1.4-02 验收与正式提交（2026-11-24）
+
+**状态：Main 已验收并提交，TC-M1.4-02-IMPLEMENT-01 为 DONE。** Main 在知悉 QA 结论和保留项后明确指示执行本地 Git 提交，并要求同步“已验收并提交”的文档状态。该结论仅覆盖本 Task，不关闭 M1.4 Feature / Milestone。
+
+### 正式基线与范围
+
+| 项目 | 已核实记录 |
+| --- | --- |
+| 分支 | `main` |
+| 实施及 QA 基线 | `e48b4aabf0f7e8c47773942532c6789d249fdb88` |
+| 正式实现提交 | `da78e7804a63997ca6f88f9197de574c76fe7836` |
+| 提交信息 | `feat(sales): add read-only sales analysis tools` |
+| 冻结来源 | M1.4-01 基础 `ef9b520`；M1.4-02 设计及合同归档 `80dabf4`；R-01=A / R-02=A 不变 |
+| 提交边界 | 原七文件：Repository / tools 各自源码与单元测试、`apps/api/database-tests/sales-tools.test.ts`、`apps/api/package.json`、`scripts/database.mjs`；1483 行新增、20 行删除 |
+| Git 结果 | 提交内容与最终 QA 快照一致；实现提交后工作区干净，未推送。本次文档同步开始时 HEAD 为上述正式提交 |
+
+交付包括固定参数化 SQL、可信上下文、RepeatableRead / READ ONLY / 事务局部期限、逐单完整性与全量对账、精确金额、区域 DESC DENSE_RANK 和 TopN / remainder，以及测试库前置门禁、串行执行和失败传播。共享 DTO、基础模块、Schema、迁移、Seed、Agent、Web、依赖和锁文件未纳入该实现提交。
+
+### Engineering QA 与证据来源
+
+Node Engineer 聊天 `01a2072f-3187-77e1-b389-15a20241172f` 保存 Main 实施及指定测试库有限夹具授权、修订 Delivery Report 和实际数据库执行证据；QA Engineer 聊天 `01a20754-7d67-7400-9b42-a9e488549efd` 保存 `QA-M1.4-02-IMPLEMENT-01` 各轮独立报告。以下是既有执行与审阅结果的归档摘要，本次文档同步未重跑测试、连接数据库或重新执行工程 QA。
+
+| 检查 | 结果与证据边界 |
+| --- | --- |
+| 首轮缺陷 QA-01～04 | 第二轮独立 QA 确认均已修复：门禁失败阻断夹具、query / commit 过期分类、数据库串行及失败码、维度零基数警告 |
+| QA-05 测试缺口 | 2026-11-24 定向复核 PASS，正确 Mock 行集、分阶段拒绝断言、连接释放、零子进程与真实门禁成功路径已验证；QA-01～05 均已关闭 |
+| API 回归与独立探针 | Node 在 QA-05 修复后 API 55/55 PASS；第二轮 QA API 55/55、门禁 / 执行器探针 27/27、业务 / 事务 / 错误探针 18/18 PASS；QA-05 定向测试 1/1、内存敏感性验证 3/3 PASS |
+| 类型检查 | shared 标准 noEmit、API/shared 联合内存 noEmit PASS；联合检查为 20 个 API root files、2 个内存声明、文件写入 0；标准 API 独立检查仍 FAIL，见 R-02=A 保留项 |
+| 真实 PostgreSQL | Node 在指定 `enterprise_analytics_test:55432/public` 执行原 40 项约束检查及 5 项销售集成测试，通过；两个文件串行、隔离事务强制回滚、五张业务表夹具残留均为 0。QA 已审阅日志，QA 自身未连接数据库、未重跑集成测试（NOT RUN） |
+| 最终内容身份 | QA-05 首尾快照 `f169a7a178f79f88fbae75cb4058da8db175ef0512e335ed29c1b5037ee328f8` 一致；提交前复核完整快照相同，提交后核对七文件内容均一致 |
+
+### 保留项与后续边界
+
+- **AT-17：NOT VERIFIED。** 未连接正式库开展持久化正式数据的独立核算；测试库结果不替代该项。
+- **AT-18：NOT VERIFIED。** 未执行正式库固定 SELECT 的执行计划 / BUFFERS / 耗时检查；仍需单独只读授权。
+- **R-02=A：已接受的类型检查限制继续披露。** 标准 API 独立检查因旧 shared dist 缺少销售类型声明而失败；未刷新 dist，联合检查 PASS 不等于独立检查 PASS，也不豁免新增类型错误。
+- **数据库证据来源保留。** 真实行为由 Node 运行、QA 审阅；独立 QA 未重跑数据库。commit 期限分类的独立复核使用实际 Prisma 错误类隔离探针，未在数据库重新制造 commit 过期。Node 首次残留查询因物理列名错误失败，改为 `order_no` 后通过；该次失败无写入。
+- **产品与里程碑边界保留。** 本次只验收 Node 业务工具；HTTP、Python Agent、LLM、Web 及 S01/S02/S03/S05 产品端到端验收未完成。M1.4 整体关闭仍由 Main + Chat Goal QA 决定；M1.4-03 目标、合同和负责人仍待 Main 确认，任何后续 Task 均未自动授权。
+
+历史冻结设计、合同正文及原验收矩阵保持原文；其中“暂停”“IMPLEMENTATION NOT AUTHORIZED”“NOT VERIFIED”等描述属于冻结时点，当前 Task 状态以本节为准。M1.3 已接受的 Data Ready 及其整体关闭待核对状态不因本次交付改变。

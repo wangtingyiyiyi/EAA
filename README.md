@@ -2,7 +2,7 @@
 
 当前已交付 M1.1 工程骨架、M1.2 PostgreSQL/Prisma 数据库基线和 M1.3 Seed 数据；M1.3 已获 Main 批准 **Data Ready（22/22）**，但整个里程碑暂未认定关闭。当前里程碑状态以 [Roadmap](docs/ROADMAP.md) 为准。
 
-M1.4 已提交销售分析共享契约及校验、期间、Decimal、可信上下文等基础模块。M1.4-02 的[设计](docs/architecture/M1.4_02_SALES_TOOLS_DESIGN_V1.md)与[实施合同](docs/milestones/TC-M1.4-02-IMPLEMENT-01.md)已经归档，但实施未授权且当前暂停；尚未实现最终销售 Repository 和工具入口。
+M1.4 已提交销售分析基础模块；M1.4-02 的 Node Repository、`get_sales_metrics`、`analyze_sales_by_dimension` 及测试已由 Main 验收并提交（`da78e78`，Task DONE）。[设计](docs/architecture/M1.4_02_SALES_TOOLS_DESIGN_V1.md)与[实施合同](docs/milestones/TC-M1.4-02-IMPLEMENT-01.md)保留历史冻结记录；完整提交、QA 证据及 R-02=A、AT-17/18 保留项见 [验收记录](docs/ROADMAP.md#m14-02-accepted)。M1.4 整体关闭仍待 Goal QA，产品端到端验收未完成。
 
 - [Product Dictionary V2.0](docs/architecture/PRODUCT_DICTIONARY_V2.md)：50 行商品、固定模拟人民币价格、稳定编码与仅用于 Seed 配置的销售单位；已按冻结字典完成初始化，见 M1.3 交付报告。
 - [M1.3 精简交付清单 V1.0](docs/milestones/M1.3_DELIVERY_CHECKLIST.md)：22/22 项完成，E04 已获 Main 确认；REQ / ENG 复核后均 Deferred。

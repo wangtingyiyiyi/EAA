@@ -1,5 +1,11 @@
 # TC-M1.4-02-IMPLEMENT-01 — Task Contract V1.0
 
+> 当前交付状态（2026-11-24）：**M1.4-02 已由 Main 验收并提交，Task DONE**。正式实现提交 `da78e7804a63997ca6f88f9197de574c76fe7836`；验收、QA-01～05 关闭及保留项见 [Roadmap 当前记录](../ROADMAP.md#m14-02-accepted)。
+>
+> 下文完整保留 2026-11-22 冻结原文，含当时的暂停、实施未授权和未验证表述；这些历史状态不覆盖上述当前交付事实。R-01=A / R-02=A、七文件范围及安全边界未改变；AT-17/18 继续 NOT VERIFIED，M1.4 整体关闭仍待 Goal QA。
+
+## 2026-11-22 冻结记录（原文保留）
+
 日期：2026-11-22（Asia/Shanghai）。冻结同步任务：TC-M1.4-02-FREEZE-SYNC-01。
 设计依据：[M1.4-02 DESIGN V1.0](../architecture/M1.4_02_SALES_TOOLS_DESIGN_V1.md)。
 设计状态：**DESIGN FROZEN / MAIN APPROVED；R-01=A/R-02=A 已关闭。**
