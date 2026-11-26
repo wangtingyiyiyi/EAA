@@ -1,6 +1,6 @@
 # Enterprise Analytics Agent 里程碑状态
 
-更新日期：2026-11-24（Asia/Shanghai）。本表分别记录设计冻结与工程验证；M0 阶段的设计通过不代表产品开发或测试通过。
+更新日期：2026-11-26（Asia/Shanghai）。本表分别记录设计冻结与工程验证；M0 阶段的设计通过不代表产品开发或测试通过。
 
 ## 当前状态
 
@@ -9,7 +9,7 @@
 - 协作流程以 [AI Collaboration Protocol V2](engineering/AI_COLLABORATION_PROTOCOL.md)为唯一权威来源。
 - M1.4-02 两项 Node 只读销售工具及测试已由 Main 验收并提交 `da78e78`，Task **DONE**；[验收与提交记录](#m14-02-accepted)保存完整 hash、QA 结论及保留项。M1.4 整体尚未宣告关闭，后续 Task 须单独批准。
 - M1.4-03 已由 Main 验收并提交 `74d5c4c`，Task **DONE**；[当前验收记录](#m14-03-accepted)登记内部 HTTP 入口、测试目录和标准类型检查。R-02 已解决，AT-17/18 继续 NOT VERIFIED。
-- 下一优先级为真实 Agent S01；[实施任务书 V0.2 草案](milestones/AGENT_S01_IMPLEMENTATION_DRAFT.md)以 `74d5c4c` 为基线，模型、依赖下载和调用预算待 Main 确认，当前不开始实施。下方 M1.4-02 的检查限制与后续待确认表述保留其验收时点含义。
+- 下一优先级为真实 Agent S01；[S01-A 实施规范 V1.0](milestones/AGENT_S01_IMPLEMENTATION_SPEC.md)以 `579530d` 为仓库基线、`74d5c4c` 为 Node 业务基线，118+6 决策已确认；规范 DESIGN FROZEN，工程实施 NOT AUTHORIZED。下方 M1.4-02 的检查限制与后续待确认表述保留其验收时点含义。
 
 | 里程碑 | 状态 | 归档及边界 |
 | --- | --- | --- |
@@ -19,7 +19,7 @@
 | M1.1 Monorepo 与本地开发环境 | **已验收、已归档（工程范围）** | [阶段归档](milestones/M1.1_ARCHIVE.md)； pnpm workspace、三应用/共享包、实际依赖安装与锁文件、build/typecheck、Node 5 项测试、pytest 2 项、真实健康链路与浏览器检查均通过；见 [验证记录](testing/M1.1_VERIFICATION.md)。该阶段当时仅预留PostgreSQL/Prisma/DeepSeek；数据库后续交付见M1.2 |
 | M1.2 PostgreSQL / Prisma 数据库基线 V1.0 | **工程阶段已关闭；Engineering READY / Learning Pending** | [阶段归档](milestones/M1.2_ARCHIVE.md)、[实测记录](testing/M1.2_VERIFICATION.md)、[首轮独立审计](testing/M1.2_INDEPENDENT_AUDIT.md)、[最新整改复审](testing/M1.2_REAUDIT.md)；五表Schema、初始Migration、CHECK/部分索引、两库真实迁移/连接、40项数据库检查及完整build/typecheck通过；设计差异与跨行约束责任保留 |
 | M1.3 Seed 数据初始化 | **数据交付已验收 / Data Ready（22/22）** | [验收归档](milestones/M1.3_ARCHIVE.md)、[清单](milestones/M1.3_DELIVERY_CHECKLIST.md)、[复盘](retrospectives/M1.3_RETROSPECTIVE.md)；Main 已接受独立审计与非阻塞风险，E04 已确认；两个 Backlog 已逐项复核，REQ / ENG 仍全 Deferred。个人学习待自评、未验证；M1.4-02 已验收并提交，后续任务未自动授权 |
-| M1.4 销售分析基础与只读工具 | **M1.4-02、M1.4-03 已验收并提交；整体关闭待 Goal QA** | 基础 `ef9b520`；两工具交付 `da78e78`；内部销售 HTTP、独立销售测试目录和类型构建链交付 `74d5c4c`。见[最新验收记录](#m14-03-accepted)；R-02 已解决，AT-17/18 保留。真实 Agent S01 处于待授权任务书阶段，Agent/Web 产品端到端验收尚未完成 |
+| M1.4 销售分析基础与只读工具 | **M1.4-02、M1.4-03 已验收并提交；整体关闭待 Goal QA** | 基础 `ef9b520`；两工具交付 `da78e78`；内部销售 HTTP、独立销售测试目录和类型构建链交付 `74d5c4c`。见[最新验收记录](#m14-03-accepted)；R-02 已解决，AT-17/18 保留。真实 Agent S01-A 规范 V1.0 已由 Main 接受并 DESIGN FROZEN、工程实施未授权，Agent/Web 产品端到端验收尚未完成 |
 
 以下保留M0.3归档时的历史状态；M1.1/M1.2的新增授权与实际运行结果见后文，当前状态以上表为准。
 不推测 M0.3 以外的正式排期或交付日期。M0.2 的规模数字为目标，不是硬性条数验收条件。当前没有数据库、生成数据或产品测试执行记录。
@@ -242,4 +242,4 @@ Node Engineer 聊天 `01a2072f-3187-77e1-b389-15a20241172f` 保存 Main 实施�
 
 ### 下一步
 
-第一优先级为跑通真实 Agent S01。[V0.2 实施任务书草案](milestones/AGENT_S01_IMPLEMENTATION_DRAFT.md)已更新至本提交基线，明确模型、依赖下载、调用预算和授权边界。当前仅文档准备，Agent 实施尚未授权；本次状态同步不授权安装、服务启动、数据库或付费模型调用，也不继承上一任务的 Git 提交权限。
+第一优先级为跑通真实 Agent S01。[S01-A 实施规范 V1.0](milestones/AGENT_S01_IMPLEMENTATION_SPEC.md)已收敛 118+6 决策与 Preflight 事实，作为唯一规范入口，状态 DESIGN FROZEN。当前仅文档归档，Agent 实施仍未授权；本次状态同步不授权安装、服务启动、数据库或付费模型调用，也不继承上一任务的 Git 提交权限。

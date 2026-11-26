@@ -17,7 +17,7 @@ M0.1/M0.2/M0.3 已冻结文档保留，当前范围与状态见 docs/ROADMAP.md�
 
 ## 协作执行护栏
 
-遵循 [协作协议 V2](docs/engineering/AI_COLLABORATION_PROTOCOL.md)和 [Git 工作流 V1.1](docs/engineering/GIT_WORKFLOW.md)。Main 对单个 Task 的一次明确授权必须覆盖目标、边界、唯一活动写者和验收标准；未授权范围不得实施。暂停任务只有 Main 明确恢复后才能继续，**M1.4-02（`da78e78`）与 M1.4-03（`74d5c4c`）已验收并提交；标准 API 与全项目类型检查 PASS，R-02 已解决，AT-17/18 继续 NOT VERIFIED，见 [Roadmap](docs/ROADMAP.md#m14-03-accepted)。真实 Agent S01 仍是[待授权任务书](docs/milestones/AGENT_S01_IMPLEMENTATION_DRAFT.md)，当前仅同步文档与任务书，暂不开始实施；后续 Task 须单独授权**。
+遵循 [协作协议 V2](docs/engineering/AI_COLLABORATION_PROTOCOL.md)和 [Git 工作流 V1.1](docs/engineering/GIT_WORKFLOW.md)。Main 对单个 Task 的一次明确授权必须覆盖目标、边界、唯一活动写者和验收标准；未授权范围不得实施。暂停任务只有 Main 明确恢复后才能继续，**M1.4-02（`da78e78`）与 M1.4-03（`74d5c4c`）已验收并提交；标准 API 与全项目类型检查 PASS，R-02 已解决，AT-17/18 继续 NOT VERIFIED，见 [Roadmap](docs/ROADMAP.md#m14-03-accepted)。真实 Agent S01-A 见[实施规范 V1.0](docs/milestones/AGENT_S01_IMPLEMENTATION_SPEC.md)：118 项主体及 6 项准备决策已确认，规范 DESIGN FROZEN，工程实施 NOT AUTHORIZED；后续 Task 须单独授权**。
 
 所有 Web、Node、Agent、QA 工程 Work Thread 必须使用真实 Git 工作树 `/Users/tingyi/Documents/workSpace/tingyi/enterprise-analytics-agent` 的 `main` 分支。Git Commit 的决策与授权权限仅属于 Main；Work / Codex 不得主动提交，仅可在 Main 针对当前 Task 明确下达提交指令后代为执行。协作采用共享 `main` 工作树、单活动写者、多角色异步协作。ChatGPT 项目镜像只能作为参考，不得代替真实 Git 工作树执行工程修改或 Git 验收；真实仓库无法访问时必须停止并报告，不得自行改用镜像目录。
 

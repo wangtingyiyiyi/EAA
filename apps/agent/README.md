@@ -7,6 +7,6 @@ DeepSeek 的服务端环境变量在根 `.env.example` 预留，本阶段不读�
 
 ## 真实 Agent S01 任务准备
 
-[实施任务书 V0.2 草案](../../docs/milestones/AGENT_S01_IMPLEMENTATION_DRAFT.md)以已验收提交 `74d5c4c` 为 Node 网关基线。R-02 已解决，标准 API 与全项目类型检查通过；AT-17/18 继续保留。
+[S01-A 实施规范 V1.0](../../docs/milestones/AGENT_S01_IMPLEMENTATION_SPEC.md)为唯一规范入口，已收敛 118+6 决策，DESIGN FROZEN / IMPLEMENTATION NOT AUTHORIZED；Node 网关基线仍为已验收提交 `74d5c4c`。R-02 已解决，标准 API 与全项目类型检查通过；AT-17/18 继续保留。
 
-当前仅完成只读准备和任务书更新，暂不开始实施。模型、依赖下载和调用预算待 Main 确认；候选 CLI、依赖、配置传递及真实模型验收均尚未落地。
+当前仅进行规范归档，暂不开始实施。模型、依赖策略、累计 8M/3T 分配已纳入已确认设计；正式依赖下载、可信身份与 Ledger 首次初始化、CLI 实现及真实模型验收仍须独立工程授权并取得实际证据。
