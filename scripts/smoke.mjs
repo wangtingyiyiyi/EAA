@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:net';
-import { config, start, startAgent, stopAll, ready, withoutDatabaseCredentials } from './lib.mjs';
+import { config, start, startAgent, stopAll, ready, nodeEnv, webEnv } from './lib.mjs';
 
 async function freePort() {
   const server = createServer();
@@ -16,9 +16,9 @@ const base = `http://127.0.0.1:${webPort}`;
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, async () => { await stopAll(); process.exit(130); });
 try {
   const agent = startAgent(agentPort);
-  start('node', ['apps/api/dist/index.js'], { ...config(), API_PORT: String(apiPort), API_HOST: '127.0.0.1', AGENT_BASE_URL: `http://127.0.0.1:${agentPort}` });
+  start('node', ['apps/api/dist/index.js'], { ...nodeEnv(), API_PORT: String(apiPort), API_HOST: '127.0.0.1', AGENT_BASE_URL: `http://127.0.0.1:${agentPort}` });
   start('pnpm', ['--filter', '@eaa/web', 'preview', '--port', String(webPort)], {
-    ...withoutDatabaseCredentials(), DEEPSEEK_API_KEY: '', API_PROXY_TARGET: `http://127.0.0.1:${apiPort}`,
+    ...webEnv(), API_PROXY_TARGET: `http://127.0.0.1:${apiPort}`,
   });
   await ready(`${base}/api/health/system`);
   assert.equal((await fetch(`${base}/`)).status, 200);

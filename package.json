@@ -13,6 +13,7 @@
     "dev": "node scripts/check-env.mjs && pnpm --filter @eaa/shared build && node scripts/dev.mjs",
     "setup:agent": "node scripts/check-env.mjs && node scripts/agent.mjs sync",
     "test:agent": "node scripts/agent.mjs test",
+    "agent": "node scripts/agent.mjs cli",
     "test:api": "pnpm --filter @eaa/api test",
     "test:smoke": "node scripts/smoke.mjs",
     "test:browser": "node scripts/browser.mjs",

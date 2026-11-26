@@ -1,0 +1,85 @@
+from __future__ import annotations
+
+from typing import Any
+
+import httpx
+
+from .contracts import ContractError, Period, SalesEvidence
+from .tools import build_sales_evidence
+
+
+class GatewayRequestError(RuntimeError):
+    def __init__(self, code: str, safe_message: str):
+        super().__init__(safe_message)
+        self.code = code
+        self.safe_message = safe_message
+
+
+class GatewayClient:
+    def __init__(self, *, url: str, token: str, timeout_seconds: float = 14.0, transport: httpx.BaseTransport | None = None):
+        timeout = httpx.Timeout(timeout_seconds, connect=min(3.0, timeout_seconds), pool=min(1.0, timeout_seconds))
+        self._url = url
+        self._client = httpx.Client(
+            timeout=timeout, follow_redirects=False, trust_env=False, transport=transport,
+            headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+        )
+
+    def execute(self, period: Period, tool_call_id: str) -> SalesEvidence:
+        try:
+            response = self._client.post(self._url, json={"scope": {}, "currentPeriod": period.as_wire()})
+        except httpx.TimeoutException as error:
+            raise GatewayRequestError("GATEWAY_TIMEOUT", "业务工具调用超时，本次查询未完成。") from error
+        except httpx.HTTPError as error:
+            raise GatewayRequestError("TRANSPORT_ERROR", "无法连接业务工具，本次查询未完成。") from error
+        if response.is_redirect:
+            raise GatewayRequestError("GATEWAY_ERROR", "业务工具拒绝重定向，本次查询未完成。")
+        if response.status_code != 200:
+            raise _gateway_error(response)
+        try:
+            return build_sales_evidence(response.text, response.status_code, period, tool_call_id)
+        except ContractError as error:
+            raise GatewayRequestError("TOOL_RESPONSE_INVALID", "业务响应未通过契约校验，本次查询未完成。") from error
+
+    def close(self) -> None:
+        self._client.close()
+
+    def __enter__(self) -> "GatewayClient":
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self.close()
+
+
+def _gateway_error(response: httpx.Response) -> GatewayRequestError:
+    from .contracts import strict_json_loads
+    try:
+        value = strict_json_loads(response.text)
+    except ContractError as error:
+        raise GatewayRequestError("GATEWAY_ERROR", "业务工具返回未知错误，本次查询未完成。") from error
+    if not isinstance(value, dict):
+        raise GatewayRequestError("GATEWAY_ERROR", "业务工具返回未知错误，本次查询未完成。")
+    if set(value) == {"status", "code", "message"}:
+        if value["status"] != "error" or not all(isinstance(value[k], str) for k in ("code", "message")):
+            raise GatewayRequestError("GATEWAY_ERROR", "业务工具返回未知错误，本次查询未完成。")
+        allowed = {
+            400: {"INVALID_JSON"}, 401: {"UNAUTHORIZED"}, 413: {"PAYLOAD_TOO_LARGE"},
+            415: {"UNSUPPORTED_MEDIA_TYPE"}, 503: {"SERVICE_UNAVAILABLE"}, 504: {"GATEWAY_TIMEOUT"},
+        }
+        if value["code"] not in allowed.get(response.status_code, set()):
+            raise GatewayRequestError("GATEWAY_ERROR", "业务工具错误状态不一致，本次查询未完成。")
+        return GatewayRequestError(value["code"], "业务工具拒绝请求，本次查询未完成。")
+    if set(value) == {"status", "tool", "code", "message", "analysisId", "retryable"}:
+        codes = {
+            400: {"INVALID_ARGUMENT", "INVALID_SCOPE", "INCOMPARABLE_PERIODS", "COVERAGE_INSUFFICIENT"},
+            403: {"FORBIDDEN"}, 503: {"COVERAGE_UNKNOWN", "RECONCILIATION_FAILED", "DATA_SOURCE_UNAVAILABLE"},
+            504: {"QUERY_TIMEOUT"},
+        }
+        if value["status"] != "error" or value["tool"] != "get_sales_metrics" or value["code"] not in codes.get(response.status_code, set()):
+            raise GatewayRequestError("GATEWAY_ERROR", "业务工具错误状态不一致，本次查询未完成。")
+        if not isinstance(value["message"], str) or not isinstance(value["retryable"], bool) or not (value["analysisId"] is None or isinstance(value["analysisId"], str)):
+            raise GatewayRequestError("GATEWAY_ERROR", "业务工具错误结构无效，本次查询未完成。")
+        expected_retry = value["code"] in {"QUERY_TIMEOUT", "DATA_SOURCE_UNAVAILABLE"}
+        if value["retryable"] is not expected_retry:
+            raise GatewayRequestError("GATEWAY_ERROR", "业务工具错误结构无效，本次查询未完成。")
+        return GatewayRequestError(value["code"], "业务查询失败，本次没有可信结果。")
+    raise GatewayRequestError("GATEWAY_ERROR", "业务工具返回未知错误，本次查询未完成。")

@@ -1,0 +1,413 @@
+from __future__ import annotations
+
+import importlib
+import multiprocessing
+import os
+import socket
+import threading
+import time
+import uuid
+from dataclasses import dataclass
+from typing import Any
+
+from .budget import BudgetError, BudgetLedger
+from .observability import TraceError, TraceWriter
+
+
+class SupervisorError(RuntimeError):
+    pass
+
+
+class ControlTimeout(SupervisorError):
+    pass
+
+
+class NetworkBlockedError(ConnectionError):
+    """Raised before any AF_INET/AF_INET6 socket or DNS operation is attempted."""
+
+
+_NETWORK_GUARD_INSTALLED = False
+_ORIGINAL_SOCKET = socket.socket
+
+
+def install_network_guard() -> None:
+    """Install the test-only structural network guard in the current process."""
+    global _NETWORK_GUARD_INSTALLED
+    if _NETWORK_GUARD_INSTALLED:
+        return
+
+    original_socket = _ORIGINAL_SOCKET
+
+    class GuardedSocket(original_socket):
+        def __new__(cls, *args, **kwargs):
+            family = kwargs.get("family", args[0] if args else socket.AF_INET)
+            if family in (socket.AF_INET, socket.AF_INET6):
+                raise NetworkBlockedError("Network sockets are disabled in tests")
+            return super().__new__(cls)
+
+    def blocked(*_args, **_kwargs):
+        raise NetworkBlockedError("DNS/network operations are disabled in tests")
+
+    socket.socket = GuardedSocket
+    socket.create_connection = blocked
+    socket.getaddrinfo = blocked
+    socket.gethostbyname = blocked
+    socket.gethostbyname_ex = blocked
+    socket.gethostbyaddr = blocked
+    _NETWORK_GUARD_INSTALLED = True
+
+
+ALLOWED_MESSAGE_TYPES = {"phase.request", "phase.result", "run.result", "event"}
+PHASE_LIMITS = {"model": 20.0, "tool": 14.0, "validating": 20.0}
+
+
+def _load_entry(reference: str):
+    module_name, function_name = reference.split(":", 1)
+    return getattr(importlib.import_module(module_name), function_name)
+
+
+def _worker_main(connection, run_id: str, entry: str, payload: dict[str, Any]) -> None:
+    """Spawn-safe worker wrapper. It has no Ledger or Trace path."""
+    try:
+        if os.environ.get("EAA_TEST_NETWORK_BLOCK") == "1":
+            install_network_guard()
+        result = _load_entry(entry)(connection, run_id, payload)
+        connection.send({"type": "run.result", "runId": run_id, "result": result})
+    except BaseException:
+        try:
+            connection.send({"type": "run.result", "runId": run_id,
+                             "error": {"code": "INTERNAL_ERROR"}})
+        except (BrokenPipeError, EOFError, OSError):
+            pass
+    finally:
+        connection.close()
+
+
+@dataclass(frozen=True)
+class SupervisedOutcome:
+    run_id: str
+    result: Any | None
+    error_code: str | None
+    duration_ms: int
+    cleanup_ms: int
+
+
+class Supervisor:
+    def __init__(self, run_timeout: float = 60.0, cleanup_timeout: float = 1.0,
+                 clock=time.monotonic):
+        self.run_timeout = run_timeout
+        self.cleanup_timeout = cleanup_timeout
+        self.clock = clock
+
+    def _bounded_call(self, function, *args, deadline: float, **kwargs):
+        """Bound a potentially blocking local control operation.
+
+        The helper is deliberately a daemon thread, not a new worker process. If a
+        platform fsync/IPC call cannot be interrupted, the supervisor fails closed
+        and never treats the late operation as permission or success.
+        """
+        result: list[Any] = []
+        failure: list[BaseException] = []
+
+        def invoke() -> None:
+            try:
+                result.append(function(*args, **kwargs))
+            except BaseException as error:  # hand the safe control error to parent
+                failure.append(error)
+
+        thread = threading.Thread(target=invoke, name="agent-control-op", daemon=True)
+        thread.start()
+        thread.join(max(0.0, deadline - self.clock()))
+        if thread.is_alive():
+            raise ControlTimeout("Control operation deadline exceeded")
+        if failure:
+            raise failure[0]
+        return result[0] if result else None
+
+    def execute(self, entry: str, payload: dict[str, Any], run_id: str | None = None) -> SupervisedOutcome:
+        run_id = run_id or f"run_{uuid.uuid4().hex}"
+        started = self.clock()
+        deadline = started + self.run_timeout
+        context = multiprocessing.get_context("spawn")
+        parent, child = context.Pipe(duplex=True)
+        process = context.Process(target=_worker_main, args=(child, run_id, entry, payload))
+        process.start()
+        child.close()
+        result = None
+        error_code: str | None = None
+        expected_phase = 0
+        phase_order = tuple(payload.get("phases", ("model", "tool", "model")))
+        if not phase_order or any(phase not in PHASE_LIMITS for phase in phase_order):
+            process.terminate()
+            process.join(timeout=self.cleanup_timeout)
+            parent.close()
+            return SupervisedOutcome(run_id, None, "PHASE_DENIED", 0, 0)
+        used_attempts: set[str] = set()
+        active_phase_deadline: float | None = None
+        try:
+            while self.clock() < deadline:
+                effective_deadline = min(deadline, active_phase_deadline or deadline)
+                if self.clock() >= effective_deadline:
+                    error_code = "DEADLINE_EXCEEDED"
+                    break
+                if parent.poll(min(0.02, max(0.0, effective_deadline - self.clock()))):
+                    try:
+                        message = parent.recv()
+                    except EOFError:
+                        error_code = "IPC_FAILED"
+                        break
+                    if not isinstance(message, dict) or message.get("type") not in ALLOWED_MESSAGE_TYPES \
+                            or message.get("runId") != run_id:
+                        error_code = "IPC_INVALID"
+                        break
+                    if message["type"] == "phase.request":
+                        attempt_id = message.get("attemptId")
+                        phase = message.get("phase")
+                        if expected_phase >= len(phase_order) or phase != phase_order[expected_phase] \
+                                or not isinstance(attempt_id, str) or attempt_id in used_attempts:
+                            parent.send({"type": "phase.denied", "runId": run_id,
+                                         "attemptId": attempt_id, "code": "PHASE_DENIED"})
+                            error_code = "PHASE_DENIED"
+                            break
+                        used_attempts.add(attempt_id)
+                        expected_phase += 1
+                        phase_deadline = min(deadline, self.clock() + PHASE_LIMITS[phase])
+                        if self.clock() >= phase_deadline:
+                            error_code = "DEADLINE_EXCEEDED"
+                            break
+                        active_phase_deadline = phase_deadline
+                        parent.send({"type": "phase.granted", "runId": run_id,
+                                     "attemptId": attempt_id, "phaseDeadline": phase_deadline,
+                                     "runDeadline": deadline})
+                    elif message["type"] == "run.result":
+                        if expected_phase != len(phase_order):
+                            error_code = "PHASE_DENIED"
+                            break
+                        if "error" in message:
+                            error_code = message["error"].get("code", "INTERNAL_ERROR")
+                        else:
+                            result = message.get("result")
+                        break
+                elif not process.is_alive():
+                    error_code = "WORKER_EXITED"
+                    break
+            else:
+                error_code = "DEADLINE_EXCEEDED"
+        finally:
+            cleanup_started = self.clock()
+            if process.is_alive():
+                process.terminate()
+            process.join(timeout=self.cleanup_timeout)
+            if process.is_alive():
+                process.kill()
+                process.join(timeout=self.cleanup_timeout)
+            parent.close()
+            cleanup_ms = int((self.clock() - cleanup_started) * 1000)
+        if result is not None and self.clock() > deadline:
+            result = None
+            error_code = "DEADLINE_EXCEEDED"
+        return SupervisedOutcome(run_id, result, error_code,
+                                 int((self.clock() - started) * 1000), cleanup_ms)
+
+    def execute_controlled(self, entry: str, payload: dict[str, Any], *, ledger: BudgetLedger,
+                           trace: TraceWriter, allocation_id: str, run_id: str | None = None) -> SupervisedOutcome:
+        """Run the local Worker protocol with parent-owned budget and Trace evidence.
+
+        This is the Stage-A fake-boundary seam. The Worker never receives Ledger/Trace paths.
+        """
+        run_id = run_id or f"run_{uuid.uuid4().hex}"
+        started = self.clock()
+        deadline = started + self.run_timeout
+        context = multiprocessing.get_context("spawn")
+        parent, child = context.Pipe(duplex=True)
+        process = context.Process(target=_worker_main, args=(child, run_id, entry, payload))
+        process.start(); child.close()
+        phase_order = tuple(payload.get("phases", ("model", "tool", "model")))
+        expected_phase = 0
+        attempt_ids: set[str] = set()
+        reservations: set[str] = set()
+        consumed: dict[str, str] = {}
+        result = None
+        error_code: str | None = None
+        active_deadline: float | None = None
+
+        def safe_trace(event: str, phase: str, data: dict[str, Any]) -> None:
+            self._bounded_call(trace.write, event, phase, data, deadline=min(deadline, self.clock() + 1.0))
+
+        def control_call(function, *args, **kwargs):
+            operation_deadline = kwargs.pop("deadline", None)
+            control_deadline = min(deadline, active_deadline or operation_deadline or deadline)
+            def operation():
+                return function(*args, **({"deadline": operation_deadline} if operation_deadline is not None else {}), **kwargs)
+            return self._bounded_call(operation, deadline=control_deadline)
+
+        def send_control(message: dict[str, Any], phase_deadline: float) -> None:
+            self._bounded_call(parent.send, message, deadline=min(deadline, phase_deadline))
+
+        try:
+            safe_trace("run.started", "initialized", {"command": payload.get("command", "test"), "caseId": payload.get("caseId", "")})
+            while self.clock() < deadline:
+                effective = min(deadline, active_deadline or deadline)
+                if self.clock() >= effective:
+                    error_code = "DEADLINE_EXCEEDED"; break
+                if not parent.poll(min(0.02, max(0.0, effective - self.clock()))):
+                    if not process.is_alive():
+                        error_code = "WORKER_EXITED"; break
+                    continue
+                try:
+                    message = parent.recv()
+                except EOFError:
+                    error_code = "IPC_FAILED"; break
+                if not isinstance(message, dict) or message.get("runId") != run_id \
+                        or message.get("type") not in ALLOWED_MESSAGE_TYPES:
+                    error_code = "IPC_INVALID"; break
+                kind = message.get("kind")
+                if message["type"] == "phase.request":
+                    phase, attempt_id = message.get("phase"), message.get("attemptId")
+                    if expected_phase >= len(phase_order) or phase != phase_order[expected_phase] \
+                            or not isinstance(attempt_id, str) or attempt_id in attempt_ids:
+                        parent.send({"type": "phase.denied", "runId": run_id, "attemptId": attempt_id, "code": "PHASE_DENIED"})
+                        error_code = "PHASE_DENIED"; break
+                    if phase == "model" and expected_phase == 0:
+                        try:
+                            revision = control_call(ledger.consume, attempt_id=attempt_id, run_id=run_id,
+                                                     allocation_id=allocation_id, kind="model", started_at=str(time.time()), deadline=effective)
+                            safe_trace("budget.consumed", phase, {"attemptId": attempt_id, "kind": "model",
+                                                                     "allocationId": allocation_id, "revision": revision})
+                        except BudgetError:
+                            error_code = "BUDGET_EXHAUSTED"; break
+                        consumed[attempt_id] = "model"
+                    elif phase == "tool":
+                        tool_reservation = f"res_{uuid.uuid4().hex}"
+                        model_reservation = f"res_{uuid.uuid4().hex}"
+                        try:
+                            revision = control_call(ledger.reserve_followup, run_id=run_id, allocation_id=allocation_id,
+                                                              tool_reservation_id=tool_reservation,
+                                                              model_reservation_id=model_reservation,
+                                                              created_at=str(time.time()), deadline=effective)
+                            reservations.update({tool_reservation, model_reservation})
+                            safe_trace("budget.reserved", phase, {"reservationIds": [tool_reservation, model_reservation],
+                                                                   "allocationId": allocation_id, "units": {"tool": 1, "model": 1},
+                                                                   "revision": revision})
+                            revision = control_call(ledger.consume, attempt_id=attempt_id, run_id=run_id, allocation_id=allocation_id,
+                                                     kind="tool", started_at=str(time.time()), deadline=effective,
+                                                     reservation_id=tool_reservation)
+                            reservations.remove(tool_reservation); consumed[attempt_id] = "tool"
+                            safe_trace("budget.consumed", phase, {"attemptId": attempt_id, "kind": "tool",
+                                                                     "allocationId": allocation_id, "reservationId": tool_reservation,
+                                                                     "revision": revision})
+                        except BudgetError:
+                            error_code = "BUDGET_EXHAUSTED"; break
+                    elif phase == "model" and expected_phase == 2:
+                        model_reservation = next((value for value in reservations if value.startswith("res_")), None)
+                        try:
+                            revision = control_call(ledger.consume, attempt_id=attempt_id, run_id=run_id, allocation_id=allocation_id,
+                                                     kind="model", started_at=str(time.time()), deadline=effective,
+                                                     reservation_id=model_reservation)
+                            if model_reservation: reservations.remove(model_reservation)
+                            consumed[attempt_id] = "model"
+                            safe_trace("budget.consumed", phase, {"attemptId": attempt_id, "kind": "model",
+                                                                     "allocationId": allocation_id, "reservationId": model_reservation,
+                                                                     "revision": revision})
+                        except BudgetError:
+                            error_code = "BUDGET_EXHAUSTED"; break
+                    else:
+                        error_code = "PHASE_DENIED"; break
+                    attempt_ids.add(attempt_id); expected_phase += 1
+                    active_deadline = min(deadline, self.clock() + PHASE_LIMITS[phase])
+                    if self.clock() >= active_deadline:
+                        error_code = "DEADLINE_EXCEEDED"; break
+                    # Persistence is not itself permission to call: recheck immediately
+                    # before issuing the one-shot phase grant.
+                    if self.clock() >= deadline or self.clock() >= active_deadline:
+                        error_code = "DEADLINE_EXCEEDED"; break
+                    send_control({"type": "phase.granted", "runId": run_id, "attemptId": attempt_id,
+                                  "phaseDeadline": active_deadline, "runDeadline": deadline}, active_deadline)
+                elif message["type"] == "phase.result":
+                    attempt_id = message.get("attemptId")
+                    if attempt_id not in consumed:
+                        error_code = "IPC_INVALID"; break
+                    outcome = message.get("outcome", "succeeded")
+                    try:
+                        revision = control_call(ledger.update_outcome, attempt_id, outcome, effective)
+                        safe_trace(f"{consumed[attempt_id]}.request.completed" if consumed[attempt_id] == "model"
+                                   else "tool.execution.completed", consumed[attempt_id],
+                                   {"attemptId": attempt_id, "outcome": outcome, "ledgerRevision": revision})
+                    except BudgetError:
+                        error_code = "LEDGER_FAILED"; break
+                elif message["type"] == "event":
+                    event = message.get("event")
+                    if not isinstance(event, str): error_code = "IPC_INVALID"; break
+                    try: safe_trace(event, message.get("phase", "finished"), message.get("data", {}))
+                    except TraceError: error_code = "TRACE_FAILED"; break
+                elif message["type"] == "run.result":
+                    if expected_phase != len(phase_order): error_code = "PHASE_DENIED"; break
+                    if "error" in message: error_code = message["error"].get("code", "INTERNAL_ERROR")
+                    else: result = message.get("result")
+                    break
+            else:
+                error_code = "DEADLINE_EXCEEDED"
+        except (BudgetError, TraceError, ControlTimeout, OSError):
+            error_code = "CONTROL_FAILED"
+        finally:
+            if process.is_alive(): process.terminate()
+            process.join(timeout=self.cleanup_timeout)
+            if process.is_alive(): process.kill(); process.join(timeout=self.cleanup_timeout)
+            parent.close()
+            if reservations:
+                try:
+                    revision = self._bounded_call(ledger.mark_uncertain, run_id, "worker_or_control_failure",
+                                                  deadline=min(deadline, self.clock() + self.cleanup_timeout))
+                    safe_trace("budget.released", "finished", {"reason": "uncertain", "revision": revision})
+                except Exception:
+                    error_code = error_code or "LEDGER_FAILED"
+        if error_code:
+            try:
+                if error_code == "DEADLINE_EXCEEDED":
+                    safe_trace("run.timeout", "finished", {"phase": "control", "attemptId": None,
+                                                              "deadline": deadline, "termination": "worker_terminated",
+                                                              "cleanupMs": 0})
+                else:
+                    safe_trace("run.error", "finished", {"category": "control", "code": error_code,
+                                                            "message": "controlled run failed"})
+            except Exception:
+                pass
+        if result is not None and error_code is None \
+                and (not isinstance(result, dict) or result.get("status") == "completed"):
+            pass
+        elif result is not None and error_code is None:
+            error_code = (result.get("error") or {}).get("code", "RUN_FAILED") if isinstance(result, dict) else "RUN_FAILED"
+            result = None
+        if result is not None and error_code is None and self.clock() < deadline:
+            try:
+                safe_trace("run.completed", "finished", {"status": "completed", "durationMs": int((self.clock()-started)*1000),
+                                                           "modelAttempts": sum(v == "model" for v in consumed.values()),
+                                                           "toolAttempts": sum(v == "tool" for v in consumed.values()),
+                                                           "requestEvidence": True, "answerValidation": payload.get("answerValidation", True),
+                                                           "evidenceCompleteness": True})
+            except TraceError:
+                result = None; error_code = "TRACE_FAILED"
+        if result is not None and self.clock() >= deadline:
+            result, error_code = None, "DEADLINE_EXCEEDED"
+        return SupervisedOutcome(run_id, result, error_code,
+                                 int((self.clock()-started)*1000), 0)
+
+
+class WorkerAdmission:
+    def __init__(self, connection, run_id: str):
+        self.connection = connection
+        self.run_id = run_id
+
+    def request(self, phase: str, attempt_id: str) -> float:
+        self.connection.send({"type": "phase.request", "runId": self.run_id,
+                              "phase": phase, "attemptId": attempt_id})
+        response = self.connection.recv()
+        if response.get("type") != "phase.granted" or response.get("attemptId") != attempt_id:
+            raise SupervisorError("Phase admission denied")
+        if time.monotonic() >= response["phaseDeadline"]:
+            raise SupervisorError("Phase deadline exceeded before request")
+        return response["phaseDeadline"]
+
+    def complete(self, phase: str, attempt_id: str, outcome: str = "succeeded") -> None:
+        self.connection.send({"type": "phase.result", "runId": self.run_id,
+                              "phase": phase, "attemptId": attempt_id, "outcome": outcome})

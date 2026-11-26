@@ -1,12 +1,34 @@
-# Python Agent 骨架
+# Enterprise Analytics Agent — S01
 
-仅有 FastAPI + Pydantic 健康响应和 pytest。根目录 `pnpm setup:agent` 安装隔离环境，
-`pnpm test:agent` 测试；启动使用根目录 `pnpm dev`。
-DeepSeek 的服务端环境变量在根 `.env.example` 预留，本阶段不读取密钥、不安装 SDK、不发起模型调用。
-本进程不接收根 `.env` 的 DATABASE_URL。没有分析路由、业务工具或数据库访问。
+本包保留原 FastAPI `/health`，并实现冻结规范中的 Native Python 两轮销售分析链路。
+模型只能提出 `get_sales_metrics(currentPeriod)`；Python 固定补 `scope={}`，通过 loopback Node
+Gateway 获取完整只读 DTO，再用同一个 `tool_call_id` 回灌模型。Python 不持有数据库凭据、
+不生成 SQL，也不把 token、Ledger 路径或独立 Golden Case放进模型消息。
 
-## 真实 Agent S01 任务准备
+## 本地命令
 
-[S01-A 实施规范 V1.0](../../docs/milestones/AGENT_S01_IMPLEMENTATION_SPEC.md)为唯一规范入口，已收敛 118+6 决策，DESIGN FROZEN / IMPLEMENTATION NOT AUTHORIZED；Node 网关基线仍为已验收提交 `74d5c4c`。R-02 已解决，标准 API 与全项目类型检查通过；AT-17/18 继续保留。
+- `pnpm test:agent`：默认仅本地 Unit/Contract/Mock/进程测试；结构上不发真实模型、Gateway 或数据库请求。
+- `pnpm agent -- doctor --format json`：只读配置、Ledger 与权限检查，明确显示 connectivity `NOT CHECKED`。
+- `pnpm agent -- budget --format json`：只读预算摘要，不初始化、重置或恢复额度。
+- `pnpm agent -- hello-llm`、`hello-tool-calling`、`run`：均经过同一 Supervisor/Ledger/Trace/Worker 受控路径；真实外部调用仍须 Main 完成正式 Ledger 初始化并单独开放实验。阶段 A 测试只替换模型和 Gateway 边界。
 
-当前仅进行规范归档，暂不开始实施。模型、依赖策略、累计 8M/3T 分配已纳入已确认设计；正式依赖下载、可信身份与 Ledger 首次初始化、CLI 实现及真实模型验收仍须独立工程授权并取得实际证据。
+CLI 不提供 Ledger 路径、allocation、身份、Repair、强制工具或跳过校验参数。完整 Trace 始终写外部受限目录；`--trace` 只控制终端展示。
+
+## 可信配置与隔离
+
+变量名和非敏感示例见根 `.env.example`。启动脚本使用角色允许列表：Node 可得数据库和 Gateway
+配置但不得得模型凭据；Agent 可得模型、Gateway 与运行控制配置但不得得数据库凭据；Web
+不得得三类凭据。Gateway 客户端固定 route、禁重定向、禁自动重试并设置 `trust_env=False`。
+
+正式 Ledger 与 Trace 位于 Main 指定的工作区外绝对路径。普通命令不会创建正式 Ledger；缺失、
+损坏、身份不符、锁等待或持久化失败均 Fail Closed。已消费尝试不退款，崩溃后归属不明的
+reservation 转为 uncertain，不自动恢复。
+
+## 当前验证边界
+
+[S01-A 冻结规范 V1.0](../../docs/milestones/AGENT_S01_IMPLEMENTATION_SPEC.md)是唯一实现契约。
+Stage A 只允许本地假配置与 Mock；真实模型、业务 Gateway、数据库、正式 Ledger 与 EV-01～18
+均未执行，不能由本地通过替代。独立 Golden Case 只在 `evaluation/` 下供验收核对，生产
+Runtime、Prompt 和 Tool Schema 均不加载预期结果。AT-17/18 继续保留。
+
+正式首次 Ledger 初始化必须由 Main 审查独立方案后执行；不得通过 CLI 初始化、覆盖或扩额。

@@ -1,0 +1,17 @@
+{
+  "caseId": "EVAL-S01-A-001",
+  "question": "2026年10月的销售额是多少，有多少订单？",
+  "expected": {
+    "metric": "paid_sales_amount",
+    "currency": "CNY",
+    "currentPeriod": {
+      "start": "2026-10-01T00:00:00+08:00",
+      "endExclusive": "2026-11-01T00:00:00+08:00"
+    },
+    "salesAmount": "2483540.00",
+    "orderCount": "369",
+    "averageOrderValue": "6730.46"
+  },
+  "source": "docs/testing/M1.3_DIAGNOSTICS.json monthly[2026-10] and accepted historical QA evidence",
+  "realE2EStatus": "NOT VERIFIED"
+}

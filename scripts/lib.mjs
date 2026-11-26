@@ -14,15 +14,29 @@ export function config() {
   catch (error) { if (error.code !== 'ENOENT') throw error; }
   return { ...local, ...process.env };
 }
-export function withoutDatabaseCredentials(base = process.env) {
-  const env = { ...base };
-  delete env.DATABASE_URL;
-  delete env.TEST_DATABASE_URL;
+const commonKeys = ['PATH', 'HOME', 'USER', 'LOGNAME', 'SHELL', 'TMPDIR', 'LANG', 'LC_ALL',
+  'TERM', 'CI', 'COREPACK_ENABLE_NETWORK', 'EAA_ENV_CAPTURE'];
+const roleKeys = {
+  node: ['DATABASE_URL', 'TEST_DATABASE_URL', 'API_HOST', 'API_PORT', 'AGENT_BASE_URL',
+    'AGENT_TIMEOUT_MS', 'INTERNAL_TOOL_BEARER_TOKEN', 'INTERNAL_TOOL_HTTP_TIMEOUT_MS', 'NODE_ENV'],
+  agent: ['AGENT_HOST', 'AGENT_PORT', 'DEEPSEEK_API_KEY', 'DEEPSEEK_BASE_URL', 'DEEPSEEK_MODEL',
+    'INTERNAL_TOOL_BASE_URL', 'INTERNAL_TOOL_BEARER_TOKEN', 'AGENT_BUDGET_LEDGER_PATH',
+    'AGENT_BUDGET_LOCK_PATH', 'AGENT_TRACE_DIR', 'AGENT_AUTHORIZATION_ID', 'AGENT_ALLOCATION_ID'],
+  web: ['WEB_HOST', 'WEB_PORT', 'API_PROXY_TARGET', 'NODE_ENV'],
+};
+export function roleEnv(role, source = config()) {
+  if (!Object.hasOwn(roleKeys, role)) throw new Error(`Unknown environment role: ${role}`);
+  const env = {};
+  for (const key of [...commonKeys, ...roleKeys[role]]) {
+    if (source[key] !== undefined) env[key] = source[key];
+  }
   return env;
 }
-export function agentEnv() {
-  // Root .env and database credentials belong to Node, never Python.
-  return { ...withoutDatabaseCredentials(), UV_CACHE_DIR: cache, UV_PYTHON: '3.11', UV_PYTHON_DOWNLOADS: 'never' };
+export function withoutDatabaseCredentials(base = process.env) { return roleEnv('web', base); }
+export function nodeEnv(source = config()) { return roleEnv('node', source); }
+export function webEnv(source = config()) { return roleEnv('web', source); }
+export function agentEnv(source = config()) {
+  return { ...roleEnv('agent', source), UV_CACHE_DIR: cache, UV_PYTHON: '3.11', UV_PYTHON_DOWNLOADS: 'never' };
 }
 export const children = new Set();
 export function start(command, args, env = process.env, cwd = root) {

@@ -12,6 +12,27 @@ const application = 'audit-application-sentinel';
 const testing = 'audit-test-sentinel';
 const inherited = { ...process.env, DATABASE_URL: application, TEST_DATABASE_URL: testing, COREPACK_ENABLE_NETWORK: '0' };
 
+test('role allowlists isolate model, gateway, and database sentinels', async () => {
+  const driver = `
+    import { roleEnv } from './scripts/lib.mjs';
+    const source = { ...process.env, DATABASE_URL:'db', TEST_DATABASE_URL:'testdb', DEEPSEEK_API_KEY:'model', INTERNAL_TOOL_BEARER_TOKEN:'gateway', UNRELATED_SECRET:'other' };
+    console.log(JSON.stringify(Object.fromEntries(['node','agent','web'].map(role => [role, roleEnv(role, source)]))));
+  `;
+  const result = spawnSync(process.execPath, ['--input-type=module', '-e', driver], { cwd: root, env: inherited, encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  const roles = JSON.parse(result.stdout);
+  assert.equal(roles.node.DATABASE_URL, 'db');
+  assert.equal(roles.node.INTERNAL_TOOL_BEARER_TOKEN, 'gateway');
+  assert.equal(roles.node.DEEPSEEK_API_KEY, undefined);
+  assert.equal(roles.agent.DEEPSEEK_API_KEY, 'model');
+  assert.equal(roles.agent.INTERNAL_TOOL_BEARER_TOKEN, 'gateway');
+  assert.equal(roles.agent.DATABASE_URL, undefined);
+  assert.equal(roles.web.DATABASE_URL, undefined);
+  assert.equal(roles.web.DEEPSEEK_API_KEY, undefined);
+  assert.equal(roles.web.INTERNAL_TOOL_BEARER_TOKEN, undefined);
+  for (const env of Object.values(roles)) assert.equal(env.UNRELATED_SECRET, undefined);
+});
+
 function bounded(promise, ms) {
   let timer;
   return Promise.race([promise, new Promise((_, reject) => {
@@ -49,7 +70,7 @@ for (const entry of ['dev.mjs', 'smoke.mjs']) {
       const { basename, join } = require('node:path');
       const command = basename(process.argv[1]);
       const role = command === 'uv' ? 'agent' : process.argv.includes('@eaa/web') ? 'web' : 'api';
-      writeFileSync(join(process.env.EAA_ENV_CAPTURE, role + '.json'), JSON.stringify({ application: process.env.DATABASE_URL ?? null, testing: process.env.TEST_DATABASE_URL ?? null }));
+      writeFileSync(join(process.env.EAA_ENV_CAPTURE, role + '.json'), JSON.stringify({ application: process.env.DATABASE_URL ?? null, testing: process.env.TEST_DATABASE_URL ?? null, model: process.env.DEEPSEEK_API_KEY ?? null, gateway: process.env.INTERNAL_TOOL_BEARER_TOKEN ?? null }));
       process.on('SIGTERM', () => process.exit(0));
       setInterval(() => {}, 1000);
     `;
@@ -58,7 +79,7 @@ for (const entry of ['dev.mjs', 'smoke.mjs']) {
     }
     const child = spawn(process.execPath, [path.join(root, 'scripts', entry)], {
       cwd: root,
-      env: { ...inherited, PATH: `${bin}${path.delimiter}${process.env.PATH}`, EAA_ENV_CAPTURE: directory, API_PORT: '0', AGENT_PORT: '0', WEB_PORT: '0' },
+      env: { ...inherited, PATH: `${bin}${path.delimiter}${process.env.PATH}`, EAA_ENV_CAPTURE: directory, API_PORT: '0', AGENT_PORT: '0', WEB_PORT: '0', DEEPSEEK_API_KEY: 'model-sentinel', INTERNAL_TOOL_BEARER_TOKEN: 'gateway-sentinel' },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     let output = '';
@@ -86,7 +107,9 @@ for (const entry of ['dev.mjs', 'smoke.mjs']) {
         assert.ok(!record.application, `${role} must not receive application database credentials`);
         assert.ok(!record.testing, `${role} must not receive test database credentials`);
       }
-      assert.deepEqual(api, { application, testing }, 'Node must still receive the configured database URLs');
+      assert.deepEqual(agent, { application: null, testing: null, model: 'model-sentinel', gateway: 'gateway-sentinel' });
+      assert.deepEqual(web, { application: null, testing: null, model: null, gateway: null });
+      assert.deepEqual(api, { application, testing, model: null, gateway: 'gateway-sentinel' }, 'Node must receive DB and gateway but no model credential');
     } finally {
       if (child.exitCode === null && child.signalCode === null) child.kill('SIGTERM');
       try { await bounded(done, 5000); }
