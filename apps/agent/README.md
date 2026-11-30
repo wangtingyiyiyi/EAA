@@ -10,7 +10,7 @@ Gateway 获取完整只读 DTO，再用同一个 `tool_call_id` 回灌模型。P
 - `pnpm test:agent`：默认仅本地 Unit/Contract/Mock/进程测试；结构上不发真实模型、Gateway 或数据库请求。
 - `pnpm agent -- doctor --format json`：只读配置、Ledger 与权限检查，明确显示 connectivity `NOT CHECKED`。
 - `pnpm agent -- budget --format json`：只读预算摘要，不初始化、重置或恢复额度。
-- `pnpm agent -- hello-llm`、`hello-tool-calling`、`run`：均经过同一 Supervisor/Ledger/Trace/Worker 受控路径；真实外部调用仍须 Main 完成正式 Ledger 初始化并单独开放实验。阶段 A 测试只替换模型和 Gateway 边界。
+- `pnpm agent -- hello-llm`、`hello-tool-calling`、`run`：均经过同一 Supervisor/Ledger/Trace/Worker 受控路径。后续真实外部调用须经 Main 单独授权并核对正式分配余额。
 
 CLI 不提供 Ledger 路径、allocation、身份、Repair、强制工具或跳过校验参数。完整 Trace 始终写外部受限目录；`--trace` 只控制终端展示。
 
@@ -27,8 +27,8 @@ reservation 转为 uncertain，不自动恢复。
 ## 当前验证边界
 
 [S01-A 冻结规范 V1.0](../../docs/milestones/AGENT_S01_IMPLEMENTATION_SPEC.md)是唯一实现契约。
-Stage A 只允许本地假配置与 Mock；真实模型、业务 Gateway、数据库、正式 Ledger 与 EV-01～18
-均未执行，不能由本地通过替代。独立 Golden Case 只在 `evaluation/` 下供验收核对，生产
-Runtime、Prompt 和 Tool Schema 均不加载预期结果。AT-17/18 继续保留。
+阶段 A 的验证使用本地假配置与 Mock。后续阶段完成正式 Ledger 初始化、真实供应商与 Gateway 调用及独立 QA。见 [AGENT-S01-A-01 最终验收](../../docs/milestones/AGENT_S01_A_01_ACCEPTANCE.md)，Task **DONE**，工程提交 `fbdb336`，EV-01～18 全部 PASS。正式 Ledger 为 V3 r39，当前可用余额 0M/0T。AT-17/18 保持 NOT VERIFIED。
+
+独立 Golden Case 只在 `evaluation/` 下供验收核对，生产 Runtime、Prompt 和 Tool Schema 均不加载预期结果。
 
 正式首次 Ledger 初始化必须由 Main 审查独立方案后执行；不得通过 CLI 初始化、覆盖或扩额。

@@ -1248,8 +1248,8 @@ V1 调用的是模型服务的 Chat Completions 接口。原始 HTTP 使用 POST
 | V3 Dispatcher 与 Adapter | Python 候选参数通过哪一层后，Node 才能按业务对象读取 | [请求路由与错误映射](../../apps/api/src/app.ts) · [HTTP 网关测试](../../apps/api/tests/sales/sales-gateway.test.ts) |
 | V3 可信身份与覆盖 | 看 `createSalesMetricsGateway` 注入上下文、`prepareAnalysis` 检查窗口 | [网关装配](../../apps/api/src/sales/gateway.ts) · [分析上下文](../../apps/api/src/sales/context.ts) |
 | V3 参数与确定性计算 | 看 `validateSalesQuery`、`createSalesTools` 及 Repository 如何衔接 | [参数校验](../../apps/api/src/sales/validation.ts) · [销售工具](../../apps/api/src/sales/tools.ts) · [Repository](../../apps/api/src/sales/repository.ts) |
-| V4 消息配对与 V5 运行控制 | 本文是学习材料；实施契约统一见 S01-A 规范 V1.0，DESIGN FROZEN / IMPLEMENTATION NOT AUTHORIZED | [S01-A 实施规范](../milestones/AGENT_S01_IMPLEMENTATION_SPEC.md) |
-| V6 Trace 与验收 | 对照十月独立预期和历史 HTTP 证据，明确还有哪些模型侧动作需要观察 | [月份诊断](../testing/M1.3_DIAGNOSTICS.json) · [网关验收记录](../ROADMAP.md#m14-03-accepted) |
+| V4 消息配对与 V5 运行控制 | 对照冻结时点的 V1.0 契约与后续 Main 工程验收 | [S01-A 冻结规范](../milestones/AGENT_S01_IMPLEMENTATION_SPEC.md) · [验收归档](../milestones/AGENT_S01_A_01_ACCEPTANCE.md) |
+| V6 Trace 与验收 | 分别核对十月独立预期、历史 HTTP 和最终真实 Agent 的模型消息与工具回传证据 | [月份诊断](../testing/M1.3_DIAGNOSTICS.json) · [网关验收记录](../ROADMAP.md#m14-03-accepted) · [S01-A 最终验收](../milestones/AGENT_S01_A_01_ACCEPTANCE.md) |
 
 **沿源码做一次复核。** 从 `app.ts` 找到固定 POST 路由；再到 `gateway.ts` 看参考时刻从哪里来；最后打开 `M1.3_DIAGNOSTICS.json` 的 `monthly["2026-10"]`。回答「请求是谁发的」「数据统计到何时」「金额如何独立复算」要用三处不同的证据。
 

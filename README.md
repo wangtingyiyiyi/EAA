@@ -4,7 +4,7 @@
 
 M1.4-02 两项 Node 销售工具已验收并提交（`da78e78`）；M1.4-03 内部销售 HTTP 入口、独立销售测试目录及 TypeScript 构建链修复也已由 Main 验收并提交（`74d5c4c`，Task DONE）。[M1.4-03 验收记录](docs/ROADMAP.md#m14-03-accepted)保存完整 commit 与 QA 证据：标准 API 和全项目类型检查均 PASS，R-02 已解决；AT-17/18 继续 NOT VERIFIED。[M1.4-02 冻结设计](docs/architecture/M1.4_02_SALES_TOOLS_DESIGN_V1.md)与[历史实施合同](docs/milestones/TC-M1.4-02-IMPLEMENT-01.md)保留原时点记录。
 
-下一优先级是跑通真实 Agent S01。[S01-A 实施规范 V1.0](docs/milestones/AGENT_S01_IMPLEMENTATION_SPEC.md)已归并 118 项主体及 6 项准备决策，当前 DESIGN FROZEN；工程实施仍为 NOT AUTHORIZED，暂不开始实施。M1.4 整体关闭仍待 Goal QA，真实 Agent 与产品端到端验收尚未完成。
+真实 Agent S01-A 已获 Main 工程验收并提交（`fbdb336`，Task **DONE**）。独立 QA 的固定十月真实 E2E 通过 EV-01～18，详见[验收归档](docs/milestones/AGENT_S01_A_01_ACCEPTANCE.md)和[冻结实施规范 V1.0](docs/milestones/AGENT_S01_IMPLEMENTATION_SPEC.md)。M1.4 整体关闭仍待 Goal QA，完整产品端到端验收待进行。
 
 - [Product Dictionary V2.0](docs/architecture/PRODUCT_DICTIONARY_V2.md)：50 行商品、固定模拟人民币价格、稳定编码与仅用于 Seed 配置的销售单位；已按冻结字典完成初始化，见 M1.3 交付报告。
 - [M1.3 精简交付清单 V1.0](docs/milestones/M1.3_DELIVERY_CHECKLIST.md)：22/22 项完成，E04 已获 Main 确认；REQ / ENG 复核后均 Deferred。

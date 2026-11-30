@@ -1,6 +1,6 @@
 # Enterprise Analytics Agent — 跨 Thread 项目入口
 
-更新日期：2026-11-26（Asia/Shanghai）。本文件为项目交接入口；历史冻结设计、已实施功能、实施级确认项及 Deferred 长期待办分别记录。
+更新日期：2026-11-30（Asia/Shanghai）。本文件为项目交接入口；历史冻结设计、已实施功能、实施级确认项及 Deferred 长期待办分别记录。
 
 ## 当前状态与本次授权
 
@@ -9,7 +9,7 @@
 - M1.3 整个里程碑暂未认定关闭；Data Ready 不授权下一阶段，也不得据此重新生成或调整正式数据。
 - M1.4-02 的 Node Repository、`get_sales_metrics`、`analyze_sales_by_dimension` 及测试已由 Main 验收并提交，Task 状态 **DONE**；正式提交 `da78e7804a63997ca6f88f9197de574c76fe7836`。证据、历史冻结记录与保留项见 [Roadmap 验收记录](docs/ROADMAP.md#m14-02-accepted)。
 - M1.4-03 内部销售 HTTP 入口、销售测试独立目录和 TypeScript 构建链修复已由 Main 验收并提交，Task **DONE**；正式提交 `74d5c4ca10c0531243af589d7bddb77f86b7ba62`，见 [验收记录](docs/ROADMAP.md#m14-03-accepted)。
-- 当前维护动作为 Main 授权的 [S01-A 实施规范 V1.0](docs/milestones/AGENT_S01_IMPLEMENTATION_SPEC.md)冻结状态落盘及文档提交；118 项主体及 6 项准备决策已确认，规范 DESIGN FROZEN，工程实施 NOT AUTHORIZED。项目第一优先级仍是跑通真实 Agent。
+- [AGENT-S01-A-01 最终验收](docs/milestones/AGENT_S01_A_01_ACCEPTANCE.md)已由 Main 接受，Task **DONE**，工程提交 `fbdb336f3c989059b6a7c0f4f36d01889c21455a`。最终固定十月真实 E2E 的 EV-01～18 全部 PASS，正式 Ledger 为 V3 r39。
 - 前次 M1.3 Data Ready Acceptance（APPROVED）仅授权当时的最小验收归档、本地文档提交及复盘 / Backlog 检查，不构成后续任务的提交授权；当前正式数据不得据此重新生成、修改或调整。
 
 ## 四类记录及阅读顺序
@@ -22,7 +22,7 @@
 | Deferred 长期待办 | [Product Backlog](docs/product/PRODUCT_BACKLOG.md)、[Engineering Backlog](docs/engineering/ENGINEERING_BACKLOG.md) | REQ-001～007、ENG-001～008 均 Deferred，不进入 M1.3 |
 | M1.4-02 已验收交付 | [冻结设计](docs/architecture/M1.4_02_SALES_TOOLS_DESIGN_V1.md)、[实施合同](docs/milestones/TC-M1.4-02-IMPLEMENT-01.md)、[验收记录](docs/ROADMAP.md#m14-02-accepted) | 两工具及测试已验收并提交 `da78e78`；设计和合同中的暂停、未验证表述保留冻结时点语境 |
 | M1.4-03 已验收交付 | [验收记录](docs/ROADMAP.md#m14-03-accepted) | 固定内部 HTTP 入口、测试目录及标准类型检查交付 `74d5c4c`；R-02 已解决，AT-17/18 保留 |
-| 真实 Agent S01-A 规范已冻结 | [实施规范 V1.0](docs/milestones/AGENT_S01_IMPLEMENTATION_SPEC.md) | 仓库基线 `579530d`，Node 业务基线 `74d5c4c`；118+6 决策已确认，规范已由 Main 接受并 DESIGN FROZEN，工程实施未授权 |
+| 真实 Agent S01-A | [验收归档](docs/milestones/AGENT_S01_A_01_ACCEPTANCE.md)、[冻结实施规范 V1.0](docs/milestones/AGENT_S01_IMPLEMENTATION_SPEC.md) | Task **DONE**，`fbdb336`；V1.0 冻结时确认 118+6 决策，历史基线为 `579530d`（仓库）和 `74d5c4c`（Node 业务） |
 
 ## M1.4 当前交接与保留项
 
@@ -30,8 +30,8 @@
 - **R-02 已解决。** API 标准 build/typecheck 显式先构建 shared；标准 API 与根 `pnpm typecheck` 实际 PASS，缺失及陈旧声明恢复也经独立验证。M1.4-02 冻结时的 R-02=A 和独立 API FAIL 保留为历史事实，不再代表当前检查结果。
 - **AT-17、AT-18 继续 NOT VERIFIED。** 固定 S01 的有限只读查询不替代正式数据全面核算或执行计划审计。M1.4-03 修复复审已独立读取固定 2026-10；随后目录/类型修订没有重跑真实数据库，本次文档同步也未重跑。
 - 七个销售单测已统一到 `apps/api/tests/sales/`；业务模块保留在 `apps/api/src/sales/`，生产编译不包含测试，类型检查覆盖业务与测试。
-- Node 内部 HTTP 入口已交付。真实 Python Agent、LLM Tool Calling 和 S01/S02/S03/S05 产品端到端验收尚未完成；M1.4 整体关闭仍待 Main + Chat Goal QA。
-- Agent Engineer 已完成只读准备；S01-A V1.0 规范已由 Main 接受并 DESIGN FROZEN；REV-02/05/08 保留至后续工程实施及验收。当前没有 Agent 实施、安装依赖、启动服务或付费调用授权。
+- Node 内部 HTTP 入口已交付。真实 Python Agent 与 LLM Tool Calling 已通过 S01-A 固定十月工程验收。完整 PRD S01/S02/S03/S05 产品端到端验收及 M1.4 整体 Goal QA 仍待后续裁决。
+- S01-A 的阶段 A～D、REV-02/05/08 证据、Ledger V3 r39 及历史 Trace 索引见[最终验收归档](docs/milestones/AGENT_S01_A_01_ACCEPTANCE.md)。本次文档归档授权仅覆盖已验收结果记录和文档提交。
 
 ## 管理与跨 Thread 协作
 

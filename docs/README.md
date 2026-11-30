@@ -1,13 +1,14 @@
 # Enterprise Analytics Agent 文档索引
 
-更新日期：2026-11-26（Asia/Shanghai）。当前里程碑状态见 [Roadmap](ROADMAP.md)：M1.3 为 Data Ready（22/22），整体关闭尚未确认；M1.4-02（`da78e78`）与 M1.4-03（`74d5c4c`）已由 Main 验收并提交。标准 API/全项目类型检查 PASS，R-02 已解决，AT-17/18 保留；[最新验收记录](ROADMAP.md#m14-03-accepted)区分当前结论与历史证据。真实 Agent S01-A 规范 V1.0 已由 Main 接受并 DESIGN FROZEN，工程实施未授权；M1.4 整体关闭仍待 Goal QA。
+更新日期：2026-11-30（Asia/Shanghai）。当前里程碑状态见 [Roadmap](ROADMAP.md)。M1.3 为 Data Ready（22/22），整体关闭尚未确认。M1.4-02（`da78e78`）与 M1.4-03（`74d5c4c`）已由 Main 验收并提交，标准 API 与全项目类型检查 PASS，R-02 已解决。[真实 Agent S01-A](milestones/AGENT_S01_A_01_ACCEPTANCE.md) 已验收并提交（`fbdb336`，Task **DONE**），EV-01～18 全部 PASS。AT-17/18 保持 NOT VERIFIED，M1.4 整体关闭仍待 Goal QA。
 
 跨 Thread 项目入口：[PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md)。详细冻结参数与冲突核对见 [M1.3 Seed 设计](architecture/M1.3_SEED_DESIGN.md)，其中第 8 节保留运行版本、随机数消费等实施阶段事项，不再将 D01～D11 列为待决策。
 
 ## 当前入口与职责
 
 - [Roadmap](ROADMAP.md)：当前里程碑与交付状态。
-- [真实 Agent S01-A 实施规范 V1.0](milestones/AGENT_S01_IMPLEMENTATION_SPEC.md)：仓库基线 `579530d`，Node 业务基线 `74d5c4c`；118+6 决策已确认，DESIGN FROZEN / IMPLEMENTATION NOT AUTHORIZED。
+- [真实 Agent S01-A 验收归档](milestones/AGENT_S01_A_01_ACCEPTANCE.md)：工程提交、阶段 A～D、独立 QA、正式预算及证据索引。
+- [真实 Agent S01-A 实施规范 V1.0](milestones/AGENT_S01_IMPLEMENTATION_SPEC.md)：DESIGN FROZEN，118+6 决策及完整工程契约。规范内的实施授权状态保留冻结时点语境。
 - [项目上下文](../PROJECT_CONTEXT.md)：当前任务、暂停项和开始工作所需上下文。
 - [AI Collaboration Protocol V2](engineering/AI_COLLABORATION_PROTOCOL.md)：协作与 QA 流程；[Git 工作流](engineering/GIT_WORKFLOW.md)仅维护 Git 专属规则。
 - [PRD](product/PRD.md)、[MVP](product/MVP_SCOPE.md)和 ADR：产品范围与架构决策；两个 Backlog 记录有意延期工作。
@@ -37,10 +38,11 @@
 | [M1.4-02 实施合同](milestones/TC-M1.4-02-IMPLEMENT-01.md) | 冻结原文保留；七文件交付已验收并提交，合同本身不授予后续任务权限 |
 | [M1.4-02 验收与提交记录](ROADMAP.md#m14-02-accepted) | `da78e78`、QA-01～05 关闭及当时的 R-02=A/AT-17/18 记录；后续 R-02 解决见 M1.4-03 |
 | [M1.4-03 验收与提交记录](ROADMAP.md#m14-03-accepted) | 正式提交 `74d5c4c`、四项修复、测试目录、标准类型检查 PASS；AT-17/18 保留 |
-| [真实 Agent S01-A 实施规范](milestones/AGENT_S01_IMPLEMENTATION_SPEC.md) | V1.0；唯一规范入口，118+6 决策、完整契约及待运行门禁；Main 已接受并 DESIGN FROZEN，未授权实施 |
+| [真实 Agent S01-A 实施规范](milestones/AGENT_S01_IMPLEMENTATION_SPEC.md) | V1.0，DESIGN FROZEN，118+6 决策、完整契约和原始验证门禁 |
+| [AGENT-S01-A-01 最终验收](milestones/AGENT_S01_A_01_ACCEPTANCE.md) | Task DONE，工程提交 `fbdb336`，EV-01～18 全 PASS，Ledger V3 r39，AT-17/18 保留 |
 | [Product Backlog](product/PRODUCT_BACKLOG.md) | REQ-001～007，全部 Deferred |
 | [Engineering Backlog](engineering/ENGINEERING_BACKLOG.md) | ENG-001～008，全部 Deferred；保留 M1.3 基本正确性要求 |
-| [项目里程碑](ROADMAP.md) | 当前里程碑状态：M1.3 Data Ready，M1.4-02/03 Task DONE；M1.4 整体关闭待 Goal QA |
+| [项目里程碑](ROADMAP.md) | M1.3 Data Ready，M1.4-02/03 与 S01-A Task DONE；M1.4 整体关闭待 Goal QA |
 | [M1.1 工程验证记录](testing/M1.1_VERIFICATION.md) | Monorepo 交付、依赖版本、运行证据、环境限制及变更清单 |
 | [M1.1 V1.0 阶段归档](milestones/M1.1_ARCHIVE.md) | 已验收、已归档的统一入口；基线、证据、范围和限制 |
 | [M1.2 V1.0 阶段归档](milestones/M1.2_ARCHIVE.md) | 工程阶段已关闭，Engineering READY / Learning Pending：实现、审计、复盘、原始证据与固定提交入口 |
