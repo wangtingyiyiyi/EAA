@@ -19,6 +19,8 @@ class GatewayClient:
     def __init__(self, *, url: str, token: str, timeout_seconds: float = 14.0, transport: httpx.BaseTransport | None = None):
         timeout = httpx.Timeout(timeout_seconds, connect=min(3.0, timeout_seconds), pool=min(1.0, timeout_seconds))
         self._url = url
+        self.last_http_status: int | None = None
+        self.last_response: dict[str, Any] | None = None
         self._client = httpx.Client(
             timeout=timeout, follow_redirects=False, trust_env=False, transport=transport,
             headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
@@ -32,11 +34,18 @@ class GatewayClient:
         except httpx.HTTPError as error:
             raise GatewayRequestError("TRANSPORT_ERROR", "无法连接业务工具，本次查询未完成。") from error
         if response.is_redirect:
+            self.last_http_status = response.status_code
             raise GatewayRequestError("GATEWAY_ERROR", "业务工具拒绝重定向，本次查询未完成。")
+        self.last_http_status = response.status_code
         if response.status_code != 200:
             raise _gateway_error(response)
         try:
-            return build_sales_evidence(response.text, response.status_code, period, tool_call_id)
+            evidence = build_sales_evidence(response.text, response.status_code, period, tool_call_id)
+            from .contracts import strict_json_loads
+            value = strict_json_loads(response.text)
+            self.last_http_status = response.status_code
+            self.last_response = value if isinstance(value, dict) else None
+            return evidence
         except ContractError as error:
             raise GatewayRequestError("TOOL_RESPONSE_INVALID", "业务响应未通过契约校验，本次查询未完成。") from error
 

@@ -43,6 +43,9 @@ def test_gateway_client_uses_fixed_request_and_preserves_string_precision(monkey
     with GatewayClient(url="http://127.0.0.1:3001/internal/tools/get_sales_metrics", token="x" * 32,
                        transport=httpx.MockTransport(handler)) as client:
         evidence = client.execute(PERIOD, "call_1")
+        assert client.last_http_status == 200
+        assert client.last_response["status"] == "ok"
+        assert client.last_response["context"]["analysisAsOf"] == "2026-11-15T12:00:00.000Z"
     assert seen == {
         "url": "http://127.0.0.1:3001/internal/tools/get_sales_metrics",
         "auth": "Bearer " + "x" * 32,

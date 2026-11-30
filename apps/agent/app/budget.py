@@ -21,6 +21,12 @@ ALLOCATIONS = {
     "qa_e2e": {"model": 2, "tool": 1},
     "repair_reserve": {"model": 2, "tool": 1},
 }
+RERUN_LIMITS = {"model": 10, "tool": 4}
+RERUN_ALLOCATION = "engineer_e2e_rerun"
+RERUN_APPROVAL_ID = "AGENT-S01-A-01-RERUN-GATE1"
+V3_LIMITS = {"model": 12, "tool": 5}
+QA_EV18_ALLOCATION = "qa_e2e_ev18_recheck"
+QA_EV18_APPROVAL_ID = "AGENT-S01-A-01-EV18-GATE1"
 OUTCOMES = {"started", "succeeded", "failed", "timed_out", "unknown"}
 
 
@@ -45,6 +51,77 @@ def initial_ledger(authorization_id: str) -> dict[str, Any]:
     }
 
 
+def initial_ledger_v2_for_test(authorization_id: str, approval_id: str = RERUN_APPROVAL_ID) -> dict[str, Any]:
+    """Explicit offline gate seam; never used by ordinary CLI or production initialization."""
+    if not authorization_id or approval_id != RERUN_APPROVAL_ID:
+        raise BudgetError("Invalid rerun approval")
+    doc = initial_ledger(authorization_id)
+    doc.update({
+        "schemaVersion": 2,
+        "policyVersion": "S01-A-RERUN-1",
+        "approvalId": approval_id,
+        "totalLimits": RERUN_LIMITS,
+        "experimentAllocations": {**doc["experimentAllocations"], RERUN_ALLOCATION: {"limits": {"model": 2, "tool": 1}}},
+        "singleUseAuthorizations": [],
+    })
+    return doc
+
+
+def upgrade_v1_for_test(doc: dict[str, Any], authorization_id: str,
+                        approval_id: str = RERUN_APPROVAL_ID) -> dict[str, Any]:
+    """Pure, explicit test conversion preserving every V1 record and order."""
+    validate_ledger(doc, authorization_id)
+    if doc.get("schemaVersion") != 1 or doc.get("revision") != 14:
+        raise BudgetError("Only V1 revision 14 may be upgraded")
+    upgraded = copy.deepcopy(doc)
+    upgraded.update({
+        "schemaVersion": 2,
+        "policyVersion": "S01-A-RERUN-1",
+        "approvalId": approval_id,
+        "revision": doc["revision"] + 1,
+        "totalLimits": RERUN_LIMITS,
+        "experimentAllocations": {**upgraded["experimentAllocations"], RERUN_ALLOCATION: {"limits": {"model": 2, "tool": 1}}},
+        "singleUseAuthorizations": [],
+    })
+    return validate_ledger(upgraded, authorization_id)
+
+
+def upgrade_v2_for_test(doc: dict[str, Any], authorization_id: str,
+                        approval_id: str = QA_EV18_APPROVAL_ID) -> dict[str, Any]:
+    """Pure offline V2-r30 to V3-r31 policy conversion."""
+    validate_ledger(doc, authorization_id)
+    if doc.get("schemaVersion") != 2 or doc.get("revision") != 30:
+        raise BudgetError("Only V2 revision 30 may be upgraded")
+    if approval_id != QA_EV18_APPROVAL_ID:
+        raise BudgetError("Invalid EV-18 approval")
+    upgraded = copy.deepcopy(doc)
+    upgraded.update({
+        "schemaVersion": 3,
+        "policyVersion": "S01-A-EV18-RECHECK-1",
+        "approvalId": approval_id,
+        "revision": 31,
+        "totalLimits": V3_LIMITS,
+        "experimentAllocations": {**upgraded["experimentAllocations"], QA_EV18_ALLOCATION: {"limits": {"model": 2, "tool": 1}}},
+        "qaSingleUseAuthorizations": [],
+    })
+    return validate_ledger(upgraded, authorization_id)
+
+
+def initial_ledger_v3_for_test(authorization_id: str,
+                               approval_id: str = QA_EV18_APPROVAL_ID) -> dict[str, Any]:
+    if approval_id != QA_EV18_APPROVAL_ID:
+        raise BudgetError("Invalid EV-18 approval")
+    doc = initial_ledger_v2_for_test(authorization_id)
+    doc["revision"] = 0
+    doc["schemaVersion"] = 3
+    doc["policyVersion"] = "S01-A-EV18-RECHECK-1"
+    doc["approvalId"] = approval_id
+    doc["totalLimits"] = V3_LIMITS
+    doc["experimentAllocations"][QA_EV18_ALLOCATION] = {"limits": {"model": 2, "tool": 1}}
+    doc["qaSingleUseAuthorizations"] = []
+    return validate_ledger(doc, authorization_id)
+
+
 def _counts(doc: dict[str, Any], allocation_id: str | None = None) -> dict[str, int]:
     result = {"model": 0, "tool": 0}
     for group in ("reservations", "consumedAttempts", "uncertainReservations"):
@@ -63,18 +140,73 @@ def _counts(doc: dict[str, Any], allocation_id: str | None = None) -> dict[str, 
 
 
 def validate_ledger(doc: Any, authorization_id: str) -> dict[str, Any]:
-    if not isinstance(doc, dict) or set(doc) != {
+    v1_fields = {
         "schemaVersion", "authorizationId", "revision", "totalLimits",
         "experimentAllocations", "reservations", "consumedAttempts",
         "uncertainReservations",
-    }:
+    }
+    v2_fields = {
+        "schemaVersion", "policyVersion", "approvalId", "authorizationId", "revision", "totalLimits",
+        "experimentAllocations", "singleUseAuthorizations", "reservations", "consumedAttempts",
+        "uncertainReservations",
+    }
+    v3_fields = v2_fields | {"qaSingleUseAuthorizations"}
+    if not isinstance(doc, dict) or "schemaVersion" not in doc:
         raise BudgetError("Invalid ledger structure")
-    if doc["schemaVersion"] != 1 or doc["authorizationId"] != authorization_id:
+    if type(doc["schemaVersion"]) is not int or doc["authorizationId"] != authorization_id:
         raise BudgetError("Ledger identity mismatch")
+    version = doc["schemaVersion"]
+    if version == 1:
+        if set(doc) != v1_fields:
+            raise BudgetError("Invalid V1 ledger structure")
+        expected_limits, expected_allocations = LIMITS, {key: {"limits": value} for key, value in ALLOCATIONS.items()}
+    elif version == 2 and doc.get("policyVersion") == "S01-A-RERUN-1" and doc.get("approvalId") == RERUN_APPROVAL_ID:
+        if set(doc) != v2_fields:
+            raise BudgetError("Invalid V2 ledger structure")
+        expected_limits = RERUN_LIMITS
+        expected_allocations = {**{key: {"limits": value} for key, value in ALLOCATIONS.items()}, RERUN_ALLOCATION: {"limits": {"model": 2, "tool": 1}}}
+        if not isinstance(doc.get("singleUseAuthorizations"), list):
+            raise BudgetError("Invalid single-use authorization records")
+        for item in doc["singleUseAuthorizations"]:
+            if not isinstance(item, dict) or set(item) != {"runId", "caseId", "status", "approvalId"} \
+                    or item["approvalId"] != RERUN_APPROVAL_ID or item["status"] != "claimed" \
+                    or not isinstance(item["runId"], str) or not item["runId"] \
+                    or item["caseId"] != "EVAL-S01-A-001":
+                raise BudgetError("Invalid single-use authorization")
+        if len(doc["singleUseAuthorizations"]) > 1 or len({item["runId"] for item in doc["singleUseAuthorizations"]}) != len(doc["singleUseAuthorizations"]):
+            raise BudgetError("Duplicate single-use run")
+    elif version == 3 and doc.get("policyVersion") == "S01-A-EV18-RECHECK-1" and doc.get("approvalId") == QA_EV18_APPROVAL_ID:
+        if set(doc) != v3_fields or not isinstance(doc.get("singleUseAuthorizations"), list) \
+                or not isinstance(doc.get("qaSingleUseAuthorizations"), list):
+            raise BudgetError("Invalid V3 ledger structure")
+        expected_limits = V3_LIMITS
+        expected_allocations = {**{key: {"limits": value} for key, value in ALLOCATIONS.items()},
+                                RERUN_ALLOCATION: {"limits": {"model": 2, "tool": 1}},
+                                QA_EV18_ALLOCATION: {"limits": {"model": 2, "tool": 1}}}
+        for item in doc["singleUseAuthorizations"]:
+            if not isinstance(item, dict) or set(item) != {"runId", "caseId", "status", "approvalId"} \
+                    or item["approvalId"] != RERUN_APPROVAL_ID or item["status"] != "claimed" \
+                    or not isinstance(item["runId"], str) or not item["runId"] \
+                    or item["caseId"] != "EVAL-S01-A-001":
+                raise BudgetError("Invalid rerun authorization")
+        if len(doc["singleUseAuthorizations"]) > 1:
+            raise BudgetError("Duplicate rerun run")
+        for item in doc["qaSingleUseAuthorizations"]:
+            if not isinstance(item, dict) or set(item) != {"runId", "caseId", "status", "approvalId"} \
+                    or item["approvalId"] != QA_EV18_APPROVAL_ID or item["status"] != "claimed" \
+                    or not isinstance(item["runId"], str) or not item["runId"] \
+                    or item["caseId"] != "EVAL-S01-A-001":
+                raise BudgetError("Invalid EV-18 authorization")
+        if len(doc["qaSingleUseAuthorizations"]) > 1:
+            raise BudgetError("Duplicate EV-18 run")
+        if ({item["runId"] for item in doc["singleUseAuthorizations"]}
+                & {item["runId"] for item in doc["qaSingleUseAuthorizations"]}):
+            raise BudgetError("EV-18 run reuses rerun claim")
+    else:
+        raise BudgetError("Unknown ledger policy")
     if type(doc["revision"]) is not int or doc["revision"] < 0:
         raise BudgetError("Invalid ledger revision")
-    expected_allocations = {key: {"limits": value} for key, value in ALLOCATIONS.items()}
-    if doc["totalLimits"] != LIMITS or doc["experimentAllocations"] != expected_allocations:
+    if doc["totalLimits"] != expected_limits or doc["experimentAllocations"] != expected_allocations:
         raise BudgetError("Ledger limits do not match the frozen policy")
     identifiers: set[str] = set()
     for group in ("reservations", "consumedAttempts", "uncertainReservations"):
@@ -90,17 +222,30 @@ def validate_ledger(doc: Any, authorization_id: str) -> dict[str, Any]:
                 if not isinstance(reservation_identity, str) or not reservation_identity or reservation_identity in identifiers:
                     raise BudgetError("Duplicate reservation identity")
                 identifiers.add(reservation_identity)
-            if item.get("allocationId") not in ALLOCATIONS or item.get("kind") not in LIMITS:
+            if item.get("allocationId") not in {key for key in expected_allocations} or item.get("kind") not in LIMITS:
                 raise BudgetError("Invalid ledger allocation")
             if group == "consumedAttempts" and item.get("outcome") not in OUTCOMES:
                 raise BudgetError("Invalid attempt outcome")
-    for kind, limit in LIMITS.items():
+    for kind, limit in expected_limits.items():
         if _counts(doc)[kind] > limit:
             raise BudgetError("Global budget exceeded")
-    for allocation, limits in ALLOCATIONS.items():
+    for allocation, allocation_doc in expected_allocations.items():
+        limits = allocation_doc["limits"]
         counts = _counts(doc, allocation)
         if any(counts[kind] > limits[kind] for kind in LIMITS):
             raise BudgetError("Allocation budget exceeded")
+    if version in {2, 3}:
+        claims = {item["runId"] for item in doc["singleUseAuthorizations"]}
+        for group in ("reservations", "consumedAttempts", "uncertainReservations"):
+            if any(item.get("allocationId") == RERUN_ALLOCATION and item.get("runId") not in claims
+                   for item in doc[group]):
+                raise BudgetError("Rerun record is not bound to an authorized run")
+    if version == 3:
+        claims = {item["runId"] for item in doc["qaSingleUseAuthorizations"]}
+        for group in ("reservations", "consumedAttempts", "uncertainReservations"):
+            if any(item.get("allocationId") == QA_EV18_ALLOCATION and item.get("runId") not in claims
+                   for item in doc[group]):
+                raise BudgetError("EV-18 record is not bound to an authorized run")
     return doc
 
 
@@ -189,11 +334,16 @@ class BudgetLedger:
     def consume(self, *, attempt_id: str, run_id: str, allocation_id: str, kind: str,
                 started_at: str, deadline: float, reservation_id: str | None = None) -> int:
         def operation(doc: dict[str, Any]) -> None:
+            if allocation_id in {RERUN_ALLOCATION, QA_EV18_ALLOCATION}:
+                claims = doc.get("singleUseAuthorizations", []) if allocation_id == RERUN_ALLOCATION else doc.get("qaSingleUseAuthorizations", [])
+                if not any(item.get("runId") == run_id and item.get("status") == "claimed" for item in claims):
+                    raise BudgetError("Single-use run is not authorized")
             if any(item["attemptId"] == attempt_id for item in doc["consumedAttempts"]):
                 raise BudgetError("Attempt already exists")
             if reservation_id:
                 matches = [item for item in doc["reservations"] if item["reservationId"] == reservation_id]
-                if len(matches) != 1 or matches[0]["kind"] != kind or matches[0]["runId"] != run_id:
+                if len(matches) != 1 or matches[0]["kind"] != kind or matches[0]["runId"] != run_id \
+                        or matches[0]["allocationId"] != allocation_id:
                     raise BudgetError("Reservation mismatch")
                 doc["reservations"].remove(matches[0])
             record = {"attemptId": attempt_id, "runId": run_id, "allocationId": allocation_id,
@@ -206,6 +356,10 @@ class BudgetLedger:
     def reserve_followup(self, *, run_id: str, allocation_id: str, tool_reservation_id: str,
                          model_reservation_id: str, created_at: str, deadline: float) -> int:
         def operation(doc: dict[str, Any]) -> None:
+            if allocation_id in {RERUN_ALLOCATION, QA_EV18_ALLOCATION}:
+                claims = doc.get("singleUseAuthorizations", []) if allocation_id == RERUN_ALLOCATION else doc.get("qaSingleUseAuthorizations", [])
+                if not any(item.get("runId") == run_id and item.get("status") == "claimed" for item in claims):
+                    raise BudgetError("Single-use run is not authorized")
             for reservation_id, kind in ((tool_reservation_id, "tool"), (model_reservation_id, "model")):
                 doc["reservations"].append({"reservationId": reservation_id, "runId": run_id,
                     "allocationId": allocation_id, "kind": kind, "createdAt": created_at})
@@ -240,10 +394,41 @@ class BudgetLedger:
                 doc["reservations"].remove(item)
         return self.mutate(operation, deadline)
 
+    def authorize_rerun(self, *, run_id: str, question: str, deadline: float,
+                        approval_id: str = RERUN_APPROVAL_ID) -> int:
+        expected = "2026年10月的销售额是多少，有多少订单？"
+        if not run_id or question != expected or approval_id != RERUN_APPROVAL_ID:
+            raise BudgetError("Rerun authorization denied")
+        def operation(doc: dict[str, Any]) -> None:
+            if doc.get("schemaVersion") != 2 or doc.get("approvalId") != approval_id:
+                raise BudgetError("Rerun policy is not active")
+            if doc["singleUseAuthorizations"]:
+                raise BudgetError("Rerun already authorized")
+            doc["singleUseAuthorizations"].append({"runId": run_id, "caseId": "EVAL-S01-A-001",
+                                                     "status": "claimed", "approvalId": approval_id})
+        return self.mutate(operation, deadline)
+
+    def authorize_qa_recheck(self, *, run_id: str, question: str, deadline: float,
+                             approval_id: str = QA_EV18_APPROVAL_ID) -> int:
+        expected = "2026年10月的销售额是多少，有多少订单？"
+        if not run_id or question != expected or approval_id != QA_EV18_APPROVAL_ID:
+            raise BudgetError("EV-18 authorization denied")
+        def operation(doc: dict[str, Any]) -> None:
+            if doc.get("schemaVersion") != 3 or doc.get("approvalId") != approval_id:
+                raise BudgetError("EV-18 policy is not active")
+            if doc["qaSingleUseAuthorizations"]:
+                raise BudgetError("EV-18 already authorized")
+            doc["qaSingleUseAuthorizations"].append({"runId": run_id, "caseId": "EVAL-S01-A-001",
+                                                       "status": "claimed", "approvalId": approval_id})
+        return self.mutate(operation, deadline)
+
     def summary(self, allocation_id: str) -> dict[str, Any]:
         doc = self.read()
         counts = _counts(doc, allocation_id)
-        limits = ALLOCATIONS[allocation_id]
+        try:
+            limits = doc["experimentAllocations"][allocation_id]["limits"]
+        except (KeyError, TypeError) as error:
+            raise BudgetError("Allocation is not active in this ledger policy") from error
         return {"authorizationId": doc["authorizationId"], "revision": doc["revision"],
                 "allocationId": allocation_id, "limits": limits, "usedOrHeld": counts,
                 "available": {kind: limits[kind] - counts[kind] for kind in LIMITS}}

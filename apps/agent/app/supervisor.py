@@ -10,7 +10,7 @@ import uuid
 from dataclasses import dataclass
 from typing import Any
 
-from .budget import BudgetError, BudgetLedger
+from .budget import BudgetError, BudgetLedger, QA_EV18_ALLOCATION, RERUN_ALLOCATION
 from .observability import TraceError, TraceWriter
 
 
@@ -221,12 +221,50 @@ class Supervisor:
         context = multiprocessing.get_context("spawn")
         parent, child = context.Pipe(duplex=True)
         process = context.Process(target=_worker_main, args=(child, run_id, entry, payload))
+        command = payload.get("command")
+        requested_phases = tuple(payload.get("phases", ("model", "tool", "model")))
+        allowed_groups = {"hello-llm": ("model",), "hello-tool-calling": ("model",),
+                          "run": ("model", "tool", "model")}
+        if command in allowed_groups and requested_phases != allowed_groups[command]:
+            parent.close(); child.close()
+            return SupervisedOutcome(run_id, None, "PHASE_DENIED", 0, 0)
+        if allocation_id in {RERUN_ALLOCATION, QA_EV18_ALLOCATION} and (command != "run" or requested_phases != allowed_groups["run"]):
+            parent.close(); child.close()
+            return SupervisedOutcome(run_id, None, "PHASE_DENIED", 0, 0)
+        if allocation_id == RERUN_ALLOCATION:
+            try:
+                self._bounded_call(lambda: ledger.authorize_rerun(
+                    run_id=run_id, question=payload.get("question", ""), deadline=deadline),
+                    deadline=deadline)
+                if self.clock() >= deadline:
+                    raise ControlTimeout("Rerun authorization deadline exceeded")
+            except BudgetError:
+                parent.close(); child.close()
+                return SupervisedOutcome(run_id, None, "BUDGET_EXHAUSTED", 0, 0)
+            except (ControlTimeout, OSError):
+                parent.close(); child.close()
+                return SupervisedOutcome(run_id, None, "CONTROL_FAILED", 0, 0)
+        if allocation_id == QA_EV18_ALLOCATION:
+            try:
+                self._bounded_call(lambda: ledger.authorize_qa_recheck(
+                    run_id=run_id, question=payload.get("question", ""), deadline=deadline),
+                    deadline=deadline)
+                if self.clock() >= deadline:
+                    raise ControlTimeout("EV-18 authorization deadline exceeded")
+            except BudgetError:
+                parent.close(); child.close()
+                return SupervisedOutcome(run_id, None, "BUDGET_EXHAUSTED", 0, 0)
+            except (ControlTimeout, OSError):
+                parent.close(); child.close()
+                return SupervisedOutcome(run_id, None, "CONTROL_FAILED", 0, 0)
         process.start(); child.close()
         phase_order = tuple(payload.get("phases", ("model", "tool", "model")))
         expected_phase = 0
         attempt_ids: set[str] = set()
-        reservations: set[str] = set()
+        reservations: dict[str, str] = {}
         consumed: dict[str, str] = {}
+        evidence_events: set[str] = set()
+        pending_completed: dict[str, tuple[str, str, dict[str, Any]]] = {}
         result = None
         error_code: str | None = None
         active_deadline: float | None = None
@@ -244,6 +282,9 @@ class Supervisor:
         def send_control(message: dict[str, Any], phase_deadline: float) -> None:
             self._bounded_call(parent.send, message, deadline=min(deadline, phase_deadline))
 
+        def recv_control(phase_deadline: float) -> dict[str, Any]:
+            return self._bounded_call(parent.recv, deadline=min(deadline, phase_deadline))
+
         try:
             safe_trace("run.started", "initialized", {"command": payload.get("command", "test"), "caseId": payload.get("caseId", "")})
             while self.clock() < deadline:
@@ -255,8 +296,14 @@ class Supervisor:
                         error_code = "WORKER_EXITED"; break
                     continue
                 try:
-                    message = parent.recv()
+                    message = recv_control(effective)
+                    if self.clock() >= effective:
+                        error_code = "DEADLINE_EXCEEDED"; break
                 except EOFError:
+                    error_code = "IPC_FAILED"; break
+                except ControlTimeout:
+                    error_code = "DEADLINE_EXCEEDED"; break
+                except OSError:
                     error_code = "IPC_FAILED"; break
                 if not isinstance(message, dict) or message.get("runId") != run_id \
                         or message.get("type") not in ALLOWED_MESSAGE_TYPES:
@@ -266,7 +313,12 @@ class Supervisor:
                     phase, attempt_id = message.get("phase"), message.get("attemptId")
                     if expected_phase >= len(phase_order) or phase != phase_order[expected_phase] \
                             or not isinstance(attempt_id, str) or attempt_id in attempt_ids:
-                        parent.send({"type": "phase.denied", "runId": run_id, "attemptId": attempt_id, "code": "PHASE_DENIED"})
+                        try:
+                            send_control({"type": "phase.denied", "runId": run_id, "attemptId": attempt_id, "code": "PHASE_DENIED"}, effective)
+                        except ControlTimeout:
+                            error_code = "DEADLINE_EXCEEDED"; break
+                        except OSError:
+                            error_code = "IPC_FAILED"; break
                         error_code = "PHASE_DENIED"; break
                     if phase == "model" and expected_phase == 0:
                         try:
@@ -285,26 +337,26 @@ class Supervisor:
                                                               tool_reservation_id=tool_reservation,
                                                               model_reservation_id=model_reservation,
                                                               created_at=str(time.time()), deadline=effective)
-                            reservations.update({tool_reservation, model_reservation})
+                            reservations.update({tool_reservation: "tool", model_reservation: "model"})
                             safe_trace("budget.reserved", phase, {"reservationIds": [tool_reservation, model_reservation],
                                                                    "allocationId": allocation_id, "units": {"tool": 1, "model": 1},
                                                                    "revision": revision})
                             revision = control_call(ledger.consume, attempt_id=attempt_id, run_id=run_id, allocation_id=allocation_id,
                                                      kind="tool", started_at=str(time.time()), deadline=effective,
                                                      reservation_id=tool_reservation)
-                            reservations.remove(tool_reservation); consumed[attempt_id] = "tool"
+                            reservations.pop(tool_reservation, None); consumed[attempt_id] = "tool"
                             safe_trace("budget.consumed", phase, {"attemptId": attempt_id, "kind": "tool",
                                                                      "allocationId": allocation_id, "reservationId": tool_reservation,
                                                                      "revision": revision})
                         except BudgetError:
                             error_code = "BUDGET_EXHAUSTED"; break
                     elif phase == "model" and expected_phase == 2:
-                        model_reservation = next((value for value in reservations if value.startswith("res_")), None)
+                        model_reservation = next(iter(reservations), None)
                         try:
                             revision = control_call(ledger.consume, attempt_id=attempt_id, run_id=run_id, allocation_id=allocation_id,
                                                      kind="model", started_at=str(time.time()), deadline=effective,
                                                      reservation_id=model_reservation)
-                            if model_reservation: reservations.remove(model_reservation)
+                            if model_reservation: reservations.pop(model_reservation, None)
                             consumed[attempt_id] = "model"
                             safe_trace("budget.consumed", phase, {"attemptId": attempt_id, "kind": "model",
                                                                      "allocationId": allocation_id, "reservationId": model_reservation,
@@ -330,20 +382,43 @@ class Supervisor:
                     outcome = message.get("outcome", "succeeded")
                     try:
                         revision = control_call(ledger.update_outcome, attempt_id, outcome, effective)
-                        safe_trace(f"{consumed[attempt_id]}.request.completed" if consumed[attempt_id] == "model"
-                                   else "tool.execution.completed", consumed[attempt_id],
-                                   {"attemptId": attempt_id, "outcome": outcome, "ledgerRevision": revision})
+                        event_name = f"{consumed[attempt_id]}.request.completed" if consumed[attempt_id] == "model" else "tool.execution.completed"
+                        pending = pending_completed.pop(attempt_id, None)
+                        data = dict(pending[2]) if pending else {"attemptId": attempt_id}
+                        data.update({"attemptId": attempt_id, "outcome": outcome, "ledgerRevision": revision})
+                        safe_trace(event_name, consumed[attempt_id], data)
+                        evidence_events.add(event_name)
                     except BudgetError:
                         error_code = "LEDGER_FAILED"; break
                 elif message["type"] == "event":
                     event = message.get("event")
                     if not isinstance(event, str): error_code = "IPC_INVALID"; break
-                    try: safe_trace(event, message.get("phase", "finished"), message.get("data", {}))
+                    try:
+                        data = message.get("data", {})
+                        if event in {"model.request.completed", "tool.execution.completed"} and isinstance(data, dict):
+                            attempt_id = data.get("attemptId")
+                            if isinstance(attempt_id, str):
+                                pending_completed[attempt_id] = (event, message.get("phase", "finished"), data)
+                            else:
+                                raise TraceError("completed event has no attemptId")
+                        else:
+                            safe_trace(event, message.get("phase", "finished"), data)
+                            evidence_events.add(event)
                     except TraceError: error_code = "TRACE_FAILED"; break
                 elif message["type"] == "run.result":
+                    # Preserve a structured worker failure even when it ends the
+                    # runtime before the remaining phases are requested.
+                    if "error" in message:
+                        error_code = message["error"].get("code", "INTERNAL_ERROR")
+                        break
+                    candidate = message.get("result")
+                    if isinstance(candidate, dict) and candidate.get("status") == "failed":
+                        error = candidate.get("error")
+                        error_code = error.get("code", "RUN_FAILED") if isinstance(error, dict) else "RUN_FAILED"
+                        result = None
+                        break
                     if expected_phase != len(phase_order): error_code = "PHASE_DENIED"; break
-                    if "error" in message: error_code = message["error"].get("code", "INTERNAL_ERROR")
-                    else: result = message.get("result")
+                    result = candidate
                     break
             else:
                 error_code = "DEADLINE_EXCEEDED"
@@ -356,9 +431,13 @@ class Supervisor:
             parent.close()
             if reservations:
                 try:
-                    revision = self._bounded_call(ledger.mark_uncertain, run_id, "worker_or_control_failure",
-                                                  deadline=min(deadline, self.clock() + self.cleanup_timeout))
-                    safe_trace("budget.released", "finished", {"reason": "uncertain", "revision": revision})
+                    cleanup_deadline = min(deadline, self.clock() + self.cleanup_timeout)
+                    revision = control_call(ledger.mark_uncertain, run_id, "worker_or_control_failure",
+                                            deadline=cleanup_deadline)
+                    for reservation_id, kind in reservations.items():
+                        safe_trace("budget.released", "finished", {"reservationId": reservation_id,
+                                                                      "kind": kind,
+                                                                      "reason": "uncertain", "revision": revision})
                 except Exception:
                     error_code = error_code or "LEDGER_FAILED"
         if error_code:
@@ -378,15 +457,21 @@ class Supervisor:
         elif result is not None and error_code is None:
             error_code = (result.get("error") or {}).get("code", "RUN_FAILED") if isinstance(result, dict) else "RUN_FAILED"
             result = None
-        if result is not None and error_code is None and self.clock() < deadline:
+        required_evidence = {"tool.execution.completed", "tool.response.validated", "evidence.accepted",
+                             "message.tool.appended", "answer.validation.completed", "model.response.validated"}
+        evidence_complete = not payload.get("answerValidation") or required_evidence.issubset(evidence_events)
+        if result is not None and error_code is None and self.clock() < deadline and evidence_complete:
             try:
                 safe_trace("run.completed", "finished", {"status": "completed", "durationMs": int((self.clock()-started)*1000),
                                                            "modelAttempts": sum(v == "model" for v in consumed.values()),
                                                            "toolAttempts": sum(v == "tool" for v in consumed.values()),
                                                            "requestEvidence": True, "answerValidation": payload.get("answerValidation", True),
-                                                           "evidenceCompleteness": True})
+                                                           "evidenceCompleteness": evidence_complete})
             except TraceError:
                 result = None; error_code = "TRACE_FAILED"
+        elif result is not None and error_code is None and payload.get("answerValidation"):
+            result = None
+            error_code = "EVIDENCE_INCOMPLETE"
         if result is not None and self.clock() >= deadline:
             result, error_code = None, "DEADLINE_EXCEEDED"
         return SupervisedOutcome(run_id, result, error_code,

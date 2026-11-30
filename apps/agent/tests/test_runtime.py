@@ -5,6 +5,7 @@ import json
 import pytest
 
 from app.contracts import ModelReply, Period, SalesEvidence, ToolCall, RunStatus
+from app.observability import TraceWriter
 from app.runtime import NativeRuntime, production_worker, render_answer, validate_final_answer
 
 
@@ -20,8 +21,10 @@ EVIDENCE = SalesEvidence(
 
 
 class FakeModel:
-    def __init__(self, second_content: str | None = None):
+    def __init__(self, second_content: str | None = None, model1: str | None = "deepseek-flash",
+                 model2: str | None = "deepseek-flash-v2"):
         self.requests = []
+        self.model1, self.model2 = model1, model2
         self.second_content = second_content or json.dumps({
             "metric": "paid_sales_amount", "currency": "CNY",
             "currentPeriod": PERIOD.as_wire(), "salesAmount": "2483540.00", "orderCount": "369",
@@ -31,11 +34,11 @@ class FakeModel:
         self.requests.append((1, list(messages)))
         return ModelReply("r1", "tool_calls", None, (ToolCall("call_1", "get_sales_metrics", json.dumps({
             "currentPeriod": {"start": "2026-10-01T00:00:00+08:00", "endExclusive": "2026-11-01T00:00:00+08:00"}
-        })),), None)
+        })),), None, self.model1)
 
     def second_round(self, messages):
         self.requests.append((2, list(messages)))
-        return ModelReply("r2", "stop", self.second_content, (), None)
+        return ModelReply("r2", "stop", self.second_content, (), None, self.model2)
 
 
 class FakeAdapter:
@@ -58,6 +61,68 @@ def test_native_two_round_loop_uses_same_tool_call_id_and_evidence() -> None:
     assert second_messages[-2]["tool_calls"][0]["id"] == "call_1"
     assert second_messages[-1]["tool_call_id"] == "call_1"
     assert json.loads(second_messages[-1]["content"])["current"]["salesAmount"] == "2483540.00"
+
+
+def test_native_runtime_emits_minimal_business_evidence_events_without_secrets(tmp_path) -> None:
+    events = []
+    writer = TraceWriter(tmp_path / "traces", "run-model-evidence")
+    def persist(event, phase, data):
+        events.append((event, phase, data))
+        writer.write(event, phase, data)
+    result = NativeRuntime(model=FakeModel(), adapter=FakeAdapter(),
+                           emit=persist).run(
+                               "2026年10月的销售额是多少，有多少订单？", "run-events")
+    writer.close()
+    assert result.status is RunStatus.COMPLETED
+    names = [event[0] for event in events]
+    assert names == ["model.request.started", "model.request.completed", "model.response.validated", "tool.call.proposed",
+                     "tool.call.validated", "tool.execution.started", "tool.execution.completed",
+                     "tool.response.validated", "evidence.accepted", "message.tool.appended",
+                     "model.request.started", "model.request.completed", "model.response.validated",
+                     "answer.validation.completed"]
+    assert events[5][2]["request"]["scope"] == {}
+    assert events[-1][2]["finalSalesAnswer"]["salesAmount"] == "2483540.00"
+    completions = [data for event, _, data in events if event == "model.request.completed"]
+    assert [item["model"] for item in completions] == ["deepseek-flash", "deepseek-flash-v2"]
+    assert all(isinstance(item["latencyMs"], int) and item["latencyMs"] >= 0 for item in completions)
+    tool_completed = next(data for event, _, data in events if event == "tool.execution.completed")
+    assert isinstance(tool_completed["latencyMs"], int) and tool_completed["latencyMs"] >= 0
+    persisted = [json.loads(line) for line in (tmp_path / "traces" / "run-model-evidence.jsonl").read_text().splitlines()]
+    persisted_models = [item["data"]["model"] for item in persisted if item["event"] == "model.request.completed"]
+    assert persisted_models == ["deepseek-flash", "deepseek-flash-v2"]
+    assert all("Authorization" not in repr(data) and "api_key" not in repr(data) for _, _, data in events)
+
+
+def test_native_runtime_latency_uses_injected_monotonic_clock() -> None:
+    class StepClock:
+        def __init__(self): self.value = 0.0
+        def __call__(self):
+            self.value += 0.01
+            return self.value
+    events = []
+    result = NativeRuntime(model=FakeModel(), adapter=FakeAdapter(), clock=StepClock(),
+                           emit=lambda event, phase, data: events.append((event, phase, data))).run("question", "run-latency")
+    assert result.status is RunStatus.COMPLETED
+    models = [data["latencyMs"] for event, _, data in events if event == "model.request.completed"]
+    tool = next(data["latencyMs"] for event, _, data in events if event == "tool.execution.completed")
+    assert all(value > 0 for value in models) and tool > 0
+
+
+@pytest.mark.parametrize("model1,model2", [
+    (None, "deepseek-flash-v2"), ("deepseek-flash", None), (None, None),
+    ("not a model", "deepseek-flash-v2"), (123, "deepseek-flash-v2"),
+])
+def test_invalid_or_missing_supplier_model_is_not_persisted(model1, model2) -> None:
+    events = []
+    result = NativeRuntime(model=FakeModel(model1=model1, model2=model2), adapter=FakeAdapter(),
+                           emit=lambda event, phase, data: events.append((event, phase, data))).run("question", "run-model-id")
+    assert result.status is RunStatus.COMPLETED
+    completions = [data for event, _, data in events if event == "model.request.completed"]
+    for item, supplied in zip(completions, (model1, model2)):
+        if supplied in {"deepseek-flash", "deepseek-flash-v2"}:
+            assert item["model"] == supplied
+        else:
+            assert "model" not in item
 
 
 def test_invalid_tool_batch_stops_before_gateway_and_model2() -> None:

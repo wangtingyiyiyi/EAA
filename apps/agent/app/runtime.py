@@ -6,7 +6,7 @@ import re
 import time
 import uuid
 from decimal import Decimal
-from typing import Any, Protocol
+from typing import Any, Callable, Protocol
 
 from .contracts import (
     AgentState, ContractError, FinalSalesAnswer, Period, RunError, RunPhase, RunResult, RunStatus, SalesEvidence,
@@ -32,6 +32,26 @@ class Admission(Protocol):
 
 _MONEY = re.compile(r"^(0|[1-9][0-9]*)\.[0-9]{2}$")
 _COUNT = re.compile(r"^(0|[1-9][0-9]*)$")
+_MODEL_ID = re.compile(r"^deepseek-[a-z0-9][a-z0-9._:-]{0,63}$")
+
+
+def _safe_model_id(value: Any) -> str | None:
+    """Keep only bounded provider model identifiers in persisted evidence."""
+    return value if isinstance(value, str) and _MODEL_ID.fullmatch(value) else None
+
+
+def _safe_messages(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Retain protocol shape while excluding arbitrary user text from Trace."""
+    safe: list[dict[str, Any]] = []
+    for message in messages:
+        role = message.get("role")
+        if role == "system":
+            safe.append({"role": "system", "content": "SYSTEM_PROMPT"})
+        elif role == "user":
+            safe.append({"role": "user", "content": "<redacted-user-question>"})
+        else:
+            safe.append({key: value for key, value in message.items() if key in {"role", "content", "tool_calls", "tool_call_id"}})
+    return safe
 
 
 def validate_final_answer(raw: str, evidence: SalesEvidence) -> FinalSalesAnswer:
@@ -65,8 +85,8 @@ def render_answer(answer: FinalSalesAnswer) -> str:
 
 class NativeRuntime:
     def __init__(self, *, model: Model, adapter: Adapter, clock=time.monotonic, run_timeout: float = 60.0,
-                 admission: Admission | None = None):
-        self.model, self.adapter, self.clock, self.run_timeout, self.admission = model, adapter, clock, run_timeout, admission
+                 admission: Admission | None = None, emit: Callable[[str, str, dict[str, Any]], None] | None = None):
+        self.model, self.adapter, self.clock, self.run_timeout, self.admission, self.emit = model, adapter, clock, run_timeout, admission, emit
         self.raw_final_content: str | None = None
         self.last_evidence: SalesEvidence | None = None
 
@@ -82,18 +102,58 @@ class NativeRuntime:
             state.model_attempts += 1
             if self.admission:
                 self.admission.request("model", f"{state.run_id}:model:1")
+            if self.emit:
+                self.emit("model.request.started", "model", {"attemptId": f"{state.run_id}:model:1", "round": 1,
+                           "toolChoice": "auto", "responseFormat": None, "tool": "get_sales_metrics", "messages": _safe_messages(state.messages)})
+            model_call_started = self.clock()
             first = self.model.first_round(state.messages)
+            if self.emit:
+                self.emit("model.request.completed", "model", {"attemptId": f"{state.run_id}:model:1",
+                           "responseId": first.response_id, "finishReason": first.finish_reason, "outcome": "succeeded",
+                           "latencyMs": max(0, int((self.clock() - model_call_started) * 1000)),
+                           "usage": None if first.usage is None else first.usage.__dict__,
+                           **({"model": model_id} if (model_id := _safe_model_id(first.model)) else {})})
             if self.admission:
                 self.admission.complete("model", f"{state.run_id}:model:1")
             call, period = validate_tool_batch(first.tool_calls)
+            if self.emit:
+                self.emit("model.response.validated", "model", {"attemptId": f"{state.run_id}:model:1",
+                           "responseId": first.response_id, "toolCall": {"id": call.id, "name": call.name,
+                                                                        "arguments": json.loads(call.arguments)}})
+                self.emit("tool.call.proposed", "model", {"toolCallId": call.id, "toolName": call.name, "arguments": json.loads(call.arguments)})
+                self.emit("tool.call.validated", "model", {"toolCallId": call.id, "toolName": call.name,
+                           "currentPeriod": period.as_wire(), "validation": "accepted"})
             self._deadline(state)
             state.phase = RunPhase.TOOL
             state.tool_attempts += 1
             if self.admission:
                 self.admission.request("tool", call.id)
-            evidence = self.adapter.execute(period, call.id)
+            if self.emit:
+                self.emit("tool.execution.started", "tool", {"attemptId": call.id, "toolCallId": call.id,
+                           "route": "/internal/tools/get_sales_metrics", "request": {"scope": {}, "currentPeriod": period.as_wire()}})
+            try:
+                tool_call_started = self.clock()
+                evidence = self.adapter.execute(period, call.id)
+            except Exception as error:
+                if self.emit:
+                    self.emit("tool.execution.completed", "tool", {"attemptId": call.id,
+                               "outcome": "failed", "code": getattr(error, "code", "TRANSPORT_ERROR"),
+                               "latencyMs": max(0, int((self.clock() - tool_call_started) * 1000)),
+                               **({"httpStatus": getattr(self.adapter, "last_http_status")} if getattr(self.adapter, "last_http_status", None) is not None else {})})
+                if self.admission:
+                    self.admission.complete("tool", call.id, "failed")
+                raise
+            if self.emit:
+                self.emit("tool.execution.completed", "tool", {"attemptId": call.id, "outcome": "succeeded",
+                           "latencyMs": max(0, int((self.clock() - tool_call_started) * 1000)),
+                           **({"httpStatus": getattr(self.adapter, "last_http_status")} if getattr(self.adapter, "last_http_status", None) is not None else {})})
             if self.admission:
                 self.admission.complete("tool", call.id)
+            if self.emit:
+                self.emit("tool.response.validated", "tool", {"analysisId": evidence.analysis_id,
+                           "response": getattr(self.adapter, "last_response", None) or evidence_projection(evidence), "errorType": None})
+                self.emit("evidence.accepted", "tool", {"toolCallId": call.id, "analysisId": evidence.analysis_id,
+                           "evidence": evidence_projection(evidence)})
             state.evidence = evidence
             self.last_evidence = evidence
             assistant = {"role": "assistant", "content": first.content, "tool_calls": [{
@@ -102,20 +162,44 @@ class NativeRuntime:
             tool_message = {"role": "tool", "tool_call_id": call.id,
                             "content": json.dumps(evidence_projection(evidence), ensure_ascii=False, separators=(",", ":"))}
             state.messages.extend([assistant, tool_message])
+            if self.emit:
+                self.emit("message.tool.appended", "tool", {"toolCallId": call.id, "projection": evidence_projection(evidence)})
             self._deadline(state)
             state.phase = RunPhase.MODEL
             state.model_attempts += 1
             if self.admission:
                 self.admission.request("model", f"{state.run_id}:model:2")
+            if self.emit:
+                self.emit("model.request.started", "model", {"attemptId": f"{state.run_id}:model:2", "round": 2,
+                           "toolChoice": "none", "responseFormat": "json_object", "tool": "get_sales_metrics", "messages": _safe_messages(state.messages)})
+            model_call_started = self.clock()
             second = self.model.second_round(state.messages)
+            if self.emit:
+                self.emit("model.request.completed", "model", {"attemptId": f"{state.run_id}:model:2",
+                           "responseId": second.response_id, "finishReason": second.finish_reason, "outcome": "succeeded",
+                           "latencyMs": max(0, int((self.clock() - model_call_started) * 1000)),
+                           "usage": None if second.usage is None else second.usage.__dict__,
+                           **({"model": model_id} if (model_id := _safe_model_id(second.model)) else {})})
             if self.admission:
                 self.admission.complete("model", f"{state.run_id}:model:2")
             if second.tool_calls or second.content is None:
                 raise ContractError("Second model response may not call a tool")
             state.phase = RunPhase.VALIDATING
             final = validate_final_answer(second.content, evidence)
+            if self.emit:
+                self.emit("model.response.validated", "model", {"attemptId": f"{state.run_id}:model:2",
+                           "responseId": second.response_id, "toolCalls": [], "finalSalesAnswer": {"metric": final.metric,
+                           "currency": final.currency, "currentPeriod": final.current_period.as_wire(),
+                           "salesAmount": final.sales_amount, "orderCount": final.order_count},
+                           "rawFinalContent": second.content})
             self.raw_final_content = second.content
             state.final_answer = render_answer(final)
+            if self.emit:
+                self.emit("answer.validation.completed", "validating", {"attemptId": f"{state.run_id}:model:2",
+                           "finalSalesAnswer": {"metric": final.metric, "currency": final.currency,
+                                                 "currentPeriod": final.current_period.as_wire(), "salesAmount": final.sales_amount,
+                                                 "orderCount": final.order_count},
+                           "checks": {"period": True, "amount": True, "count": True}, "answer": state.final_answer})
             self._deadline(state)
             state.status, state.phase = RunStatus.COMPLETED, RunPhase.FINISHED
             return self._result(state, started)
@@ -191,10 +275,17 @@ def production_worker(connection, run_id: str, payload: dict[str, Any]) -> dict[
                     "model_attempts": 1, "tool_attempts": 0, "response_id": reply.response_id}
         if command != "run":
             raise ContractError("Unknown production command")
+        def emit(event: str, phase: str, data: dict[str, Any]) -> None:
+            if connection is not None:
+                connection.send({"type": "event", "runId": run_id, "phase": phase,
+                                 "event": event, "data": data})
+        emit("config.validated", "initialized", {"provider": "deepseek", "model": config.model,
+              "thinking": "disabled", "stream": False, "maxTokens": 1024, "retry": 0,
+              "executionMode": "real"})
         with GatewayClient(url=config.gateway_url, token=config.gateway_token,
                            timeout_seconds=config.tool_timeout_seconds) as gateway:
             result = NativeRuntime(model=model, adapter=gateway, admission=admission,
-                                   run_timeout=config.run_timeout_seconds).run(question, run_id)
+                                   run_timeout=config.run_timeout_seconds, emit=emit).run(question, run_id)
         return result.as_dict()
     finally:
         model.close()

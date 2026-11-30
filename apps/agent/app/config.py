@@ -5,6 +5,8 @@ from pathlib import Path
 from typing import Mapping
 from urllib.parse import urlsplit
 
+from .budget import QA_EV18_ALLOCATION, RERUN_ALLOCATION
+
 
 class ConfigError(ValueError):
     pass
@@ -68,7 +70,7 @@ def load_config(env: Mapping[str, str]) -> TrustedConfig:
     if lock.parent != ledger.parent or trace.parent != task_root:
         raise ConfigError("Ledger, lock, and trace paths must share one task root")
     allocation = _required(env, "AGENT_ALLOCATION_ID")
-    if allocation not in {"hello_llm", "hello_tool_calling", "engineer_e2e", "qa_e2e", "repair_reserve"}:
+    if allocation not in {"hello_llm", "hello_tool_calling", "engineer_e2e", "qa_e2e", "repair_reserve", RERUN_ALLOCATION, QA_EV18_ALLOCATION}:
         raise ConfigError("Unknown allocation")
     return TrustedConfig(
         api_key=_required(env, "DEEPSEEK_API_KEY"),

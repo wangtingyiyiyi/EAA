@@ -96,7 +96,7 @@ def main(argv: Sequence[str] | None = None, env=None) -> int:
         config = load_config(os.environ if env is None else env)
         ledger = BudgetLedger(config.ledger_path, config.lock_path, config.authorization_id)
         if arguments.command == "doctor":
-            ledger.read()
+            ledger.summary(config.allocation_id)
             dependencies = _dependency_status()
             status = "ok" if all(value == "ok" for value in dependencies.values()) else "failed"
             value = {"status": status, "connectivity": "NOT CHECKED",
