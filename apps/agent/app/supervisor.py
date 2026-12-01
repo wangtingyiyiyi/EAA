@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from .budget import (BudgetError, BudgetLedger, QA_EV18_ALLOCATION, RERUN_ALLOCATION,
-                     WEB_ACCEPTANCE_CASE, WEB_ACCEPTANCE_POLICIES)
+                     WEB_ACCEPTANCE_CASES, WEB_ACCEPTANCE_POLICIES)
 from .observability import TraceError, TraceWriter
 
 
@@ -296,7 +296,7 @@ class Supervisor:
         try:
             safe_trace("run.started", "initialized", {
                 "command": payload.get("command", "test"),
-                "caseId": WEB_ACCEPTANCE_CASE if is_web_acceptance else payload.get("caseId", ""),
+                "caseId": WEB_ACCEPTANCE_CASES[allocation_id] if is_web_acceptance else payload.get("caseId", ""),
             })
             while self.clock() < deadline:
                 effective = min(deadline, active_deadline or deadline)

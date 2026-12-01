@@ -1,14 +1,25 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { parseAnalysisResponse, type AnalysisResponse } from '@eaa/shared';
+import { parseAnalysisResponse, SALES_DEMO_AS_OF, type AnalysisResponse } from '@eaa/shared';
 import { HealthCheck } from './HealthCheck';
 
-const example = '2026年10月的销售额是多少，有多少订单？';
+const currentExample = '本月销售额是多少？';
+const previousExample = '上月有多少订单？';
+const fixedExample = '2026年10月的销售额是多少，有多少订单？';
 const demo = import.meta.env.VITE_ANALYSIS_DEMO === '1';
-const acceptance = !demo && import.meta.env.VITE_ANALYSIS_ACCEPTANCE === '1';
+const acceptanceMode = import.meta.env.VITE_ANALYSIS_ACCEPTANCE;
+const acceptance = !demo && (acceptanceMode === '1' || acceptanceMode === 's01-b');
+const examples = acceptance
+  ? [acceptanceMode === '1' ? fixedExample : currentExample]
+  : [currentExample, previousExample];
 type Success = Extract<AnalysisResponse, { status: 'completed' }>;
 type Turn = { question: string; response: AnalysisResponse };
 
-const date = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', dateStyle: 'short' });
+const dateTime = new Intl.DateTimeFormat('zh-CN', {
+  timeZone: 'Asia/Shanghai', dateStyle: 'short', timeStyle: 'short', hourCycle: 'h23',
+});
+function formatDateTime(value: string) {
+  return dateTime.format(new Date(value));
+}
 const integer = new Intl.NumberFormat('zh-CN');
 const connectionError: AnalysisResponse = {
   status: 'error', runId: null,
@@ -34,7 +45,8 @@ function AnalysisPanel({ response, question }: { response: Success; question: st
     </div>
     <dl className="evidence">
       <dt>统计期间</dt>
-      <dd>{date.format(new Date(result.period.start))} 至 {date.format(new Date(result.period.endExclusive))}（结束日不含）</dd>
+      <dd>{formatDateTime(result.period.start)} 至 {formatDateTime(result.period.endExclusive)}（不含结束时刻）</dd>
+      {result.analysisAsOf && <><dt>数据截至</dt><dd>{formatDateTime(result.analysisAsOf)} 北京时间</dd></>}
       <dt>口径</dt><dd>上海时间 · 已支付订单 · CNY</dd>
       <dt>分析编号</dt><dd><code>{result.analysisId}</code></dd>
       <dt>Run ID</dt><dd><code>{runId}</code></dd>
@@ -68,6 +80,7 @@ export function App() {
     if (!prompt || requestInFlight.current) return;
     requestInFlight.current = true;
     setPending(prompt);
+    setSelected(null);
     setQuestion('');
     let result = connectionError;
     try {
@@ -94,16 +107,20 @@ export function App() {
       {demo && <span className="mode">离线演示</span>}
       {acceptance && <span className="mode">真实验收</span>}
     </header>
-    {demo && <p className="demo-note">本页使用模拟模型和销售数据。可演示 2026 年 10 月查询，每次启动提供一次完整分析额度。</p>}
-    {acceptance && <p className="demo-note">请提交下方固定十月问题。本次额度仅供一次问答。</p>}
+    <p className="demo-note">演示数据基准 {formatDateTime(SALES_DEMO_AS_OF)} 北京时间。「本月」和「上月」按此解释。</p>
+    {demo && <p className="demo-note">本页使用模拟模型和销售数据。</p>}
+    {acceptance && <p className="demo-note">请提交下方验收问题。本次额度仅供一次问答。</p>}
     <div className="workspace-grid">
       <section className="panel conversation" aria-labelledby="conversation-title">
         <div className="panel-header"><h2 id="conversation-title">问答</h2></div>
         <div className="conversation-log" role="log" aria-label="问答记录">
           {turns.length === 0 && !pending && (
             <div className="starter">
-              <p>查询指定月份的已支付销售额和订单数。</p>
-              <button type="button" className="example" onClick={() => { setQuestion(example); input.current?.focus(); }}>{example}</button>
+              <p>查询本月、上月或指定年月的已支付销售额和订单数。</p>
+              {examples.map(example => (
+                <button key={example} type="button" className="example"
+                  onClick={() => { setQuestion(example); input.current?.focus(); }}>{example}</button>
+              ))}
             </div>
           )}
           {turns.map(({ question: prompt, response }, index) => (
@@ -113,6 +130,8 @@ export function App() {
                 <div className="assistant-answer"><p>{response.answer}</p>
                   <button type="button" className="view-result" onClick={() => setSelected(response.runId)}>查看分析结果</button>
                 </div>
+              ) : response.error.code === 'CLARIFY_MONTH' ? (
+                <div className="assistant-answer"><p>{response.error.message}</p></div>
               ) : <p className="analysis-error" role="alert">{response.error.message}</p>}
             </div>
           ))}
@@ -123,7 +142,7 @@ export function App() {
         <form className="composer" onSubmit={submit}>
           <label htmlFor="analysis-question">输入问题</label>
           <textarea id="analysis-question" ref={input} value={question} onChange={event => setQuestion(event.target.value)}
-            maxLength={1000} placeholder="例如，2026 年 10 月的销售额和订单数是多少？" rows={3} />
+            maxLength={1000} placeholder="例如，本月销售额是多少？" rows={3} />
           <button className="submit" type="submit" disabled={pending !== null || !question.trim()}>发送</button>
         </form>
       </section>

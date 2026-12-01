@@ -3,11 +3,12 @@ import type { SalesMetricsResult, SalesToolError } from '@eaa/shared';
 import type { SalesRepository } from './repository.js';
 import { createSalesTools } from './tools.js';
 
-export const SALES_ANALYSIS_AS_OF = '2026-11-15T20:00:00+08:00';
-export const SALES_COVERAGE = {
-  start: '2024-11-01T00:00:00+08:00',
-  endExclusive: SALES_ANALYSIS_AS_OF,
-};
+import { DEMO_AS_OF, DEMO_COVERAGE, resolveSalesMonth } from './periods.js';
+import { SalesAnalysisError, toSalesToolError } from './errors.js';
+import { onlyKeys, record } from './validation.js';
+
+export const SALES_ANALYSIS_AS_OF = DEMO_AS_OF;
+export const SALES_COVERAGE = DEMO_COVERAGE;
 
 export type SalesMetricsGateway = (
   value: unknown,
@@ -18,19 +19,33 @@ export function createSalesMetricsGateway(
   repository: SalesRepository,
   createAnalysisId: () => string = randomUUID,
 ): SalesMetricsGateway {
-  return value => createSalesTools({
-    repository,
-    trustedContext: {
-      analysisId: createAnalysisId(),
-      analysisAsOf: SALES_ANALYSIS_AS_OF,
-      datasetVersion: 'm1.3-sales-data-v1',
-      metricDefinitionVersion: 'm1.4-sales-metrics-v1',
-      authorizedScope: 'all_regions',
-      timezone: 'Asia/Shanghai',
-    },
-    policy: {
-      calculationVersion: 'm1.4-02-sales-tools-v1',
-      coverage: { status: 'known', period: SALES_COVERAGE },
-    },
-  }).get_sales_metrics(value);
+  return async value => {
+    const analysisId = createAnalysisId();
+    const tools = createSalesTools({
+      repository,
+      trustedContext: {
+        analysisId,
+        analysisAsOf: SALES_ANALYSIS_AS_OF,
+        datasetVersion: 'm1.3-sales-data-v1',
+        metricDefinitionVersion: 'm1.4-sales-metrics-v1',
+        authorizedScope: 'all_regions',
+        timezone: 'Asia/Shanghai',
+      },
+      policy: {
+        calculationVersion: 'm1.4-02-sales-tools-v1',
+        coverage: { status: 'known', period: SALES_COVERAGE },
+      },
+    });
+    try {
+      const request = record(value);
+      if (!Object.hasOwn(request, 'periodIntent')) return tools.get_sales_metrics(request);
+      onlyKeys(request, ['scope', 'periodIntent']);
+      if (Object.keys(record(request.scope)).length !== 0) throw new SalesAnalysisError('INVALID_SCOPE');
+      return tools.get_sales_metrics({
+        scope: {}, currentPeriod: resolveSalesMonth(request.periodIntent, SALES_ANALYSIS_AS_OF),
+      });
+    } catch (error) {
+      return toSalesToolError(error, 'get_sales_metrics', analysisId);
+    }
+  };
 }

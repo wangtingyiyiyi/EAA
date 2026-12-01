@@ -22,7 +22,7 @@ EVENT_FIELDS = {
     "model.request.completed": {"attemptId", "responseId", "model", "finishReason", "latencyMs", "usage", "outcome", "ledgerRevision"},
     "model.response.validated": {"attemptId", "responseId", "toolCall", "toolCalls", "finalSalesAnswer", "rawFinalContent"},
     "tool.call.proposed": {"toolCallId", "toolName", "arguments"},
-    "tool.call.validated": {"toolCallId", "toolName", "currentPeriod", "validation"},
+    "tool.call.validated": {"toolCallId", "toolName", "currentPeriod", "periodIntent", "validation"},
     "tool.execution.started": {"attemptId", "toolCallId", "route", "request"},
     "tool.execution.completed": {"attemptId", "httpStatus", "latencyMs", "code", "outcome", "ledgerRevision"},
     "tool.response.validated": {"analysisId", "response", "errorType"},

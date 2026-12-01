@@ -47,7 +47,8 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
 async function launch(scenario) {
   directory = mkdtempSync(path.join(tmpdir(), 'eaa-web-analysis-'));
   const agent = start(path.join(root, 'apps/agent/.venv/bin/python'),
-    ['-m', 'tests.web_demo', '--port', agentPort, '--runtime', directory, '--scenario', scenario],
+    ['-m', 'tests.web_demo', '--port', agentPort, '--runtime', directory, '--scenario', scenario,
+      ...(verify ? [] : ['--interactive'])],
     { ...childEnv, AGENT_WEB_RUN_TOKEN: token }, path.join(root, 'apps/agent'));
   const api = start('pnpm', ['--filter', '@eaa/api', 'exec', 'tsx', 'src/index.ts'], {
     ...childEnv, API_PORT: apiPort, AGENT_BASE_URL: agentUrl, AGENT_WEB_RUN_TOKEN: token, ANALYSIS_WEB_ORIGIN: origin,
@@ -67,7 +68,32 @@ function readLedger() {
   return JSON.parse(readFileSync(path.join(directory, 'budget/demo.json'), 'utf8'));
 }
 
-async function verifyScenario(scenario) {
+const acceptanceCases = [
+  { label: '本月', question: '本月销售额是多少？', intent: { kind: 'current_month' },
+    amount: '1557228.00', count: '257', window: ['2026-11-01T00:00:00+08:00', '2026-11-15T20:00:00+08:00'] },
+  { label: '同义问法', question: '这个月卖了多少？', intent: { kind: 'current_month' },
+    amount: '1557228.00', count: '257', window: ['2026-11-01T00:00:00+08:00', '2026-11-15T20:00:00+08:00'] },
+  { label: '上月', question: '上月有多少订单？', intent: { kind: 'previous_month' },
+    amount: '2483540.00', count: '369', window: ['2026-10-01T00:00:00+08:00', '2026-11-01T00:00:00+08:00'] },
+  { label: '固定十月', question: '2026年10月的销售额是多少，有多少订单？',
+    intent: { kind: 'explicit_month', year: 2026, month: 10 },
+    amount: '2483540.00', count: '369', window: ['2026-10-01T00:00:00+08:00', '2026-11-01T00:00:00+08:00'] },
+  { label: '整月覆盖不足', question: '2026年11月的销售额是多少？', status: 422, code: 'COVERAGE_INSUFFICIENT', kinds: ['model', 'tool'] },
+  { label: '覆盖外', question: '2026年12月的销售额是多少？', status: 422, code: 'COVERAGE_INSUFFICIENT', kinds: ['model', 'tool'] },
+  { label: '覆盖未知', scenario: 'unknown', question: '本月销售额是多少？', status: 503, code: 'COVERAGE_UNKNOWN', kinds: ['model', 'tool'] },
+  { label: '缺少时间', question: '销售额是多少？', status: 422, code: 'CLARIFY_MONTH', kinds: ['model'] },
+  { label: '时间歧义', question: '本月还是上月的销售额？', status: 422, code: 'CLARIFY_MONTH', kinds: ['model'] },
+  { label: '环比', question: '本月比上月增长多少？', status: 422, code: 'UNSUPPORTED_QUERY', kinds: ['model'] },
+  { label: '零交易', scenario: 'zero', question: '2025年1月的订单数是多少？',
+    intent: { kind: 'explicit_month', year: 2025, month: 1 },
+    amount: '0.00', count: '0', window: ['2025-01-01T00:00:00+08:00', '2025-02-01T00:00:00+08:00'] },
+  { label: '数据源故障', scenario: 'gateway', question: '本月销售额是多少？', status: 503, code: 'DATA_SOURCE_UNAVAILABLE', kinds: ['model', 'tool'] },
+  { label: '证据不符', scenario: 'mismatch', question: '本月销售额是多少？', status: 502, code: 'ANALYSIS_FAILED', kinds: ['model', 'tool'] },
+  { label: '超时', scenario: 'timeout', question: '本月销售额是多少？', status: 504, code: 'DEADLINE_EXCEEDED', kinds: [] },
+];
+
+async function verifyScenario(testCase) {
+  const { question, label, scenario = 'success' } = testCase;
   await launch(scenario);
   const page = await browser.newPage();
   const sends = [];
@@ -76,12 +102,17 @@ async function verifyScenario(scenario) {
     if (request.method() === 'POST' && request.url() === `${origin}/api/analysis`) sends.push(request.postDataJSON());
   });
   page.on('pageerror', error => errors.push(error.message));
-  const question = '请告诉我 2026 年 10 月的销售额和订单数。';
   try {
     await page.goto(origin);
     await page.getByText('离线演示', { exact: true }).waitFor();
-    await page.getByRole('button', { name: '2026年10月的销售额是多少，有多少订单？' }).click();
-    assert.equal(await page.getByLabel('输入问题').inputValue(), '2026年10月的销售额是多少，有多少订单？');
+    await page.getByText(/演示数据基准.*2026\/11\/15 20:00/).waitFor();
+    if (label === '本月') {
+      await page.getByText('服务诊断', { exact: true }).click();
+      await page.getByRole('button', { name: '检查连接' }).click();
+      await page.getByText('Web → Node API → Python Agent 连接正常').waitFor();
+      await page.getByRole('button', { name: question, exact: true }).click();
+      assert.equal(await page.getByLabel('输入问题').inputValue(), question);
+    }
     await page.getByLabel('输入问题').fill(question);
     const next = page.waitForResponse(response => response.url() === `${origin}/api/analysis`);
     await page.locator('form').evaluate(form => { form.requestSubmit(); form.requestSubmit(); });
@@ -90,31 +121,47 @@ async function verifyScenario(scenario) {
     assert.deepEqual(sends, [{ question }]);
     assert.ok(!JSON.stringify(body).includes(token));
 
-    if (scenario === 'success') {
+    const [trace] = readdirSync(path.join(directory, 'traces'));
+    const events = readFileSync(path.join(directory, 'traces', trace), 'utf8').trim().split('\n').map(JSON.parse);
+    assert.equal(trace, `${body.runId}.jsonl`);
+    assert.ok(events.every(event => event.runId === body.runId));
+    const consumed = readLedger().consumedAttempts;
+    assert.ok(consumed.every(attempt => attempt.runId === body.runId));
+    if (testCase.amount !== undefined) {
       assert.equal(response.status(), 200);
       assert.equal(body.mode, 'mock');
-      assert.equal(body.result.salesAmount, '2483540.00');
-      assert.equal(body.result.orderCount, '369');
+      assert.equal(body.result.salesAmount, testCase.amount);
+      assert.equal(body.result.orderCount, testCase.count);
+      assert.equal(Date.parse(body.result.analysisAsOf), Date.parse('2026-11-15T20:00:00+08:00'));
+      assert.deepEqual([body.result.period.start, body.result.period.endExclusive].map(Date.parse), testCase.window.map(Date.parse));
       assert.deepEqual(Object.keys(body).sort(), ['answer', 'mode', 'result', 'runId', 'status', 'steps']);
       const panel = page.getByRole('region', { name: '分析结果' });
-      await panel.getByText('¥2,483,540.00', { exact: true }).waitFor();
-      await panel.getByText('369 笔', { exact: true }).waitFor();
+      const [whole, cents] = testCase.amount.split('.');
+      await panel.getByText(`¥${Number(whole).toLocaleString('zh-CN')}.${cents}`, { exact: true }).waitFor();
+      await panel.getByText(`${testCase.count} 笔`, { exact: true }).waitFor();
+      await panel.getByText('2026/11/15 20:00 北京时间', { exact: true }).waitFor();
+      if (testCase.intent.kind === 'current_month') {
+        await page.getByText(/11 月截至 11 月 15 日 20:00/).waitFor();
+        await panel.getByText('2026/11/1 00:00 至 2026/11/15 20:00（不含结束时刻）', { exact: true }).waitFor();
+      }
       await panel.getByText(body.runId, { exact: true }).waitFor();
       await page.getByText('执行记录', { exact: true }).click();
       assert.equal(await panel.locator('ol li').count(), 3);
-      const [trace] = readdirSync(path.join(directory, 'traces'));
-      const events = readFileSync(path.join(directory, 'traces', trace), 'utf8').trim().split('\n').map(JSON.parse);
-      assert.equal(trace, `${body.runId}.jsonl`);
       assert.equal(events.at(-1).event, 'run.completed');
-      assert.ok(events.every(event => event.runId === body.runId));
+      const sentTool = events.find(event => event.event === 'tool.execution.started');
+      assert.deepEqual(sentTool.data.request, { scope: {}, periodIntent: testCase.intent });
+      const accepted = events.find(event => event.event === 'evidence.accepted');
+      assert.equal(accepted.data.analysisId, body.result.analysisId);
+      assert.equal(accepted.data.evidence.current.salesAmount, testCase.amount);
       const completions = events.filter(event => ['model.request.completed', 'tool.execution.completed'].includes(event.event));
       assert.deepEqual(body.steps.map(step => [step.sequence, step.latencyMs]),
                        completions.map(event => [event.sequence, event.data.latencyMs]));
-      const consumed = readLedger().consumedAttempts;
       assert.deepEqual(consumed.map(attempt => attempt.kind), ['model', 'tool', 'model']);
       assert.ok(consumed.every(attempt => attempt.runId === body.runId && attempt.outcome === 'succeeded'));
-      await page.getByLabel('输入问题').fill(question);
-      const exhausted = page.waitForResponse(result => result.url() === `${origin}/api/analysis`);
+      assert.deepEqual(completions.map(event => event.data.attemptId), consumed.map(attempt => attempt.attemptId));
+      if (label === '本月') {
+        await page.getByLabel('输入问题').fill(question);
+        const exhausted = page.waitForResponse(result => result.url() === `${origin}/api/analysis`);
       await page.getByRole('button', { name: '发送', exact: true }).focus();
       await page.keyboard.press('Enter');
       assert.equal((await exhausted).status(), 429);
@@ -129,16 +176,17 @@ async function verifyScenario(scenario) {
       assert.equal((await fetch(`${agentUrl}/internal/analysis/run`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question }),
       })).status, 403);
-      console.log(`PASS success, duplicate-submit, budget and request authorization · Run ${body.runId} · mock 2M/1T · Ledger r${readLedger().revision}`);
+      }
+      console.log(`PASS ${label} · Run ${body.runId} · mock 2M/1T · Ledger r${readLedger().revision}`);
     } else {
-      const [status, code, message] = scenario === 'gateway'
-        ? [503, 'DATA_SOURCE_UNAVAILABLE', '销售数据暂不可用。']
-        : [504, 'DEADLINE_EXCEEDED', '分析超时，未返回可信结果。'];
-      assert.equal(response.status(), status);
-      assert.equal(body.error.code, code);
-      await page.getByRole('alert').getByText(message).waitFor();
+      assert.equal(response.status(), testCase.status);
+      assert.equal(body.error.code, testCase.code);
+      assert.equal(events.some(event => event.event === 'run.completed'), false);
+      assert.deepEqual(consumed.map(attempt => attempt.kind), testCase.kinds);
+      const feedback = page.getByRole(testCase.code === 'CLARIFY_MONTH' ? 'log' : 'alert');
+      await feedback.getByText(body.error.message).waitFor();
       assert.equal(await page.getByText('已支付销售额', { exact: true }).count(), 0);
-      console.log(`PASS ${scenario} · HTTP ${status} · ${code} · no metrics displayed`);
+      console.log(`PASS ${label} · HTTP ${testCase.status} · ${testCase.code} · no metrics displayed`);
     }
     assert.deepEqual(errors, []);
   } finally {
@@ -158,10 +206,10 @@ try {
       executablePath: process.env.EAA_CHROMIUM_PATH || undefined,
       env: childEnv,
     });
-    for (const scenario of ['success', 'gateway', 'timeout']) await verifyScenario(scenario);
+    for (const testCase of acceptanceCases) await verifyScenario(testCase);
   } else {
     const { exited } = await launch('success');
-    console.log(`Offline Web demo: ${origin} · fresh temporary Ledger · one complete mock run`);
+    console.log(`Offline Web demo: ${origin} · a fresh temporary Ledger for each mock Run`);
     await exited;
   }
 } finally {

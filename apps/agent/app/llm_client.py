@@ -3,7 +3,10 @@ from __future__ import annotations
 from typing import Any
 
 from .contracts import ContractError, ModelReply, ModelUsage, ToolCall
-from .tools import TOOL_DEFINITION
+from .tools import MONTH_TOOL_DEFINITION, TOOL_DEFINITION
+
+
+MONTH_CONTROL_REPLIES = {"CLARIFY_MONTH", "UNSUPPORTED_QUERY"}
 
 
 class ModelRequestError(RuntimeError):
@@ -11,8 +14,10 @@ class ModelRequestError(RuntimeError):
 
 
 class DeepSeekClient:
-    def __init__(self, *, api_key: str, base_url: str, model: str, timeout: float = 20.0, client: Any | None = None):
+    def __init__(self, *, api_key: str, base_url: str, model: str, timeout: float = 20.0,
+                 client: Any | None = None, relative_months: bool = False):
         self.model = model
+        self.relative_months = relative_months
         self._owned_http_client = None
         if client is None:
             try:
@@ -44,7 +49,7 @@ class DeepSeekClient:
         request: dict[str, Any] = {
             "model": self.model,
             "messages": messages,
-            "tools": [TOOL_DEFINITION],
+            "tools": [MONTH_TOOL_DEFINITION if self.relative_months else TOOL_DEFINITION],
             "tool_choice": "none" if second_round else "auto",
             "stream": False,
             "max_tokens": 1024,
@@ -56,7 +61,7 @@ class DeepSeekClient:
             response = self._client.chat.completions.create(**request)
         except Exception as error:
             raise ModelRequestError("Model request failed") from error
-        return normalize_reply(response, second_round=second_round)
+        return normalize_reply(response, second_round=second_round, allow_month_control=self.relative_months)
 
     def first_round(self, messages: list[dict[str, Any]]) -> ModelReply:
         return self._request(messages=messages, second_round=False)
@@ -75,7 +80,8 @@ class DeepSeekClient:
         return normalize_reply(response, second_round=True, allow_text=True)
 
 
-def normalize_reply(response: Any, *, second_round: bool, allow_text: bool = False) -> ModelReply:
+def normalize_reply(response: Any, *, second_round: bool, allow_text: bool = False,
+                    allow_month_control: bool = False) -> ModelReply:
     choices = getattr(response, "choices", None)
     if not isinstance(choices, list) or len(choices) != 1:
         raise ContractError("Model response must contain exactly one choice")
@@ -99,7 +105,7 @@ def normalize_reply(response: Any, *, second_round: bool, allow_text: bool = Fal
     if second_round or allow_text:
         if finish != "stop" or not isinstance(content, str) or not content or calls:
             raise ContractError("Final model response is not a normal text completion")
-    else:
+    elif not (allow_month_control and finish == "stop" and not calls and content in MONTH_CONTROL_REPLIES):
         if finish != "tool_calls" or content not in {None, ""} or len(calls) != 1:
             raise ContractError("First model response must contain one tool call")
     usage_obj = getattr(response, "usage", None)
