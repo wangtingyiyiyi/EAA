@@ -5,7 +5,7 @@ from typing import Any
 import httpx
 
 from .contracts import ContractError, Period, SalesEvidence
-from .tools import build_sales_evidence
+from .tools import MonthIntent, build_sales_evidence, sales_request
 
 
 class GatewayRequestError(RuntimeError):
@@ -26,9 +26,9 @@ class GatewayClient:
             headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
         )
 
-    def execute(self, period: Period, tool_call_id: str) -> SalesEvidence:
+    def execute(self, period: Period | MonthIntent, tool_call_id: str) -> SalesEvidence:
         try:
-            response = self._client.post(self._url, json={"scope": {}, "currentPeriod": period.as_wire()})
+            response = self._client.post(self._url, json=sales_request(period))
         except httpx.TimeoutException as error:
             raise GatewayRequestError("GATEWAY_TIMEOUT", "业务工具调用超时，本次查询未完成。") from error
         except httpx.HTTPError as error:

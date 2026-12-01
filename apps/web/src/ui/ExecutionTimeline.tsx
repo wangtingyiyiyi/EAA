@@ -10,7 +10,7 @@ const statusLabel: Record<ExecutionEvent['status'], string> = {
 export function ExecutionTimeline({ events, summaryLabel = '个真实事件' }: { events: ExecutionEvent[]; summaryLabel?: string }) {
   if (events.length === 0) return null;
   return <details className="execution-timeline">
-    <summary>执行记录 <span>{events.length} {summaryLabel}</span></summary>
+    <summary><strong>执行记录</strong> <span>{events.length} {summaryLabel}</span></summary>
     <ol>{events.map(event => <li key={event.id} className={`execution-step execution-step--${event.status}`}>
       <span className="execution-marker" aria-hidden="true" />
       <div><strong>{event.label}</strong>{event.detail && <p>{event.detail}</p>}</div>

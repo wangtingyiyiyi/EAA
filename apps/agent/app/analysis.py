@@ -4,10 +4,11 @@ import re
 from pathlib import Path
 from typing import Any
 
-from .budget import BudgetError, BudgetLedger, CLAIM_FIELDS, WEB_ACCEPTANCE_POLICIES, WEB_ACCEPTANCE_QUESTION
+from .budget import BudgetError, BudgetLedger, CLAIM_FIELDS, WEB_ACCEPTANCE_POLICIES, WEB_ACCEPTANCE_QUESTIONS
 from .config import ConfigError, TrustedConfig, load_config
 from .contracts import ContractError, strict_json_loads
 from .execution import run_controlled
+from .tools import parse_timestamp
 
 MAX_QUESTION_LENGTH = 1000
 MAX_TRACE_BYTES = 256 * 1024
@@ -16,13 +17,16 @@ _STEPS = {"model.request.completed": "model", "tool.execution.completed": "tool"
 _ERRORS = {
     "ANALYSIS_DISABLED": (503, "问答入口尚未启用。"),
     "FORBIDDEN": (403, "当前请求无权执行问答。"),
-    "WEB_CASE_NOT_AUTHORIZED": (403, "本次验收仅开放固定十月问题。"),
+    "WEB_CASE_NOT_AUTHORIZED": (403, "请提交本次获批的固定验收问题。"),
     "INVALID_QUESTION": (400, "请输入 1 到 1000 字符的问题。"),
     "ANALYSIS_BUSY": (409, "已有分析正在执行，请等待完成。"),
     "BUDGET_EXHAUSTED": (429, "可用分析额度不足。"),
     "CONFIG_INVALID": (503, "问答服务暂不可用。"),
     "BUDGET_LEDGER_INVALID": (503, "分析额度暂不可用。"),
     "DATA_SOURCE_UNAVAILABLE": (503, "销售数据暂不可用。"),
+    "CLARIFY_MONTH": (422, "你想查本月、上月，还是某个明确的年月？"),
+    "UNSUPPORTED_QUERY": (422, "当前支持全公司单月销售额和订单数查询。"),
+    "COVERAGE_INSUFFICIENT": (422, "数据未覆盖所选月份。可指定有覆盖的月份，或查询截至演示基准的本月。"),
     "COVERAGE_UNKNOWN": (503, "当前无法确认该期间的数据覆盖范围。"),
     "CURRENT_PERIOD_OUT_OF_COVERAGE": (422, "当前数据未完整覆盖该期间。"),
     "TOOL_ARGUMENTS_INVALID": (422, "请明确要查询的自然月，例如 2026 年 10 月。"),
@@ -66,6 +70,12 @@ def _project_result(result: dict, trace_dir: Path) -> dict:
     evidence = evidence_event["evidence"]
     context = evidence["context"]
     current = evidence["current"]
+    final = answer_event["finalSalesAnswer"]
+    if (final["metric"] != context["metric"] or final["currency"] != context["currency"]
+            or final["salesAmount"] != current["salesAmount"] or final["orderCount"] != current["orderCount"]
+            or any(parse_timestamp(final["currentPeriod"][field]) != parse_timestamp(context["currentPeriod"][field])
+                   for field in ("start", "endExclusive"))):
+        raise ValueError("Mismatched final result evidence")
     steps = [
         {"sequence": event["sequence"], "kind": _STEPS[event["event"]], "latencyMs": event["data"]["latencyMs"]}
         for event in records if event["event"] in _STEPS and event["data"].get("outcome") == "succeeded"
@@ -81,6 +91,7 @@ def _project_result(result: dict, trace_dir: Path) -> dict:
             "analysisId": evidence_event["analysisId"],
             "currency": context["currency"],
             "timezone": context["timezone"],
+            "analysisAsOf": context["analysisAsOf"],
             "period": {field: context["currentPeriod"][field] for field in ("start", "endExclusive")},
             "salesAmount": current["salesAmount"],
             "orderCount": current["orderCount"],
@@ -122,6 +133,6 @@ def run_configured_analysis(question: str, env: dict[str, str]) -> tuple[int, di
         return analysis_error("CONFIG_INVALID")
     if config.allocation_id not in WEB_ACCEPTANCE_POLICIES:
         return analysis_error("ANALYSIS_DISABLED")
-    if question != WEB_ACCEPTANCE_QUESTION:
+    if question != WEB_ACCEPTANCE_QUESTIONS[config.allocation_id]:
         return analysis_error("WEB_CASE_NOT_AUTHORIZED")
     return run_analysis(question, config)

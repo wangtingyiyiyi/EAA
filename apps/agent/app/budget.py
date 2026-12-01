@@ -37,15 +37,34 @@ WEB_USER_ACCEPTANCE_ALLOCATION = "web_s01_a_user_acceptance"
 WEB_USER_ACCEPTANCE_APPROVAL_ID = "AGENT-S01-A-WEB-USER-ACCEPTANCE-01"
 WEB_USER_ACCEPTANCE_POLICY = "S01-A-WEB-USER-ACCEPTANCE-1"
 WEB_USER_ACCEPTANCE_LIMITS = {"model": 16, "tool": 7}
+WEB_S01_B_ALLOCATION = "web_s01_b_acceptance"
+WEB_S01_B_APPROVAL_ID = "AGENT-S01-B-WEB-ACCEPTANCE-01"
+WEB_S01_B_POLICY = "S01-B-WEB-ACCEPTANCE-1"
+WEB_S01_B_LIMITS = {"model": 18, "tool": 8}
+WEB_S01_B_QUESTION = "本月销售额是多少？"
+WEB_S01_B_CASE = "EVAL-S01-B-WEB-001"
+
 WEB_ACCEPTANCE_POLICIES = {
     WEB_ACCEPTANCE_ALLOCATION: (4, WEB_ACCEPTANCE_POLICY, WEB_ACCEPTANCE_APPROVAL_ID),
     WEB_USER_ACCEPTANCE_ALLOCATION: (5, WEB_USER_ACCEPTANCE_POLICY, WEB_USER_ACCEPTANCE_APPROVAL_ID),
+    WEB_S01_B_ALLOCATION: (6, WEB_S01_B_POLICY, WEB_S01_B_APPROVAL_ID),
+}
+WEB_ACCEPTANCE_QUESTIONS = {
+    WEB_ACCEPTANCE_ALLOCATION: WEB_ACCEPTANCE_QUESTION,
+    WEB_USER_ACCEPTANCE_ALLOCATION: WEB_ACCEPTANCE_QUESTION,
+    WEB_S01_B_ALLOCATION: WEB_S01_B_QUESTION,
+}
+WEB_ACCEPTANCE_CASES = {
+    WEB_ACCEPTANCE_ALLOCATION: WEB_ACCEPTANCE_CASE,
+    WEB_USER_ACCEPTANCE_ALLOCATION: WEB_ACCEPTANCE_CASE,
+    WEB_S01_B_ALLOCATION: WEB_S01_B_CASE,
 }
 CLAIM_FIELDS = {
     RERUN_ALLOCATION: "singleUseAuthorizations",
     QA_EV18_ALLOCATION: "qaSingleUseAuthorizations",
     WEB_ACCEPTANCE_ALLOCATION: "webSingleUseAuthorizations",
     WEB_USER_ACCEPTANCE_ALLOCATION: "webUserSingleUseAuthorizations",
+    WEB_S01_B_ALLOCATION: "webS01BSingleUseAuthorizations",
 }
 OUTCOMES = {"started", "succeeded", "failed", "timed_out", "unknown"}
 
@@ -180,6 +199,26 @@ def upgrade_v4_for_user_acceptance(doc: dict[str, Any], authorization_id: str) -
     return validate_ledger(upgraded, authorization_id)
 
 
+def upgrade_v5_for_s01_b_acceptance(doc: dict[str, Any], authorization_id: str) -> dict[str, Any]:
+    """Pure conversion. The caller must obtain separate approval before replacing any real Ledger."""
+    validate_ledger(doc, authorization_id)
+    if doc["schemaVersion"] != 5 or doc["revision"] != 57 or not doc["webUserSingleUseAuthorizations"]:
+        raise BudgetError("Only the verified V5 revision 57 may be upgraded")
+    if _counts(doc) != WEB_USER_ACCEPTANCE_LIMITS:
+        raise BudgetError("The previous Ledger must be fully accounted for")
+    upgraded = copy.deepcopy(doc)
+    upgraded.update({
+        "schemaVersion": 6,
+        "policyVersion": WEB_S01_B_POLICY,
+        "approvalId": WEB_S01_B_APPROVAL_ID,
+        "revision": 58,
+        "totalLimits": WEB_S01_B_LIMITS,
+        CLAIM_FIELDS[WEB_S01_B_ALLOCATION]: [],
+    })
+    upgraded["experimentAllocations"][WEB_S01_B_ALLOCATION] = {"limits": {"model": 2, "tool": 1}}
+    return validate_ledger(upgraded, authorization_id)
+
+
 def _counts(doc: dict[str, Any], allocation_id: str | None = None) -> dict[str, int]:
     result = {"model": 0, "tool": 0}
     for group in ("reservations", "consumedAttempts", "uncertainReservations"):
@@ -242,7 +281,9 @@ def validate_ledger(doc: Any, authorization_id: str) -> dict[str, Any]:
         if set(doc) != fields or not isinstance(doc.get("singleUseAuthorizations"), list) \
                 or not isinstance(doc.get("qaSingleUseAuthorizations"), list):
             raise BudgetError("Invalid V3 ledger structure")
-        expected_limits = {3: V3_LIMITS, 4: WEB_ACCEPTANCE_LIMITS, 5: WEB_USER_ACCEPTANCE_LIMITS}[version]
+        expected_limits = {
+            3: V3_LIMITS, 4: WEB_ACCEPTANCE_LIMITS, 5: WEB_USER_ACCEPTANCE_LIMITS, 6: WEB_S01_B_LIMITS,
+        }[version]
         expected_allocations = {**{key: {"limits": value} for key, value in ALLOCATIONS.items()},
                                 RERUN_ALLOCATION: {"limits": {"model": 2, "tool": 1}},
                                 QA_EV18_ALLOCATION: {"limits": {"model": 2, "tool": 1}}}
@@ -277,7 +318,7 @@ def validate_ledger(doc: Any, authorization_id: str) -> dict[str, Any]:
                 if not isinstance(claim, dict) or set(claim) != {"runId", "caseId", "status", "approvalId"} \
                         or not isinstance(claim["runId"], str) or not claim["runId"] \
                         or claim["runId"] in previous_runs \
-                        or claim["caseId"] != WEB_ACCEPTANCE_CASE or claim["status"] != "claimed" \
+                        or claim["caseId"] != WEB_ACCEPTANCE_CASES[allocation] or claim["status"] != "claimed" \
                         or claim["approvalId"] != approval_id:
                     raise BudgetError("Invalid Web authorization")
                 previous_runs.add(claim["runId"])
@@ -497,7 +538,7 @@ class BudgetLedger:
 
     def authorize_web_acceptance(self, *, run_id: str, question: str, deadline: float,
                                  allocation_id: str = WEB_ACCEPTANCE_ALLOCATION) -> int:
-        if not run_id or question != WEB_ACCEPTANCE_QUESTION or allocation_id not in WEB_ACCEPTANCE_POLICIES:
+        if not run_id or allocation_id not in WEB_ACCEPTANCE_QUESTIONS or question != WEB_ACCEPTANCE_QUESTIONS[allocation_id]:
             raise BudgetError("Web acceptance authorization denied")
         policy = WEB_ACCEPTANCE_POLICIES[allocation_id]
 
@@ -507,7 +548,7 @@ class BudgetLedger:
             claims = doc[CLAIM_FIELDS[allocation_id]]
             if claims:
                 raise BudgetError("Web acceptance already claimed")
-            claims.append({"runId": run_id, "caseId": WEB_ACCEPTANCE_CASE, "status": "claimed",
+            claims.append({"runId": run_id, "caseId": WEB_ACCEPTANCE_CASES[allocation_id], "status": "claimed",
                            "approvalId": policy[2]})
 
         return self.mutate(operation, deadline)

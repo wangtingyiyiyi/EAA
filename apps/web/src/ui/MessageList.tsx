@@ -10,7 +10,8 @@ export function MessageList({ messages, selectedResultId, onSelectResult }: {
       <div className="message-avatar" aria-hidden="true">{message.role === 'user' ? '你' : 'AI'}</div>
       <div className="message-body">
         <span className="message-author">{message.role === 'user' ? '你' : '分析助手'}</span>
-        <p className={message.tone ? `message-copy message-copy--${message.tone}` : 'message-copy'}>{message.content}</p>
+        <p role={message.tone === 'error' ? 'alert' : undefined}
+          className={message.tone ? `message-copy message-copy--${message.tone}` : 'message-copy'}>{message.content}</p>
         {message.resultId && <button type="button" className={message.resultId === selectedResultId ? 'result-link result-link--active' : 'result-link'}
           onClick={() => onSelectResult(message.resultId!)}>查看关联分析结果 <span aria-hidden="true">→</span></button>}
       </div>

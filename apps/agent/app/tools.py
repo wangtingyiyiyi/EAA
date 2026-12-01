@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-import calendar
+from dataclasses import dataclass
 import re
-from datetime import datetime, timezone
+from datetime import datetime
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from typing import Any, Callable
 from zoneinfo import ZoneInfo
@@ -32,6 +32,47 @@ TOOL_DEFINITION: dict[str, Any] = {
         },
     },
 }
+
+MONTH_TOOL_DEFINITION: dict[str, Any] = {
+    "type": "function",
+    "function": {
+        "name": TOOL_NAME,
+        "description": "查询全公司单月已支付销售额和订单数。服务器根据演示数据基准计算实际统计期间。",
+        "parameters": {
+            "type": "object",
+            "properties": {"periodIntent": {
+                "type": "object",
+                "properties": {
+                    "kind": {"type": "string", "enum": ["current_month", "previous_month", "explicit_month"]},
+                    "year": {"type": "integer", "description": "仅 explicit_month 提供四位年份"},
+                    "month": {"type": "integer", "minimum": 1, "maximum": 12, "description": "仅 explicit_month 提供月份"},
+                },
+                "required": ["kind"],
+                "additionalProperties": False,
+            }},
+            "required": ["periodIntent"],
+            "additionalProperties": False,
+        },
+    },
+}
+
+
+@dataclass(frozen=True)
+class MonthIntent:
+    kind: str
+    year: int | None = None
+    month: int | None = None
+
+    def as_wire(self) -> dict[str, Any]:
+        if self.kind == "explicit_month":
+            return {"kind": self.kind, "year": self.year, "month": self.month}
+        return {"kind": self.kind}
+
+
+def sales_request(selection: Period | MonthIntent) -> dict[str, Any]:
+    field = "periodIntent" if isinstance(selection, MonthIntent) else "currentPeriod"
+    return {"scope": {}, field: selection.as_wire()}
+
 
 _STAMP = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$")
 _MONEY = re.compile(r"^(0|[1-9][0-9]*)\.[0-9]{2}$")
@@ -75,13 +116,42 @@ def validate_tool_arguments(raw: str) -> Period:
     return Period(start=start_text, end_exclusive=end_text)
 
 
-def validate_tool_batch(calls: tuple[ToolCall, ...]) -> tuple[ToolCall, Period]:
+def _validate_month_arguments(raw: str) -> MonthIntent:
+    value = _object(strict_json_loads(raw), {"periodIntent"}, "month arguments")["periodIntent"]
+    if not isinstance(value, dict):
+        raise ContractError("Invalid period intent")
+    kind = value.get("kind")
+    if kind in ("current_month", "previous_month") and set(value) == {"kind"}:
+        return MonthIntent(kind)
+    if kind == "explicit_month" and set(value) == {"kind", "year", "month"}:
+        year, month = value["year"], value["month"]
+        if type(year) is int and 1900 <= year <= 9998 and type(month) is int and 1 <= month <= 12:
+            return MonthIntent(kind, year, month)
+    raise ContractError("Invalid period intent")
+
+
+def _expected_window(intent: MonthIntent, reference: datetime) -> tuple[datetime, datetime]:
+    shanghai = ZoneInfo("Asia/Shanghai")
+    reference = reference.astimezone(shanghai)
+    year, month = reference.year, reference.month
+    if intent.kind == "current_month":
+        return reference.replace(day=1, hour=0, minute=0, second=0, microsecond=0), reference
+    if intent.kind == "previous_month":
+        year, month = (year - 1, 12) if month == 1 else (year, month - 1)
+    else:
+        year, month = intent.year, intent.month
+    start = datetime(year, month, 1, tzinfo=shanghai)
+    next_year, next_month = (year + 1, 1) if month == 12 else (year, month + 1)
+    return start, datetime(next_year, next_month, 1, tzinfo=shanghai)
+
+
+def validate_tool_batch(calls: tuple[ToolCall, ...], *, relative_months: bool = False) -> tuple[ToolCall, Period | MonthIntent]:
     if len(calls) != 1:
         raise ContractError("Exactly one tool call is required")
     call = calls[0]
     if not call.id.strip() or call.name != TOOL_NAME:
         raise ContractError("Tool call is not allowed")
-    return call, validate_tool_arguments(call.arguments)
+    return call, (_validate_month_arguments(call.arguments) if relative_months else validate_tool_arguments(call.arguments))
 
 
 def _object(value: Any, keys: set[str], name: str) -> dict[str, Any]:
@@ -98,7 +168,7 @@ def _money(value: Any, name: str, nullable: bool = False) -> str | None:
     return value
 
 
-def build_sales_evidence(raw: str, http_status: int, requested: Period, tool_call_id: str) -> SalesEvidence:
+def build_sales_evidence(raw: str, http_status: int, requested: Period | MonthIntent, tool_call_id: str) -> SalesEvidence:
     value = strict_json_loads(raw)
     if http_status != 200:
         raise ContractError("Gateway did not return a successful business result")
@@ -116,9 +186,12 @@ def build_sales_evidence(raw: str, http_status: int, requested: Period, tool_cal
     if not isinstance(context["analysisId"], str) or not _UUID.fullmatch(context["analysisId"]):
         raise ContractError("Invalid analysisId")
     analysis_as_of = parse_timestamp(context["analysisAsOf"])
-    if parse_timestamp(period["start"]) != parse_timestamp(requested.start) or parse_timestamp(period["endExclusive"]) != parse_timestamp(requested.end_exclusive):
+    start, end = parse_timestamp(period["start"]), parse_timestamp(period["endExclusive"])
+    expected = (_expected_window(requested, analysis_as_of) if isinstance(requested, MonthIntent)
+                else (parse_timestamp(requested.start), parse_timestamp(requested.end_exclusive)))
+    if start >= end or (start, end) != expected:
         raise ContractError("Response period differs from request")
-    if parse_timestamp(period["endExclusive"]) > analysis_as_of:
+    if end > analysis_as_of:
         raise ContractError("Response period exceeds analysisAsOf")
     if context["scope"] != {} or context["comparisonMode"] != "single" or context["comparisonBasis"] is not None:
         raise ContractError("Invalid comparison context")

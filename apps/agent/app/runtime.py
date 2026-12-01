@@ -12,8 +12,10 @@ from .contracts import (
     AgentState, ContractError, FinalSalesAnswer, Period, RunError, RunPhase, RunResult, RunStatus, SalesEvidence,
     strict_json_loads,
 )
-from .prompts import SYSTEM_PROMPT
-from .tools import evidence_projection, validate_tool_batch
+from .budget import WEB_S01_B_ALLOCATION
+from .llm_client import MONTH_CONTROL_REPLIES
+from .prompts import MONTH_SYSTEM_PROMPT, SYSTEM_PROMPT
+from .tools import MonthIntent, evidence_projection, sales_request, validate_tool_batch
 
 
 class Model(Protocol):
@@ -22,7 +24,7 @@ class Model(Protocol):
 
 
 class Adapter(Protocol):
-    def execute(self, period: Period, tool_call_id: str) -> SalesEvidence: ...
+    def execute(self, period: Period | MonthIntent, tool_call_id: str) -> SalesEvidence: ...
 
 
 class Admission(Protocol):
@@ -75,18 +77,24 @@ def validate_final_answer(raw: str, evidence: SalesEvidence) -> FinalSalesAnswer
     return FinalSalesAnswer(value["metric"], value["currency"], Period(period["start"], period["endExclusive"]), value["salesAmount"], value["orderCount"])
 
 
-def render_answer(answer: FinalSalesAnswer) -> str:
+def render_answer(answer: FinalSalesAnswer, *, current_month: bool = False) -> str:
     from .tools import parse_timestamp
     from zoneinfo import ZoneInfo
     start = parse_timestamp(answer.current_period.start).astimezone(ZoneInfo("Asia/Shanghai"))
     amount = Decimal(answer.sales_amount)
-    return f"{start.year} 年 {start.month} 月已支付销售额为 ¥{amount:,.2f}，订单数为 {answer.order_count} 笔。"
+    label = f"{start.year} 年 {start.month} 月"
+    if current_month:
+        end = parse_timestamp(answer.current_period.end_exclusive).astimezone(ZoneInfo("Asia/Shanghai"))
+        label += f"截至 {end.month} 月 {end.day} 日 {end:%H:%M}，"
+    return f"{label}已支付销售额为 ¥{amount:,.2f}，订单数为 {answer.order_count} 笔。"
 
 
 class NativeRuntime:
     def __init__(self, *, model: Model, adapter: Adapter, clock=time.monotonic, run_timeout: float = 60.0,
-                 admission: Admission | None = None, emit: Callable[[str, str, dict[str, Any]], None] | None = None):
+                 admission: Admission | None = None, emit: Callable[[str, str, dict[str, Any]], None] | None = None,
+                 relative_months: bool = False):
         self.model, self.adapter, self.clock, self.run_timeout, self.admission, self.emit = model, adapter, clock, run_timeout, admission, emit
+        self.relative_months = relative_months
         self.raw_final_content: str | None = None
         self.last_evidence: SalesEvidence | None = None
 
@@ -95,7 +103,8 @@ class NativeRuntime:
         self.raw_final_content = None
         self.last_evidence = None
         state = AgentState(run_id or str(uuid.uuid4()), question, deadline=started + self.run_timeout)
-        state.messages = [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": question}]
+        state.messages = [{"role": "system", "content": MONTH_SYSTEM_PROMPT if self.relative_months else SYSTEM_PROMPT},
+                          {"role": "user", "content": question}]
         try:
             state.status, state.phase = RunStatus.RUNNING, RunPhase.MODEL
             self._deadline(state)
@@ -115,14 +124,20 @@ class NativeRuntime:
                            **({"model": model_id} if (model_id := _safe_model_id(first.model)) else {})})
             if self.admission:
                 self.admission.complete("model", f"{state.run_id}:model:1")
-            call, period = validate_tool_batch(first.tool_calls)
+            if (self.relative_months and first.finish_reason == "stop"
+                    and not first.tool_calls and first.content in MONTH_CONTROL_REPLIES):
+                state.status, state.phase = RunStatus.FAILED, RunPhase.FINISHED
+                state.error = RunError("input", first.content, "请确认要查询的月份和业务范围。")
+                return self._result(state, started)
+            call, period = validate_tool_batch(first.tool_calls, relative_months=self.relative_months)
+            request = sales_request(period)
             if self.emit:
                 self.emit("model.response.validated", "model", {"attemptId": f"{state.run_id}:model:1",
                            "responseId": first.response_id, "toolCall": {"id": call.id, "name": call.name,
                                                                         "arguments": json.loads(call.arguments)}})
                 self.emit("tool.call.proposed", "model", {"toolCallId": call.id, "toolName": call.name, "arguments": json.loads(call.arguments)})
                 self.emit("tool.call.validated", "model", {"toolCallId": call.id, "toolName": call.name,
-                           "currentPeriod": period.as_wire(), "validation": "accepted"})
+                           **{key: value for key, value in request.items() if key != "scope"}, "validation": "accepted"})
             self._deadline(state)
             state.phase = RunPhase.TOOL
             state.tool_attempts += 1
@@ -130,7 +145,7 @@ class NativeRuntime:
                 self.admission.request("tool", call.id)
             if self.emit:
                 self.emit("tool.execution.started", "tool", {"attemptId": call.id, "toolCallId": call.id,
-                           "route": "/internal/tools/get_sales_metrics", "request": {"scope": {}, "currentPeriod": period.as_wire()}})
+                           "route": "/internal/tools/get_sales_metrics", "request": request})
             try:
                 tool_call_started = self.clock()
                 evidence = self.adapter.execute(period, call.id)
@@ -193,7 +208,7 @@ class NativeRuntime:
                            "salesAmount": final.sales_amount, "orderCount": final.order_count},
                            "rawFinalContent": second.content})
             self.raw_final_content = second.content
-            state.final_answer = render_answer(final)
+            state.final_answer = render_answer(final, current_month=isinstance(period, MonthIntent) and period.kind == "current_month")
             if self.emit:
                 self.emit("answer.validation.completed", "validating", {"attemptId": f"{state.run_id}:model:2",
                            "finalSalesAnswer": {"metric": final.metric, "currency": final.currency,
@@ -245,8 +260,9 @@ def production_worker(connection, run_id: str, payload: dict[str, Any]) -> dict[
     admission = WorkerAdmission(connection, run_id)
     command = payload.get("command", "run")
     question = payload.get("question", "")
+    relative_months = config.allocation_id == WEB_S01_B_ALLOCATION and payload.get("entrypoint") == "web"
     model = DeepSeekClient(api_key=config.api_key, base_url=config.api_base_url,
-                           model=config.model, timeout=config.model_timeout_seconds)
+                           model=config.model, timeout=config.model_timeout_seconds, relative_months=relative_months)
     try:
         if command == "hello-llm":
             attempt_id = f"{run_id}:model:1"
@@ -285,7 +301,8 @@ def production_worker(connection, run_id: str, payload: dict[str, Any]) -> dict[
         with GatewayClient(url=config.gateway_url, token=config.gateway_token,
                            timeout_seconds=config.tool_timeout_seconds) as gateway:
             result = NativeRuntime(model=model, adapter=gateway, admission=admission,
-                                   run_timeout=config.run_timeout_seconds, emit=emit).run(question, run_id)
+                                   run_timeout=config.run_timeout_seconds, emit=emit,
+                                   relative_months=relative_months).run(question, run_id)
         return result.as_dict()
     finally:
         model.close()

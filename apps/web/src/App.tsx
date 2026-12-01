@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { parseAnalysisResponse, type AnalysisResponse } from '@eaa/shared';
+import { useRef, useState } from 'react';
+import { parseAnalysisResponse, SALES_DEMO_AS_OF, type AnalysisResponse } from '@eaa/shared';
+import type { TextAreaRef } from 'antd/es/input/TextArea';
 import { HealthCheck } from './HealthCheck';
 import { AppShell } from './ui/AppShell';
 import { AnalysisPanel } from './ui/AnalysisPanel';
@@ -11,11 +12,21 @@ import type { ExecutionEvent } from './ui/ExecutionTimeline';
 import { WelcomeScreen } from './ui/WelcomeScreen';
 
 const demo = import.meta.env.VITE_ANALYSIS_DEMO === '1';
-const acceptance = !demo && import.meta.env.VITE_ANALYSIS_ACCEPTANCE === '1';
+const acceptanceMode = import.meta.env.VITE_ANALYSIS_ACCEPTANCE;
+const acceptance = !demo && (acceptanceMode === '1' || acceptanceMode === 's01-b');
+const currentExample = '本月销售额是多少？';
+const previousExample = '上月有多少订单？';
+const fixedExample = '2026年10月的销售额是多少，有多少订单？';
+const examples = acceptance
+  ? [acceptanceMode === '1' ? fixedExample : currentExample]
+  : [currentExample, previousExample];
 type Success = Extract<AnalysisResponse, { status: 'completed' }>;
 type Turn = { question: string; response: AnalysisResponse };
 
-const date = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', dateStyle: 'short' });
+const dateTime = new Intl.DateTimeFormat('zh-CN', {
+  timeZone: 'Asia/Shanghai', dateStyle: 'short', timeStyle: 'short', hourCycle: 'h23',
+});
+const formatDateTime = (value: string) => dateTime.format(new Date(value));
 const integer = new Intl.NumberFormat('zh-CN');
 const connectionError: AnalysisResponse = {
   status: 'error', runId: null,
@@ -30,12 +41,14 @@ function formatAmount(amount: string) {
 function resultBlocks(response: Success): AnalysisBlockInput[] {
   const { result, runId } = response;
   return [
-    { id: `${runId}-metrics`, type: 'metric', title: '核心指标', sourceLabel: '已通过 /api/analysis 响应校验的真实结果', items: [
+    { id: `${runId}-metrics`, type: 'metric', title: '核心指标',
+      sourceLabel: response.mode === 'mock' ? '模拟服务返回的已校验结果' : '分析服务返回的已校验结果', items: [
       { label: '已支付销售额', value: formatAmount(result.salesAmount), detail: '币种 CNY' },
       { label: '订单数', value: integer.format(BigInt(result.orderCount)), unit: '笔', detail: '已支付订单' },
     ] },
     { id: `${runId}-evidence`, type: 'evidence', items: [
-      { label: '统计期间', value: `${date.format(new Date(result.period.start))} 至 ${date.format(new Date(result.period.endExclusive))}（结束日不含）` },
+      { label: '统计期间', value: `${formatDateTime(result.period.start)} 至 ${formatDateTime(result.period.endExclusive)}（不含结束时刻）` },
+      ...(result.analysisAsOf ? [{ label: '数据截至', value: `${formatDateTime(result.analysisAsOf)} 北京时间` }] : []),
       { label: '口径', value: '上海时间 · 已支付订单 · CNY' },
       { label: '分析编号', value: result.analysisId },
       { label: 'Run ID', value: runId },
@@ -56,12 +69,16 @@ export function App() {
   const [pending, setPending] = useState<string | null>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
+  const input = useRef<TextAreaRef>(null);
+  const requestInFlight = useRef(false);
   const current = turns.find(turn => turn.response.runId === selected && turn.response.status === 'completed');
 
   async function submit() {
     const prompt = question.trim();
-    if (!prompt || pending) return;
+    if (!prompt || requestInFlight.current) return;
+    requestInFlight.current = true;
     setPending(prompt);
+    setSelected(null);
     setQuestion('');
     let result = connectionError;
     try {
@@ -75,6 +92,7 @@ export function App() {
     } finally {
       setTurns(previous => [...previous, { question: prompt, response: result }]);
       if (result.status === 'completed') setSelected(result.runId);
+      requestInFlight.current = false;
       setPending(null);
     }
   }
@@ -83,7 +101,8 @@ export function App() {
     { id: `question-${index}`, role: 'user' as const, content: prompt },
     response.status === 'completed'
       ? { id: `answer-${response.runId}`, role: 'assistant' as const, content: response.answer, resultId: response.runId }
-      : { id: `error-${index}`, role: 'assistant' as const, content: response.error.message, tone: 'error' as const },
+      : { id: `feedback-${index}`, role: 'assistant' as const, content: response.error.message,
+        tone: response.error.code === 'CLARIFY_MONTH' ? 'default' as const : 'error' as const },
   ]);
   if (pending) messages.push(
     { id: 'pending-question', role: 'user', content: pending },
@@ -93,19 +112,21 @@ export function App() {
   return <AppShell analysisOpen={Boolean(current)} mode={current?.response.status === 'completed' ? current.response.mode : null}>
     <div className="workspace">
       <section className="conversation-pane" aria-label="分析对话">
-        {demo && <div className="context-banner">离线演示模式：结果来自明确标注的模拟服务。</div>}
-        {acceptance && <div className="context-banner">真实验收模式：当前额度仅供一次固定问题验证。</div>}
+        <p className="context-banner">演示数据基准 {formatDateTime(SALES_DEMO_AS_OF)} 北京时间。「本月」和「上月」按此解释。</p>
+        {demo && <p className="context-banner"><strong>离线演示</strong> · 本页使用模拟模型和销售数据。</p>}
+        {acceptance && <p className="context-banner"><strong>真实验收</strong> · 请提交下方验收问题。本次额度仅供一次问答。</p>}
         <div className="conversation-scroll">
           {turns.length === 0 && !pending
-            ? <WelcomeScreen onSelect={setQuestion} />
+            ? <WelcomeScreen prompts={examples} onSelect={prompt => { setQuestion(prompt); input.current?.focus(); }} />
             : <MessageList messages={messages} selectedResultId={selected} onSelectResult={setSelected} />}
         </div>
-        <MessageComposer value={question} busy={pending !== null} onChange={setQuestion} onSubmit={() => void submit()} />
+        <MessageComposer inputRef={input} value={question} busy={pending !== null} onChange={setQuestion} onSubmit={() => void submit()} />
         <details className="diagnostics"><summary>服务诊断</summary><HealthCheck /></details>
       </section>
       {current?.response.status === 'completed' && <AnalysisPanel title="经营分析结果" question={current.question}
         badge={current.response.mode === 'mock' ? '模拟数据' : '可信结果'} blocks={resultBlocks(current.response)}
-        events={resultEvents(current.response)} onClose={() => setSelected(null)} />}
+        events={resultEvents(current.response)} eventSummaryLabel={current.response.mode === 'mock' ? '个模拟运行事件' : undefined}
+        onClose={() => setSelected(null)} />}
     </div>
   </AppShell>;
 }

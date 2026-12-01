@@ -1,11 +1,11 @@
-import type { ComparisonBasis, Period } from '@eaa/shared';
+import { SALES_DEMO_AS_OF, SALES_DEMO_COVERAGE_START, type ComparisonBasis, type Period } from '@eaa/shared';
 import { SalesAnalysisError } from './errors.js';
-import { parseTimestamp } from './validation.js';
+import { onlyKeys, parseTimestamp, record } from './validation.js';
 
 export const SALES_TIMEZONE = 'Asia/Shanghai' as const;
-export const DEMO_AS_OF = '2026-11-15T20:00:00+08:00';
+export const DEMO_AS_OF = SALES_DEMO_AS_OF;
 export const DEMO_COVERAGE: Readonly<Period> = Object.freeze({
-  start: '2024-11-01T00:00:00+08:00', endExclusive: DEMO_AS_OF,
+  start: SALES_DEMO_COVERAGE_START, endExclusive: DEMO_AS_OF,
 });
 const OFFSET = 8 * 60 * 60 * 1000;
 export type CalendarKind = 'month' | 'quarter';
@@ -38,6 +38,34 @@ export function naturalPeriod(kind: CalendarKind, containing: string): Period {
     start: shanghaiTimestamp(monthBoundary(local.getUTCFullYear(), month)),
     endExclusive: shanghaiTimestamp(monthBoundary(local.getUTCFullYear(), month + months)),
   };
+}
+
+/** Resolve one month against the trusted snapshot. No comparison window is added. */
+export function resolveSalesMonth(value: unknown, analysisAsOf: string): Period {
+  const intent = record(value);
+  if (intent.kind === 'explicit_month') {
+    onlyKeys(intent, ['kind', 'year', 'month']);
+    const { year, month } = intent;
+    if (typeof year !== 'number' || !Number.isInteger(year) || year < 1900 || year > 9998
+        || typeof month !== 'number' || !Number.isInteger(month) || month < 1 || month > 12) {
+      throw new SalesAnalysisError('INVALID_ARGUMENT');
+    }
+    return { start: shanghaiTimestamp(monthBoundary(year, month - 1)), endExclusive: shanghaiTimestamp(monthBoundary(year, month)) };
+  }
+  onlyKeys(intent, ['kind']);
+  const start = parseTimestamp(naturalPeriod('month', analysisAsOf).start);
+  if (intent.kind === 'current_month') {
+    if (start >= parseTimestamp(analysisAsOf)) throw new SalesAnalysisError('COVERAGE_INSUFFICIENT');
+    return { start: shanghaiTimestamp(start), endExclusive: analysisAsOf };
+  }
+  if (intent.kind === 'previous_month') {
+    const local = new Date(start + OFFSET);
+    return {
+      start: shanghaiTimestamp(monthBoundary(local.getUTCFullYear(), local.getUTCMonth() - 1)),
+      endExclusive: shanghaiTimestamp(start),
+    };
+  }
+  throw new SalesAnalysisError('INVALID_ARGUMENT');
 }
 
 /** Elapsed Shanghai calendar days plus time-of-day equals elapsed milliseconds under the fixed +08 rule. */

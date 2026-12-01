@@ -1,3 +1,6 @@
+export const SALES_DEMO_AS_OF = '2026-11-15T20:00:00+08:00';
+export const SALES_DEMO_COVERAGE_START = '2024-11-01T00:00:00+08:00';
+
 export type AnalysisStep = { sequence: number; kind: 'model' | 'tool'; latencyMs: number };
 
 export type AnalysisResponse = {
@@ -10,6 +13,7 @@ export type AnalysisResponse = {
     currency: 'CNY';
     timezone: 'Asia/Shanghai';
     period: { start: string; endExclusive: string };
+    analysisAsOf?: string;
     salesAmount: string;
     orderCount: string;
   };
@@ -45,10 +49,11 @@ export function parseAnalysisResponse(value: unknown): AnalysisResponse | null {
   if (value.status !== 'completed' || runId === null || (value.mode !== 'mock' && value.mode !== 'real') ||
       typeof value.answer !== 'string' || !value.answer || value.answer.length > 500 ||
       !record(value.result) || !Array.isArray(value.steps) || value.steps.length !== 3) return null;
-  const { analysisId, currency, timezone, period, salesAmount, orderCount } = value.result;
+  const { analysisId, currency, timezone, period, analysisAsOf, salesAmount, orderCount } = value.result;
   if (typeof analysisId !== 'string' || !uuidPattern.test(analysisId) || currency !== 'CNY' ||
       timezone !== 'Asia/Shanghai' || !record(period) || !timestamp(period.start) ||
       !timestamp(period.endExclusive) || Date.parse(period.start) >= Date.parse(period.endExclusive) ||
+      (analysisAsOf !== undefined && (!timestamp(analysisAsOf) || Date.parse(period.endExclusive) > Date.parse(analysisAsOf))) ||
       typeof salesAmount !== 'string' || !amountPattern.test(salesAmount) ||
       typeof orderCount !== 'string' || !countPattern.test(orderCount)) return null;
   const steps: AnalysisStep[] = [];
@@ -62,7 +67,11 @@ export function parseAnalysisResponse(value: unknown): AnalysisResponse | null {
   }
   return {
     status: 'completed', runId, mode: value.mode, answer: value.answer,
-    result: { analysisId, currency, timezone, period: { start: period.start, endExclusive: period.endExclusive }, salesAmount, orderCount },
+    result: {
+      analysisId, currency, timezone, period: { start: period.start, endExclusive: period.endExclusive },
+      ...(analysisAsOf === undefined ? {} : { analysisAsOf }),
+      salesAmount, orderCount,
+    },
     steps,
   };
 }

@@ -39,6 +39,8 @@ reservation 转为 uncertain，不自动恢复。
 
 Main 已验收固定十月真实浏览器查询，代码已推送至 `origin/main`（`e86458c`）。本次验收后正式 Ledger 为 **V5 r57**，该单次分配余额为 **0M/0T**。页面结果与证据见[S01 Web 验收归档](../../docs/milestones/S01_WEB_ACCEPTANCE.md)。
 
-在仓库根目录运行 `node scripts/demo-web-analysis.mjs`，打开 `http://127.0.0.1:5174`。离线演示使用模拟模型、模拟 Gateway 和新建的临时账本，显示「离线演示」。点击推荐问题并发送，一次启动可执行一次完整模拟查询。用 Ctrl+C 结束演示。
+在仓库根目录运行 `node scripts/demo-web-analysis.mjs`，打开 `http://127.0.0.1:5174`。离线演示使用模拟模型、模拟 Gateway 和每次查询独立的临时账本。页面显示「离线演示」及演示数据基准 **2026-11-15 20:00 北京时间**。可依次试问「本月销售额是多少？」「上月有多少订单？」或输入一个明确的年月。用 Ctrl+C 结束演示。
 
-`node scripts/demo-web-analysis.mjs --verify` 使用已有 Playwright Chromium，通过真实本机浏览器、Node 和 Python 检查成功、重复提交、预算不足、数据不可用及超时。服务间通信限于本机，Worker 禁止网络外联。
+S01-B 的真实验收候选分配仅放行「本月销售额是多少？」一次。正式 Ledger 的迁移、该分配的启用及真实请求均等待 Main 单独授权。
+
+`node scripts/demo-web-analysis.mjs --verify` 使用已有 Playwright Chromium，通过本机浏览器、Node 和 Python 验证相对月份、固定月份、覆盖与澄清提示、零值、重复提交、预算与权限，以及失败和超时。服务间通信限于本机，Worker 禁止网络外联。

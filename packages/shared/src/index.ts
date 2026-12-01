@@ -20,5 +20,5 @@ export type SystemHealth = {
 
 export type * from './sales.js';
 
-export { parseAnalysisResponse } from './analysis.js';
+export { parseAnalysisResponse, SALES_DEMO_AS_OF, SALES_DEMO_COVERAGE_START } from './analysis.js';
 export type { AnalysisResponse, AnalysisStep } from './analysis.js';
