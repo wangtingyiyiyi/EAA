@@ -43,6 +43,14 @@ WEB_S01_B_POLICY = "S01-B-WEB-ACCEPTANCE-1"
 WEB_S01_B_LIMITS = {"model": 18, "tool": 8}
 WEB_S01_B_QUESTION = "本月销售额是多少？"
 WEB_S01_B_CASE = "EVAL-S01-B-WEB-001"
+WEB_V1_DEMO_ALLOCATION = "web_v1_demo"
+WEB_V1_DEMO_POLICY = "V1-LOCAL-DEMO-1"
+WEB_V1_DEMO_APPROVAL_ID = "AGENT-V1-DEMO-01"
+WEB_V1_DEMO_ACTOR = "local-sales-director"
+WEB_V1_DEMO_LIMITS = {"model": 4, "tool": 2}
+WEB_V1_DAILY_ALLOCATION = "web_v1_daily"
+WEB_V1_DAILY_POLICY = "V1-LOCAL-DAILY-1"
+V1_WEB_ALLOCATIONS = frozenset({WEB_V1_DEMO_ALLOCATION, WEB_V1_DAILY_ALLOCATION})
 
 WEB_ACCEPTANCE_POLICIES = {
     WEB_ACCEPTANCE_ALLOCATION: (4, WEB_ACCEPTANCE_POLICY, WEB_ACCEPTANCE_APPROVAL_ID),
@@ -88,6 +96,18 @@ def initial_ledger(authorization_id: str) -> dict[str, Any]:
         "consumedAttempts": [],
         "uncertainReservations": [],
     }
+
+
+def initial_v1_demo_for_test(authorization_id: str) -> dict[str, Any]:
+    """Build the isolated demo profile for offline fixtures only."""
+    doc = initial_ledger(authorization_id)
+    doc.update({
+        "policyVersion": WEB_V1_DEMO_POLICY,
+        "approvalId": WEB_V1_DEMO_APPROVAL_ID,
+        "totalLimits": WEB_V1_DEMO_LIMITS,
+        "experimentAllocations": {WEB_V1_DEMO_ALLOCATION: {"limits": WEB_V1_DEMO_LIMITS}},
+    })
+    return validate_ledger(doc, authorization_id)
 
 
 def initial_ledger_v2_for_test(authorization_id: str, approval_id: str = RERUN_APPROVAL_ID) -> dict[str, Any]:
@@ -250,10 +270,25 @@ def validate_ledger(doc: Any, authorization_id: str) -> dict[str, Any]:
     v3_fields = v2_fields | {"qaSingleUseAuthorizations"}
     if not isinstance(doc, dict) or "schemaVersion" not in doc:
         raise BudgetError("Invalid ledger structure")
-    if type(doc["schemaVersion"]) is not int or doc["authorizationId"] != authorization_id:
+    if type(doc["schemaVersion"]) is not int or doc.get("authorizationId") != authorization_id:
         raise BudgetError("Ledger identity mismatch")
     version = doc["schemaVersion"]
-    if version == 1:
+    if version == 1 and doc.get("policyVersion") == WEB_V1_DEMO_POLICY:
+        if set(doc) != v1_fields | {"policyVersion", "approvalId"} or doc["approvalId"] != WEB_V1_DEMO_APPROVAL_ID:
+            raise BudgetError("Invalid isolated V1 demo policy")
+        expected_limits = WEB_V1_DEMO_LIMITS
+        expected_allocations = {WEB_V1_DEMO_ALLOCATION: {"limits": WEB_V1_DEMO_LIMITS}}
+    elif version == 1 and doc.get("policyVersion") == WEB_V1_DAILY_POLICY:
+        # This ledger is provisioned externally by the authorized local operator.
+        expected_limits = doc.get("totalLimits")
+        if (set(doc) != v1_fields | {"policyVersion", "approvalId"}
+                or not isinstance(doc["approvalId"], str) or not doc["approvalId"].strip()
+                or not isinstance(expected_limits, dict) or set(expected_limits) != set(LIMITS)
+                or any(type(value) is not int or not 0 < value <= 2**53 - 1
+                       for value in expected_limits.values())):
+            raise BudgetError("Invalid daily Web budget policy")
+        expected_allocations = {WEB_V1_DAILY_ALLOCATION: {"limits": expected_limits}}
+    elif version == 1:
         if set(doc) != v1_fields:
             raise BudgetError("Invalid V1 ledger structure")
         expected_limits, expected_allocations = LIMITS, {key: {"limits": value} for key, value in ALLOCATIONS.items()}

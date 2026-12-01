@@ -1,5 +1,5 @@
 export type MetricBlock = { id: string; type: 'metric'; title?: string; sourceLabel: string; items: Array<{ label: string; value: string; unit?: string; detail?: string }> };
-export type ChartBlock = { id: string; type: 'chart'; title: string; unit?: string; sourceLabel: string; points: Array<{ label: string; value: number }> };
+export type ChartBlock = { id: string; type: 'chart'; title: string; variant?: 'bar'; unit?: string; sourceLabel: string; points: Array<{ label: string; value: number }> };
 export type TableBlock = { id: string; type: 'table'; title: string; sourceLabel: string; columns: Array<{ key: string; label: string; align?: 'left' | 'right' }>; rows: Array<Record<string, string>> };
 export type InsightBlock = { id: string; type: 'insight'; title: string; body: string; evidenceLabel: string };
 export type EvidenceBlock = { id: string; type: 'evidence'; title?: string; items: Array<{ label: string; value: string }> };
@@ -27,7 +27,7 @@ export function validateAnalysisBlock(value: AnalysisBlockInput): AnalysisBlock 
         (item.unit === undefined || typeof item.unit === 'string') && (item.detail === undefined || typeof item.detail === 'string'))) {
     return value as MetricBlock;
   }
-  if (base(candidate, 'chart') && text(candidate.title) && text(candidate.sourceLabel) && Array.isArray(candidate.points) && candidate.points.length > 0 &&
+  if (base(candidate, 'chart') && (candidate.variant === undefined || candidate.variant === 'bar') && text(candidate.title) && text(candidate.sourceLabel) && Array.isArray(candidate.points) && candidate.points.length > 0 &&
       candidate.points.every(point => record(point) && text(point.label) && typeof point.value === 'number' && Number.isFinite(point.value))) {
     return value as ChartBlock;
   }

@@ -1,13 +1,14 @@
 from __future__ import annotations
 
+from copy import deepcopy
 from dataclasses import dataclass
 import re
 from datetime import datetime
-from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from decimal import Decimal, ROUND_HALF_UP, localcontext
 from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
-from .contracts import ContractError, Period, SalesEvidence, ToolCall, strict_json_loads
+from .contracts import ContractError, Period, SalesComparison, SalesEvidence, ToolCall, strict_json_loads
 
 
 TOOL_NAME = "get_sales_metrics"
@@ -55,6 +56,13 @@ MONTH_TOOL_DEFINITION: dict[str, Any] = {
         },
     },
 }
+
+
+V1_SALES_TOOL_DEFINITION = deepcopy(MONTH_TOOL_DEFINITION)
+V1_SALES_TOOL_DEFINITION["function"]["description"] = "查询全公司单月销售或本月与上月同期的已支付销售额。服务器解析演示数据基准。"
+V1_SALES_TOOL_DEFINITION["function"]["parameters"]["properties"]["periodIntent"]["properties"]["kind"]["enum"].append(
+    "current_month_comparison"
+)
 
 
 @dataclass(frozen=True)
@@ -116,12 +124,15 @@ def validate_tool_arguments(raw: str) -> Period:
     return Period(start=start_text, end_exclusive=end_text)
 
 
-def _validate_month_arguments(raw: str) -> MonthIntent:
+def _validate_month_arguments(raw: str, *, allow_comparison: bool) -> MonthIntent:
     value = _object(strict_json_loads(raw), {"periodIntent"}, "month arguments")["periodIntent"]
     if not isinstance(value, dict):
         raise ContractError("Invalid period intent")
     kind = value.get("kind")
-    if kind in ("current_month", "previous_month") and set(value) == {"kind"}:
+    kinds = ("current_month", "previous_month")
+    if allow_comparison:
+        kinds += ("current_month_comparison",)
+    if kind in kinds and set(value) == {"kind"}:
         return MonthIntent(kind)
     if kind == "explicit_month" and set(value) == {"kind", "year", "month"}:
         year, month = value["year"], value["month"]
@@ -134,7 +145,7 @@ def _expected_window(intent: MonthIntent, reference: datetime) -> tuple[datetime
     shanghai = ZoneInfo("Asia/Shanghai")
     reference = reference.astimezone(shanghai)
     year, month = reference.year, reference.month
-    if intent.kind == "current_month":
+    if intent.kind in {"current_month", "current_month_comparison"}:
         return reference.replace(day=1, hour=0, minute=0, second=0, microsecond=0), reference
     if intent.kind == "previous_month":
         year, month = (year - 1, 12) if month == 1 else (year, month - 1)
@@ -145,13 +156,16 @@ def _expected_window(intent: MonthIntent, reference: datetime) -> tuple[datetime
     return start, datetime(next_year, next_month, 1, tzinfo=shanghai)
 
 
-def validate_tool_batch(calls: tuple[ToolCall, ...], *, relative_months: bool = False) -> tuple[ToolCall, Period | MonthIntent]:
+def validate_tool_batch(calls: tuple[ToolCall, ...], *, relative_months: bool = False,
+                        allow_comparison: bool = False) -> tuple[ToolCall, Period | MonthIntent]:
     if len(calls) != 1:
         raise ContractError("Exactly one tool call is required")
     call = calls[0]
     if not call.id.strip() or call.name != TOOL_NAME:
         raise ContractError("Tool call is not allowed")
-    return call, (_validate_month_arguments(call.arguments) if relative_months else validate_tool_arguments(call.arguments))
+    if relative_months:
+        return call, _validate_month_arguments(call.arguments, allow_comparison=allow_comparison)
+    return call, validate_tool_arguments(call.arguments)
 
 
 def _object(value: Any, keys: set[str], name: str) -> dict[str, Any]:
@@ -168,19 +182,81 @@ def _money(value: Any, name: str, nullable: bool = False) -> str | None:
     return value
 
 
+def _rounded(value: Decimal) -> str:
+    rounded = value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    return "0.00" if rounded.is_zero() else format(rounded, ".2f")
+
+
+def _validated_metrics(value: Any, matching: Any) -> tuple[str, str, str | None, Decimal | None]:
+    metrics = _object(value, {"salesAmount", "orderCount", "averageOrderValue"}, "metrics")
+    sales = _money(metrics["salesAmount"], "salesAmount")
+    order_count = metrics["orderCount"]
+    if not isinstance(order_count, str) or not _COUNT.fullmatch(order_count):
+        raise ContractError("Invalid orderCount")
+    count = int(order_count)
+    if matching != ("has_orders" if count else "no_matching_orders"):
+        raise ContractError("Matching status does not agree with orderCount")
+    aov = _money(metrics["averageOrderValue"], "averageOrderValue", nullable=True)
+    with localcontext() as arithmetic:
+        arithmetic.prec = 80
+        average = Decimal(sales) / count if count else None
+        if aov != (_rounded(average) if average is not None else None) or not count and sales != "0.00":
+            raise ContractError("Order metrics are inconsistent")
+    return sales, order_count, aov, average
+
+
+def _rate(current: Decimal, baseline: Decimal) -> str | None:
+    return _rounded((current - baseline) * 100 / baseline) if baseline else None
+
+
+def _comparison(root: dict[str, Any], context: dict[str, Any], current: tuple, matching: dict,
+                reference: datetime, start: datetime, end: datetime) -> SalesComparison:
+    baseline = _object(context["baselinePeriod"], {"start", "endExclusive"}, "baseline period")
+    expected_start, natural_end = _expected_window(MonthIntent("previous_month"), reference)
+    proposed_end = expected_start + (end - start)
+    truncated = proposed_end > natural_end
+    if (context["comparisonBasis"] != "previous_month_same_progress"
+            or context["baselineTruncated"] is not truncated
+            or parse_timestamp(baseline["start"]) != expected_start
+            or parse_timestamp(baseline["endExclusive"]) != min(proposed_end, natural_end)):
+        raise ContractError("Invalid same-progress comparison window")
+    prior_sales, prior_orders, _, prior_aov = _validated_metrics(root["baseline"], matching["baseline"])
+    supplied = _object(root["change"], {
+        "salesAmount", "salesRatePercent", "orderCount", "orderCountRatePercent",
+        "averageOrderValue", "averageOrderValueRatePercent",
+    }, "change")
+    with localcontext() as arithmetic:
+        arithmetic.prec = 80
+        sales, count, _, average = current
+        current_amount, prior_amount = Decimal(sales), Decimal(prior_sales)
+        both_averages = average is not None and prior_aov is not None
+        change = {
+            "salesAmount": _rounded(current_amount - prior_amount),
+            "salesRatePercent": _rate(current_amount, prior_amount),
+            "orderCount": str(int(count) - int(prior_orders)),
+            "orderCountRatePercent": _rate(Decimal(count), Decimal(prior_orders)),
+            "averageOrderValue": _rounded(average - prior_aov) if both_averages else None,
+            "averageOrderValueRatePercent": _rate(average, prior_aov) if both_averages else None,
+        }
+    if supplied != change:
+        raise ContractError("Comparison metrics do not reconcile")
+    return SalesComparison(Period(baseline["start"], baseline["endExclusive"]), prior_sales,
+                           change["salesAmount"], change["salesRatePercent"], truncated)
+
+
 def build_sales_evidence(raw: str, http_status: int, requested: Period | MonthIntent, tool_call_id: str) -> SalesEvidence:
     value = strict_json_loads(raw)
     if http_status != 200:
         raise ContractError("Gateway did not return a successful business result")
     root = _object(value, {"status", "tool", "context", "current", "baseline", "change", "matching", "warnings"}, "success")
-    if root["status"] != "ok" or root["tool"] != TOOL_NAME or root["baseline"] is not None or root["change"] is not None:
+    is_comparison = isinstance(requested, MonthIntent) and requested.kind == "current_month_comparison"
+    if root["status"] != "ok" or root["tool"] != TOOL_NAME:
         raise ContractError("Invalid success invariants")
     context = _object(root["context"], {
         "analysisId", "analysisAsOf", "datasetVersion", "metricDefinitionVersion", "calculationVersion",
         "timezone", "currency", "metric", "scope", "comparisonMode", "comparisonBasis", "currentPeriod",
         "baselinePeriod", "baselineTruncated", "coverageStatus",
     }, "context")
-    current = _object(root["current"], {"salesAmount", "orderCount", "averageOrderValue"}, "current")
     matching = _object(root["matching"], {"current", "baseline"}, "matching")
     period = _object(context["currentPeriod"], {"start", "endExclusive"}, "currentPeriod")
     if not isinstance(context["analysisId"], str) or not _UUID.fullmatch(context["analysisId"]):
@@ -193,34 +269,29 @@ def build_sales_evidence(raw: str, http_status: int, requested: Period | MonthIn
         raise ContractError("Response period differs from request")
     if end > analysis_as_of:
         raise ContractError("Response period exceeds analysisAsOf")
-    if context["scope"] != {} or context["comparisonMode"] != "single" or context["comparisonBasis"] is not None:
+    if context["scope"] != {} or context["comparisonMode"] != ("double" if is_comparison else "single"):
         raise ContractError("Invalid comparison context")
-    if context["baselinePeriod"] is not None or context["baselineTruncated"] is not False or context["coverageStatus"] != "complete":
-        raise ContractError("Invalid coverage or baseline context")
+    if context["coverageStatus"] != "complete":
+        raise ContractError("Invalid coverage context")
     if context["timezone"] != "Asia/Shanghai" or context["currency"] != "CNY" or context["metric"] != "paid_sales_amount":
         raise ContractError("Invalid metric context")
     for name in ("datasetVersion", "metricDefinitionVersion", "calculationVersion"):
         if not isinstance(context[name], str) or not context[name].strip():
             raise ContractError("Missing version evidence")
-    sales = _money(current["salesAmount"], "salesAmount")
-    order_count = current["orderCount"]
-    if not isinstance(order_count, str) or not _COUNT.fullmatch(order_count):
-        raise ContractError("Invalid orderCount")
-    aov = _money(current["averageOrderValue"], "averageOrderValue", nullable=True)
-    count = int(order_count)
-    expected_matching = "no_matching_orders" if count == 0 else "has_orders"
-    if matching != {"current": expected_matching, "baseline": None}:
-        raise ContractError("Matching status does not agree with orderCount")
-    if count == 0:
-        if sales != "0.00" or aov is not None:
-            raise ContractError("Zero-order metrics are inconsistent")
-    else:
-        expected_aov = (Decimal(sales) / Decimal(count)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-        if aov is None or Decimal(aov) != expected_aov:
-            raise ContractError("Average order value is inconsistent")
+    current = _validated_metrics(root["current"], matching["current"])
+    sales, order_count, aov, _ = current
     warnings = root["warnings"]
     if not isinstance(warnings, list) or any(not isinstance(item, str) for item in warnings):
         raise ContractError("Invalid warnings")
+    comparison = None
+    if is_comparison:
+        comparison = _comparison(root, context, current, matching, analysis_as_of, start, end)
+        if ("BASELINE_TRUNCATED" in warnings) != comparison.baseline_truncated:
+            raise ContractError("Missing or unexpected baseline truncation warning")
+    elif (context["comparisonBasis"] is not None or context["baselinePeriod"] is not None
+          or context["baselineTruncated"] is not False or matching["baseline"] is not None
+          or root["baseline"] is not None or root["change"] is not None):
+        raise ContractError("Unexpected baseline in single-period result")
     return SalesEvidence(
         analysis_id=context["analysisId"], analysis_as_of=context["analysisAsOf"],
         dataset_version=context["datasetVersion"], metric_definition_version=context["metricDefinitionVersion"],
@@ -228,25 +299,26 @@ def build_sales_evidence(raw: str, http_status: int, requested: Period | MonthIn
         current_period=Period(period["start"], period["endExclusive"]), timezone=context["timezone"],
         currency=context["currency"], metric=context["metric"], coverage_status=context["coverageStatus"],
         sales_amount=sales, order_count=order_count, average_order_value=aov,
-        matching=matching["current"], warnings=tuple(warnings), tool_call_id=tool_call_id,
+        matching=matching["current"], warnings=tuple(warnings), tool_call_id=tool_call_id, comparison=comparison,
     )
 
 
 def evidence_projection(evidence: SalesEvidence) -> dict[str, Any]:
     safe_warnings = [value for value in evidence.warnings if value in {
-        "SALES_RATE_BASELINE_ZERO", "ORDER_COUNT_RATE_BASELINE_ZERO", "AVERAGE_ORDER_VALUE_CHANGE_UNAVAILABLE"
+        "SALES_RATE_BASELINE_ZERO", "ORDER_COUNT_RATE_BASELINE_ZERO", "AVERAGE_ORDER_VALUE_CHANGE_UNAVAILABLE", "BASELINE_TRUNCATED"
     }]
     return {
         "status": "ok", "tool": TOOL_NAME,
         "context": {
             "analysisAsOf": evidence.analysis_as_of, "timezone": evidence.timezone,
             "currency": evidence.currency, "metric": evidence.metric, "scope": {},
-            "comparisonMode": "single", "currentPeriod": evidence.current_period.as_wire(),
+            "comparisonMode": "double" if evidence.comparison else "single", "currentPeriod": evidence.current_period.as_wire(),
             "coverageStatus": evidence.coverage_status,
         },
         "current": {"salesAmount": evidence.sales_amount, "orderCount": evidence.order_count,
                     "averageOrderValue": evidence.average_order_value},
         "matching": {"current": evidence.matching}, "warnings": safe_warnings,
+        **({"comparison": evidence.comparison.as_wire()} if evidence.comparison else {}),
     }
 
 

@@ -21,15 +21,17 @@ export function ChartBlock({ block }: { block: ChartData }) {
     void Promise.all([import('echarts/core'), import('echarts/charts'), import('echarts/components'), import('echarts/renderers')])
       .then(([core, charts, components, renderers]) => {
         if (disposed || !element.current) return;
-        core.use([charts.LineChart, components.GridComponent, components.TooltipComponent, renderers.CanvasRenderer]);
+        core.use([block.variant === 'bar' ? charts.BarChart : charts.LineChart, components.GridComponent, components.TooltipComponent, renderers.CanvasRenderer]);
         chart = core.init(element.current);
         chart.setOption({
           animationDuration: 180, grid: { left: 42, right: 18, top: 22, bottom: 32 },
           tooltip: { trigger: 'axis', valueFormatter: (value: unknown) => `${String(value)}${block.unit ?? ''}` },
-          xAxis: { type: 'category', data: block.points.map(point => point.label), boundaryGap: false, axisLine: { lineStyle: { color: '#C9D5CF' } } },
+          xAxis: { type: 'category', data: block.points.map(point => point.label), boundaryGap: block.variant === 'bar', axisLine: { lineStyle: { color: '#C9D5CF' } } },
           yAxis: { type: 'value', name: block.unit, splitLine: { lineStyle: { color: '#E8EEEB' } } },
-          series: [{ type: 'line', data: block.points.map(point => point.value), smooth: true, symbolSize: 7,
-            lineStyle: { width: 3, color: '#176B57' }, itemStyle: { color: '#176B57' }, areaStyle: { color: 'rgba(23,107,87,.08)' } }],
+          series: block.variant === 'bar'
+            ? [{ type: 'bar', data: block.points.map(point => point.value), barMaxWidth: 90, itemStyle: { color: '#176B57' } }]
+            : [{ type: 'line', data: block.points.map(point => point.value), smooth: true, symbolSize: 7,
+                lineStyle: { width: 3, color: '#176B57' }, itemStyle: { color: '#176B57' }, areaStyle: { color: 'rgba(23,107,87,.08)' } }],
         });
         window.addEventListener('resize', resize);
       }).catch(() => { /* Text alternative remains available if the chart module fails. */ });

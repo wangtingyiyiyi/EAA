@@ -1,5 +1,8 @@
 import os
+import re
+import sqlite3
 from collections.abc import Callable
+from contextlib import asynccontextmanager
 from hmac import compare_digest
 from threading import Lock
 from typing import Literal
@@ -10,7 +13,12 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from .analysis import MAX_QUESTION_LENGTH, analysis_error, run_configured_analysis
+from .budget import BudgetLedger, WEB_V1_DAILY_ALLOCATION, WEB_V1_DEMO_ACTOR, WEB_V1_DEMO_ALLOCATION
+from .config import load_config
 from .contracts import ContractError, strict_json_loads
+from .conversation import DailyConversation
+
+_REQUEST_ID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
 
 
 class HealthResponse(BaseModel):
@@ -18,9 +26,54 @@ class HealthResponse(BaseModel):
     status: Literal["ok"] = "ok"
 
 
-def create_app(web_token: str, execute: Callable[[str], tuple[int, dict]]) -> FastAPI:
-    app = FastAPI(title="Enterprise Analytics Agent", version="0.1.0")
+def create_app(web_token: str, execute: Callable[[str], tuple[int, dict]], *, v1_demo: bool = False,
+               daily: DailyConversation | None = None) -> FastAPI:
+    @asynccontextmanager
+    async def lifespan(_):
+        try:
+            yield
+        finally:
+            if daily is not None:
+                daily.close()
+
+    app = FastAPI(title="Enterprise Analytics Agent", version="0.1.0", lifespan=lifespan)
     active_run = Lock()
+
+    def fail(code: str) -> JSONResponse:
+        status, payload = analysis_error(code)
+        return JSONResponse(payload, status_code=status)
+
+    def authorization_error(request: Request) -> str | None:
+        if len(web_token.encode("utf-8")) < 32:
+            return "ANALYSIS_DISABLED"
+        provided = request.headers.get("authorization", "").encode("utf-8")
+        if not compare_digest(provided, f"Bearer {web_token}".encode("utf-8")):
+            return "FORBIDDEN"
+        if (v1_demo or daily is not None) and request.headers.get("x-eaa-demo-actor") != WEB_V1_DEMO_ACTOR:
+            return "FORBIDDEN"
+        return None
+
+    async def read_submission(request: Request, *, with_id: bool = False) -> dict | None:
+        if request.headers.get("content-type", "").split(";", 1)[0].lower() != "application/json":
+            return None
+        raw = bytearray()
+        async for chunk in request.stream():
+            raw.extend(chunk)
+            if len(raw) > 8192:
+                return None
+        try:
+            body = strict_json_loads(raw.decode("utf-8"))
+        except (ContractError, UnicodeDecodeError, RecursionError):
+            return None
+        fields = {"question", "requestId"} if with_id else {"question"}
+        if not isinstance(body, dict) or set(body) != fields or not isinstance(body["question"], str):
+            return None
+        body["question"] = body["question"].strip()
+        if not 1 <= len(body["question"]) <= MAX_QUESTION_LENGTH:
+            return None
+        if with_id and (not isinstance(body["requestId"], str) or not _REQUEST_ID.fullmatch(body["requestId"])):
+            return None
+        return body
 
     @app.get("/health", response_model=HealthResponse)
     def health() -> HealthResponse:
@@ -28,41 +81,62 @@ def create_app(web_token: str, execute: Callable[[str], tuple[int, dict]]) -> Fa
 
     @app.post("/internal/analysis/run")
     async def analyze(request: Request) -> JSONResponse:
-        def fail(code: str) -> JSONResponse:
-            status, payload = analysis_error(code)
-            return JSONResponse(payload, status_code=status)
-
-        if len(web_token.encode("utf-8")) < 32:
+        if daily is not None:
             return fail("ANALYSIS_DISABLED")
-        provided = request.headers.get("authorization", "").encode("utf-8")
-        if not compare_digest(provided, f"Bearer {web_token}".encode("utf-8")):
-            return fail("FORBIDDEN")
-        if request.headers.get("content-type", "").split(";", 1)[0].lower() != "application/json":
-            return fail("INVALID_QUESTION")
-        raw = bytearray()
-        async for chunk in request.stream():
-            raw.extend(chunk)
-            if len(raw) > 8192:
-                return fail("INVALID_QUESTION")
-        try:
-            body = strict_json_loads(raw.decode("utf-8"))
-        except (ContractError, UnicodeDecodeError, RecursionError):
-            return fail("INVALID_QUESTION")
-        if not isinstance(body, dict) or set(body) != {"question"} or not isinstance(body["question"], str):
-            return fail("INVALID_QUESTION")
-        question = body["question"].strip()
-        if not 1 <= len(question) <= MAX_QUESTION_LENGTH:
+        if code := authorization_error(request):
+            return fail(code)
+        body = await read_submission(request)
+        if body is None:
             return fail("INVALID_QUESTION")
         if not active_run.acquire(blocking=False):
             return fail("ANALYSIS_BUSY")
         try:
-            status, payload = await run_in_threadpool(execute, question)
+            status, payload = await run_in_threadpool(execute, body["question"])
             return JSONResponse(payload, status_code=status)
         finally:
             active_run.release()
 
+    @app.get("/internal/analysis/conversation")
+    async def conversation(request: Request) -> JSONResponse:
+        if daily is None:
+            return fail("ANALYSIS_DISABLED")
+        if code := authorization_error(request):
+            return fail(code)
+        try:
+            return JSONResponse(await run_in_threadpool(daily.history))
+        except sqlite3.Error:
+            return fail("CONVERSATION_UNAVAILABLE")
+
+    @app.post("/internal/analysis/conversation/turns")
+    async def submit_daily(request: Request) -> JSONResponse:
+        if daily is None:
+            return fail("ANALYSIS_DISABLED")
+        if code := authorization_error(request):
+            return fail(code)
+        body = await read_submission(request, with_id=True)
+        if body is None:
+            return fail("INVALID_QUESTION")
+        try:
+            status, payload = await run_in_threadpool(daily.submit, body["requestId"], body["question"], execute)
+            return JSONResponse(payload, status_code=status)
+        except sqlite3.Error:
+            return fail("CONVERSATION_UNAVAILABLE")
+
     return app
 
 
-app = create_app(os.environ.get("AGENT_WEB_RUN_TOKEN", ""),
-                 lambda question: run_configured_analysis(question, dict(os.environ)))
+def configured_app() -> FastAPI:
+    env = dict(os.environ)
+    allocation = env.get("AGENT_ALLOCATION_ID")
+    daily = None
+    if allocation == WEB_V1_DAILY_ALLOCATION:
+        config = load_config(env)
+        # Provisioning is a separate gate. Refuse to open conversation storage with a different ledger.
+        BudgetLedger(config.ledger_path, config.lock_path, config.authorization_id).summary(allocation)
+        daily = DailyConversation(config.trace_dir.parent / "conversation.sqlite3")
+    return create_app(env.get("AGENT_WEB_RUN_TOKEN", ""),
+                      lambda question: run_configured_analysis(question, env),
+                      v1_demo=allocation == WEB_V1_DEMO_ALLOCATION, daily=daily)
+
+
+app = configured_app()

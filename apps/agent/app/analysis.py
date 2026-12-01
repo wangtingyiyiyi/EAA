@@ -4,7 +4,10 @@ import re
 from pathlib import Path
 from typing import Any
 
-from .budget import BudgetError, BudgetLedger, CLAIM_FIELDS, WEB_ACCEPTANCE_POLICIES, WEB_ACCEPTANCE_QUESTIONS
+from .budget import (
+    BudgetError, BudgetLedger, CLAIM_FIELDS, WEB_ACCEPTANCE_POLICIES, WEB_ACCEPTANCE_QUESTIONS,
+    V1_WEB_ALLOCATIONS,
+)
 from .config import ConfigError, TrustedConfig, load_config
 from .contracts import ContractError, strict_json_loads
 from .execution import run_controlled
@@ -20,6 +23,9 @@ _ERRORS = {
     "WEB_CASE_NOT_AUTHORIZED": (403, "请提交本次获批的固定验收问题。"),
     "INVALID_QUESTION": (400, "请输入 1 到 1000 字符的问题。"),
     "ANALYSIS_BUSY": (409, "已有分析正在执行，请等待完成。"),
+    "REQUEST_ID_CONFLICT": (409, "该请求已关联到另一道问题。"),
+    "ANALYSIS_INTERRUPTED": (503, "上次分析因服务重启中断，请查看已有结果。"),
+    "CONVERSATION_UNAVAILABLE": (503, "暂时无法读取或保存当前会话。"),
     "BUDGET_EXHAUSTED": (429, "可用分析额度不足。"),
     "CONFIG_INVALID": (503, "问答服务暂不可用。"),
     "BUDGET_LEDGER_INVALID": (503, "分析额度暂不可用。"),
@@ -95,6 +101,7 @@ def _project_result(result: dict, trace_dir: Path) -> dict:
             "period": {field: context["currentPeriod"][field] for field in ("start", "endExclusive")},
             "salesAmount": current["salesAmount"],
             "orderCount": current["orderCount"],
+            **({"comparison": evidence["comparison"]} if "comparison" in evidence else {}),
         },
         "steps": steps,
     }
@@ -131,6 +138,8 @@ def run_configured_analysis(question: str, env: dict[str, str]) -> tuple[int, di
         config = load_config(env)
     except (ConfigError, ValueError):
         return analysis_error("CONFIG_INVALID")
+    if config.allocation_id in V1_WEB_ALLOCATIONS:
+        return run_analysis(question, config)
     if config.allocation_id not in WEB_ACCEPTANCE_POLICIES:
         return analysis_error("ANALYSIS_DISABLED")
     if question != WEB_ACCEPTANCE_QUESTIONS[config.allocation_id]:

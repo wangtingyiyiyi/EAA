@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import uuid
 
-from .budget import BudgetLedger, WEB_ACCEPTANCE_POLICIES
+from .budget import BudgetLedger, V1_WEB_ALLOCATIONS, WEB_ACCEPTANCE_POLICIES
 from .config import TrustedConfig
 from .observability import TraceError, TraceWriter
 from .supervisor import Supervisor
@@ -11,7 +11,7 @@ from .supervisor import Supervisor
 def run_controlled(command: str, question: str, config: TrustedConfig, ledger: BudgetLedger, *,
                    worker_entry: str = "app.runtime:production_worker",
                    web_entrypoint: bool = False) -> tuple[dict, int]:
-    if config.allocation_id in WEB_ACCEPTANCE_POLICIES and not web_entrypoint:
+    if config.allocation_id in {*WEB_ACCEPTANCE_POLICIES, *V1_WEB_ALLOCATIONS} and not web_entrypoint:
         return {"status": "failed", "error": {"category": "control", "code": "PHASE_DENIED",
                 "safe_message": "该额度仅供 Web 验收。"}}, 4
     run_id = f"run_{uuid.uuid4().hex}"

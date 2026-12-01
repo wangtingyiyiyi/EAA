@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from .budget import (BudgetError, BudgetLedger, QA_EV18_ALLOCATION, RERUN_ALLOCATION,
-                     WEB_ACCEPTANCE_CASES, WEB_ACCEPTANCE_POLICIES)
+                     V1_WEB_ALLOCATIONS, WEB_ACCEPTANCE_CASES, WEB_ACCEPTANCE_POLICIES, WEB_V1_DEMO_ACTOR)
 from .observability import TraceError, TraceWriter
 
 
@@ -230,10 +230,11 @@ class Supervisor:
             parent.close(); child.close()
             return SupervisedOutcome(run_id, None, "PHASE_DENIED", 0, 0)
         is_web_acceptance = allocation_id in WEB_ACCEPTANCE_POLICIES
-        if is_web_acceptance and payload.get("entrypoint") != "web":
+        is_v1_web = allocation_id in V1_WEB_ALLOCATIONS
+        if (is_web_acceptance or is_v1_web) and payload.get("entrypoint") != "web":
             parent.close(); child.close()
             return SupervisedOutcome(run_id, None, "PHASE_DENIED", 0, 0)
-        if allocation_id in {RERUN_ALLOCATION, QA_EV18_ALLOCATION, *WEB_ACCEPTANCE_POLICIES} \
+        if allocation_id in {RERUN_ALLOCATION, QA_EV18_ALLOCATION, *V1_WEB_ALLOCATIONS, *WEB_ACCEPTANCE_POLICIES} \
                 and (command != "run" or requested_phases != allowed_groups["run"]):
             parent.close(); child.close()
             return SupervisedOutcome(run_id, None, "PHASE_DENIED", 0, 0)
@@ -297,6 +298,7 @@ class Supervisor:
             safe_trace("run.started", "initialized", {
                 "command": payload.get("command", "test"),
                 "caseId": WEB_ACCEPTANCE_CASES[allocation_id] if is_web_acceptance else payload.get("caseId", ""),
+                **({"actorId": WEB_V1_DEMO_ACTOR} if is_v1_web else {}),
             })
             while self.clock() < deadline:
                 effective = min(deadline, active_deadline or deadline)

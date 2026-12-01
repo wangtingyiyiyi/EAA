@@ -1,0 +1,149 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  isConversationRequestId, parseAnalysisResponse, parseConversationHistory,
+  type ConversationHistory,
+} from '@eaa/shared';
+
+const endpoint = '/api/v1/conversation';
+const pendingKey = 'eaa-v1-daily-pending';
+type Submission = { requestId: string; question: string };
+type Work = Submission & { deliver: boolean };
+
+function remember(value: Submission | null) {
+  try {
+    if (value) sessionStorage.setItem(pendingKey, JSON.stringify(value));
+    else sessionStorage.removeItem(pendingKey);
+  } catch {
+    // The server still restores submissions it has received when browser storage is unavailable.
+  }
+}
+
+function remembered(): Submission | null {
+  try {
+    const value = JSON.parse(sessionStorage.getItem(pendingKey) ?? 'null');
+    if (value && isConversationRequestId(value.requestId) && typeof value.question === 'string' &&
+        value.question.trim() && [...value.question].length <= 1000) {
+      return { requestId: value.requestId, question: value.question };
+    }
+  } catch {
+    // This data is only for recovering a request from the current tab.
+  }
+  return null;
+}
+
+async function history(signal: AbortSignal): Promise<ConversationHistory> {
+  const response = await fetch(endpoint, { signal, cache: 'no-store' });
+  const body = response.ok && parseConversationHistory(await response.json());
+  if (!body) throw new Error('Conversation unavailable');
+  return body;
+}
+
+export function useDailyConversation(enabled: boolean) {
+  const [current, setCurrent] = useState<ConversationHistory>({ turns: [] });
+  const [loaded, setLoaded] = useState(false);
+  const [work, setWork] = useState<Work | null>(null);
+  const [notice, setNotice] = useState('');
+  const [needsRecovery, setNeedsRecovery] = useState(false);
+  const active = useRef(false);
+
+  useEffect(() => {
+    if (!enabled) return;
+    const controller = new AbortController();
+    const signal = controller.signal;
+    async function restore() {
+      try {
+        const session = await fetch(endpoint + '/session', { method: 'POST', signal });
+        if (session.status !== 204) throw new Error('Conversation session unavailable');
+        const conversation = await history(signal);
+        if (signal.aborted) return;
+        setCurrent(conversation);
+        const saved = remembered();
+        const savedTurn = saved && conversation.turns.find(turn => turn.requestId === saved.requestId);
+        const pendingTurn = conversation.turns.find(turn => turn.response === null);
+        if (savedTurn?.response) remember(null);
+        if (saved && !savedTurn) {
+          active.current = true;
+          setWork({ ...saved, deliver: true });
+        } else if (pendingTurn) {
+          active.current = true;
+          setWork({ requestId: pendingTurn.requestId, question: pendingTurn.question, deliver: false });
+        }
+        setLoaded(true);
+      } catch {
+        if (!signal.aborted) setNotice('暂时无法恢复当前会话，请刷新页面重试。');
+      }
+    }
+    void restore();
+    return () => controller.abort();
+  }, [enabled]);
+
+  useEffect(() => {
+    if (!work) return;
+    const target = work;
+    const controller = new AbortController();
+    const signal = controller.signal;
+    async function follow() {
+      let terminalRejection = '';
+      try {
+        if (target.deliver) {
+          try {
+            const response = await fetch(endpoint + '/turns', {
+              method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
+              body: JSON.stringify({ requestId: target.requestId, question: target.question }),
+            });
+            if ([400, 409, 415].includes(response.status)) {
+              const parsed = parseAnalysisResponse(await response.json());
+              if (parsed?.status === 'error') terminalRejection = parsed.error.message;
+            }
+          } catch {
+            // The request may still have been accepted. Resolve it by its original ID.
+          }
+        }
+        while (!signal.aborted) {
+          const conversation = await history(signal);
+          if (signal.aborted) return;
+          setCurrent(conversation);
+          const turn = conversation.turns.find(item => item.requestId === target.requestId);
+          if (turn?.response) {
+            remember(null);
+            return;
+          }
+          if (!turn) {
+            setNotice(terminalRejection || '暂时无法确认提交结果，请刷新以恢复原请求。');
+            if (terminalRejection) remember(null);
+            else setNeedsRecovery(true);
+            return;
+          }
+          await new Promise(resolve => window.setTimeout(resolve, 350));
+        }
+      } catch {
+        if (!signal.aborted) {
+          setNeedsRecovery(true);
+          setNotice('暂时无法读取分析进度，请刷新以恢复原请求。');
+        }
+      } finally {
+        if (!signal.aborted) {
+          active.current = false;
+          setWork(null);
+        }
+      }
+    }
+    void follow();
+    return () => controller.abort();
+  }, [work]);
+
+  function submit(question: string): boolean {
+    if (!loaded || needsRecovery || active.current || current.turns.some(turn => turn.response === null)) return false;
+    const submission = { requestId: crypto.randomUUID(), question };
+    active.current = true;
+    remember(submission);
+    setNotice('');
+    setWork({ ...submission, deliver: true });
+    return true;
+  }
+
+  const pending = work?.question ?? current.turns.find(turn => turn.response === null)?.question ?? null;
+  const latestRunId = current.turns.reduce<string | null>((latest, turn) =>
+    turn.response?.status === 'completed' ? turn.response.runId : latest, null);
+  return { turns: current.turns, loaded, pending, notice, needsRecovery, latestRunId, submit };
+}

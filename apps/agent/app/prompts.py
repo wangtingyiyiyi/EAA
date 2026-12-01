@@ -48,7 +48,7 @@ _SHARED_EVIDENCE_RULES = """# Data Grounding
 
 SYSTEM_PROMPT = _EXPLICIT_MONTH_RULES + _SHARED_EVIDENCE_RULES
 
-MONTH_SYSTEM_PROMPT = """# Role
+_MONTH_INTENT_RULES = """# Role
 你是企业销售数据分析助手，支持全公司单期已支付销售额和订单数。
 
 # Time Intent
@@ -57,7 +57,18 @@ MONTH_SYSTEM_PROMPT = """# Role
 明确年月使用 {"kind":"explicit_month","year":2026,"month":10}，这里的年月只是结构示例。
 不要自行产生日期区间、时区、参考时间、权限或其他工具参数。
 问题缺少明确月份、存在多种可能期间时，首轮只返回 CLARIFY_MONTH，不调用工具。
-环比、期间比较、区域、季度及其他未开放场景，首轮只返回 UNSUPPORTED_QUERY，不调用工具。
-支持的单月问题必须调用工具，禁止直接回答金额或订单数。
+"""
+_MONTH_TOOL_RULE = "支持的销售问题必须调用工具，禁止直接回答金额或订单数。\n\n"
 
-""" + _SHARED_EVIDENCE_RULES
+MONTH_SYSTEM_PROMPT = (
+    _MONTH_INTENT_RULES
+    + "环比、期间比较、区域、季度及其他未开放场景，首轮只返回 UNSUPPORTED_QUERY，不调用工具。\n"
+    + "支持的单月问题必须调用工具，禁止直接回答金额或订单数。\n\n"
+    + _SHARED_EVIDENCE_RULES
+)
+
+V1_SYSTEM_PROMPT = _MONTH_INTENT_RULES + """提问“本月销售额比上月增长多少？”或表达等价的本月环比意图时，使用 {"kind":"current_month_comparison"}。
+服务器按当前数据基准计算本期和上月同进度区间，模型不提供日期窗口或比较结果。
+区域、季度、同比及任意其他期间对比超出演示范围，首轮只返回 UNSUPPORTED_QUERY。
+成功工具返回 comparison 时，最终 JSON 仍只复制下述五项本期字段，服务端会从已经校验的 comparison 展示环比。
+""" + _MONTH_TOOL_RULE + _SHARED_EVIDENCE_RULES

@@ -5,8 +5,13 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { browserCache, ready, root, start, stopAll } from './lib.mjs';
 
-const verify = process.argv[2] === '--verify';
-if (process.argv.length > 2 && !verify) throw new Error('Usage: node scripts/demo-web-analysis.mjs [--verify]');
+const action = process.argv[2];
+const v1 = action === '--v1' || action === '--verify-v1';
+const daily = action === '--daily' || action === '--verify-daily';
+const verify = action === '--verify' || action === '--verify-v1' || action === '--verify-daily';
+if (process.argv.length > 3 || (action && !v1 && !daily && !verify)) {
+  throw new Error('Usage: node scripts/demo-web-analysis.mjs [--verify | --v1 | --verify-v1 | --daily | --verify-daily]');
+}
 const webPort = process.env.EAA_DEMO_WEB_PORT ?? '5174';
 const apiPort = process.env.EAA_DEMO_API_PORT ?? '3011';
 const agentPort = process.env.EAA_DEMO_AGENT_PORT ?? '8011';
@@ -48,13 +53,13 @@ async function launch(scenario) {
   directory = mkdtempSync(path.join(tmpdir(), 'eaa-web-analysis-'));
   const agent = start(path.join(root, 'apps/agent/.venv/bin/python'),
     ['-m', 'tests.web_demo', '--port', agentPort, '--runtime', directory, '--scenario', scenario,
-      ...(verify ? [] : ['--interactive'])],
+      ...(daily ? ['--daily', '--delay', verify ? '2' : '0'] : v1 ? ['--v1'] : verify ? [] : ['--interactive'])],
     { ...childEnv, AGENT_WEB_RUN_TOKEN: token }, path.join(root, 'apps/agent'));
   const api = start('pnpm', ['--filter', '@eaa/api', 'exec', 'tsx', 'src/index.ts'], {
-    ...childEnv, API_PORT: apiPort, AGENT_BASE_URL: agentUrl, AGENT_WEB_RUN_TOKEN: token, ANALYSIS_WEB_ORIGIN: origin,
+    ...childEnv, API_PORT: apiPort, AGENT_BASE_URL: agentUrl, AGENT_WEB_RUN_TOKEN: token, ANALYSIS_WEB_ORIGIN: origin, ANALYSIS_V1_DEMO: v1 ? '1' : '0', ANALYSIS_V1_DAILY: daily ? '1' : '0',
   });
   const web = start('pnpm', ['--filter', '@eaa/web', 'dev'], {
-    ...childEnv, WEB_PORT: webPort, API_PROXY_TARGET: apiUrl, VITE_ANALYSIS_DEMO: '1',
+    ...childEnv, WEB_PORT: webPort, API_PROXY_TARGET: apiUrl, VITE_ANALYSIS_DEMO: '1', VITE_ANALYSIS_V1_DEMO: v1 ? '1' : '0', VITE_ANALYSIS_V1_DAILY: daily ? '1' : '0',
   });
   const exited = Promise.race([agent.done, api.done, web.done]);
   await Promise.race([
@@ -196,6 +201,205 @@ async function verifyScenario(testCase) {
   }
 }
 
+async function verifyV1() {
+  await launch('success');
+  const page = await browser.newPage();
+  const s01 = '这个月卖了多少？';
+  const s02 = '本月销售额比上月增长多少？';
+  const authHeaders = { Origin: origin, 'Content-Type': 'application/json' };
+  try {
+    await page.goto(origin);
+    await page.getByText('演示账号 · 销售总监', { exact: true }).waitFor();
+    assert.equal((await page.request.post(origin + '/api/analysis', {
+      headers: { ...authHeaders, 'X-EAA-Demo-Actor': 'local-sales-director' }, data: { question: s01 },
+    })).status(), 403);
+    assert.equal((await fetch(apiUrl + '/api/demo/session', {
+      method: 'POST', headers: { Origin: 'http://127.0.0.1:1234' },
+    })).status, 403);
+    assert.equal((await fetch(agentUrl + '/internal/analysis/run', {
+      method: 'POST', headers: { ...authHeaders, Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ question: s01 }),
+    })).status, 403);
+    assert.equal(readLedger().revision, 0);
+    const sessionRequests = [];
+    page.on('request', request => {
+      if (request.url() === origin + '/api/demo/session') sessionRequests.push(request.method());
+    });
+    async function submit(question, status) {
+      await page.getByLabel('输入问题').fill(question);
+      const response = page.waitForResponse(result => result.url() === origin + '/api/analysis');
+      await page.getByRole('button', { name: '发送', exact: true }).click();
+      const result = await response;
+      assert.equal(result.status(), status);
+      return result.json();
+    }
+    const sales = await submit(s01, 200);
+    assert.equal(sales.result.salesAmount, '1557228.00');
+    assert.equal(sales.result.orderCount, '257');
+    assert.equal(sales.result.comparison, undefined);
+    const comparison = await submit(s02, 200);
+    assert.equal(comparison.mode, 'mock');
+    assert.notEqual(comparison.runId, sales.runId);
+    assert.deepEqual(comparison.result.comparison, {
+      basis: 'previous_month_same_progress',
+      baselinePeriod: { start: '2026-09-30T16:00:00.000Z', endExclusive: '2026-10-15T12:00:00.000Z' },
+      baselineSalesAmount: '1103185.00', salesAmountDelta: '454043.00', salesRatePercent: '41.16',
+      baselineTruncated: false,
+    });
+    assert.deepEqual(sessionRequests, ['POST']);
+    const panel = page.getByRole('region', { name: '分析结果' });
+    for (const value of ['¥1,557,228.00', '¥1,103,185.00', '¥454,043.00', '41.16%',
+      '2026/10/1 00:00 至 2026/10/15 20:00（不含结束时刻）', comparison.runId]) {
+      await panel.getByText(value, { exact: true }).waitFor();
+    }
+    await panel.getByRole('img', { name: /本期与上月同期/ }).locator('canvas').waitFor();
+    const ledger = readLedger();
+    assert.equal(ledger.revision, 14);
+    assert.deepEqual(ledger.totalLimits, { model: 4, tool: 2 });
+    for (const [body, kind] of [[sales, 'current_month'], [comparison, 'current_month_comparison']]) {
+      const trace = readFileSync(path.join(directory, 'traces', body.runId + '.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+      assert.equal(trace[0].data.actorId, 'local-sales-director');
+      assert.equal(trace.at(-1).event, 'run.completed');
+      const tool = trace.find(event => event.event === 'tool.execution.started');
+      assert.deepEqual(tool.data.request, { scope: {}, periodIntent: { kind } });
+      const attempts = ledger.consumedAttempts.filter(attempt => attempt.runId === body.runId);
+      assert.deepEqual(attempts.map(attempt => attempt.kind), ['model', 'tool', 'model']);
+      assert.ok(attempts.every(attempt => attempt.outcome === 'succeeded'));
+      assert.deepEqual(trace.filter(event => ['model.request.completed', 'tool.execution.completed'].includes(event.event))
+        .map(event => event.data.attemptId), attempts.map(attempt => attempt.attemptId));
+    }
+    const rejected = await submit(s02, 429);
+    assert.equal(rejected.error.code, 'BUDGET_EXHAUSTED');
+    assert.deepEqual(readLedger(), ledger);
+    assert.equal(readdirSync(path.join(directory, 'traces')).length, 2);
+    await page.getByRole('button', { name: '查看关联分析结果' }).first().click();
+    await panel.getByText(sales.runId, { exact: true }).waitFor();
+    console.log(`PASS V1 same session S01/S02, verified comparison/chart and separate Run evidence, third request refused · Ledger r${ledger.revision}`);
+  } finally {
+    await page.close();
+    await stopAll();
+    clearFixture();
+  }
+}
+
+async function verifyDaily() {
+  const s01 = '这个月卖了多少？';
+  const s02 = '本月销售额比上月增长多少？';
+  const endpoint = origin + '/api/v1/conversation';
+  await launch('success');
+  const page = await browser.newPage();
+  try {
+    assert.equal((await fetch(endpoint)).status, 403);
+    assert.equal((await fetch(endpoint + '/session', {
+      method: 'POST', headers: { Origin: 'http://127.0.0.1:9000' },
+    })).status, 403);
+    assert.equal((await fetch(origin + '/api/demo/session', { method: 'POST', headers: { Origin: origin } })).status, 404);
+    assert.equal((await fetch(origin + '/api/analysis', { method: 'POST', headers: { Origin: origin } })).status, 503);
+    await page.goto(origin);
+    const input = page.getByLabel('输入问题');
+    const send = page.getByRole('button', { name: '发送', exact: true });
+    const resultLinks = page.getByRole('button', { name: '查看关联分析结果' });
+    const panel = page.getByRole('region', { name: '分析结果' });
+    const pending = page.getByText('正在分析，刷新页面可恢复进度…');
+    const submit = async (question) => {
+      await input.fill(question);
+      const sent = page.waitForRequest(request => request.url() === endpoint + '/turns' && request.method() === 'POST');
+      await send.click();
+      return sent;
+    };
+    const getHistory = async () => {
+      const response = await page.request.get(endpoint);
+      assert.equal(response.status(), 200);
+      return response.json();
+    };
+    const postAgain = payload => page.request.post(endpoint + '/turns', { data: payload, headers: { Origin: origin } });
+
+    const first = (await submit(s01)).postDataJSON();
+    const expires = Date.now() + 5000;
+    while (!(await getHistory()).turns.some(turn => turn.requestId === first.requestId && turn.response === null)) {
+      assert.ok(Date.now() < expires, 'first request was never observed pending');
+      await new Promise(resolve => setTimeout(resolve, 25));
+    }
+    const inFlightReplay = await postAgain(first);
+    assert.equal(inFlightReplay.status(), 202);
+    assert.deepEqual(await inFlightReplay.json(), { status: 'pending', requestId: first.requestId });
+    await page.reload();
+    await pending.waitFor();
+    await resultLinks.first().waitFor();
+    const firstTurn = (await getHistory()).turns[0];
+    assert.equal(firstTurn.requestId, first.requestId);
+    assert.equal(firstTurn.response.result.salesAmount, '1557228.00');
+    assert.equal(firstTurn.response.result.orderCount, '257');
+    assert.equal(firstTurn.response.mode, 'mock');
+    await panel.getByText(firstTurn.response.runId, { exact: true }).waitFor();
+    const firstLedger = readLedger();
+    assert.equal(firstLedger.revision, 7);
+
+    const finishedReplay = await postAgain(first);
+    assert.equal(finishedReplay.status(), 200);
+    assert.deepEqual(await finishedReplay.json(), firstTurn.response);
+    const conflict = await postAgain({ ...first, question: s02 });
+    assert.equal(conflict.status(), 409);
+    assert.equal((await conflict.json()).error.code, 'REQUEST_ID_CONFLICT');
+    assert.deepEqual(readLedger(), firstLedger);
+
+    const second = (await submit(s02)).postDataJSON();
+    await resultLinks.nth(1).waitFor();
+    await panel.getByText('¥1,103,185.00', { exact: true }).waitFor();
+    await panel.getByText('41.16%', { exact: true }).waitFor();
+    const third = (await submit(s01)).postDataJSON();
+    await resultLinks.nth(2).waitFor();
+    assert.deepEqual([first.question, second.question, third.question], [s01, s02, s01]);
+    assert.equal(new Set([first.requestId, second.requestId, third.requestId]).size, 3);
+    const completed = (await getHistory()).turns;
+    const runIds = completed.map(turn => turn.response.runId);
+    assert.equal(new Set(runIds).size, 3);
+    assert.equal(completed[2].response.result.salesAmount, completed[0].response.result.salesAmount);
+
+    await page.reload();
+    await resultLinks.nth(2).waitFor();
+    await panel.getByText(runIds[2], { exact: true }).waitFor();
+    await resultLinks.nth(1).click();
+    await panel.getByText(runIds[1], { exact: true }).waitFor();
+    await panel.getByText('¥454,043.00', { exact: true }).waitFor();
+    const ledger = readLedger();
+    assert.equal(ledger.revision, 21);
+    assert.deepEqual(ledger.totalLimits, { model: 6, tool: 3 });
+    assert.deepEqual(ledger.reservations, []);
+    assert.deepEqual(ledger.uncertainReservations, []);
+    assert.equal(ledger.consumedAttempts.length, 9);
+    for (const runId of runIds) {
+      const trace = readFileSync(path.join(directory, 'traces', runId + '.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+      const attempts = ledger.consumedAttempts.filter(attempt => attempt.runId === runId);
+      assert.equal(trace[0].data.actorId, 'local-sales-director');
+      assert.equal(trace.at(-1).event, 'run.completed');
+      assert.deepEqual(attempts.map(attempt => attempt.kind), ['model', 'tool', 'model']);
+      assert.ok(attempts.every(attempt => attempt.outcome === 'succeeded' && attempt.allocationId === 'web_v1_daily'));
+      assert.deepEqual(trace.filter(event => ['model.request.completed', 'tool.execution.completed'].includes(event.event))
+        .map(event => event.data.attemptId), attempts.map(attempt => attempt.attemptId));
+    }
+    const fourthResponse = page.waitForResponse(response => response.url() === endpoint + '/turns');
+    const fourth = (await submit(s01)).postDataJSON();
+    assert.equal((await fourthResponse).status(), 429);
+    const quota = page.getByRole('alert').filter({ hasText: '当前问答额度已用完，仍可查看已有结果。' });
+    await quota.waitFor();
+    const rejectedTurn = (await getHistory()).turns.find(turn => turn.requestId === fourth.requestId);
+    assert.equal(rejectedTurn.response.error.code, 'BUDGET_EXHAUSTED');
+    assert.equal(rejectedTurn.response.runId, null);
+    await page.reload();
+    await quota.waitFor();
+    await resultLinks.nth(2).waitFor();
+    await panel.getByText(runIds[2], { exact: true }).waitFor();
+    assert.deepEqual(readLedger(), ledger);
+    assert.equal(readdirSync(path.join(directory, 'traces')).length, 3);
+    console.log('PASS V1 daily S01/S02/repeat, refresh in flight and after completion, idempotent delivery, separate profiles, and retained results after 429 · Ledger r21');
+  } finally {
+    await page.close();
+    await stopAll();
+    clearFixture();
+  }
+}
+
 try {
   const build = start('pnpm', ['--filter', '@eaa/shared', 'build'], childEnv);
   if (await build.done !== 0) throw new Error('Shared contract build failed');
@@ -206,10 +410,14 @@ try {
       executablePath: process.env.EAA_CHROMIUM_PATH || undefined,
       env: childEnv,
     });
-    for (const testCase of acceptanceCases) await verifyScenario(testCase);
+    if (daily) await verifyDaily();
+    else if (v1) await verifyV1();
+    else for (const testCase of acceptanceCases) await verifyScenario(testCase);
   } else {
     const { exited } = await launch('success');
-    console.log(`Offline Web demo: ${origin} · a fresh temporary Ledger for each mock Run`);
+    const description = daily ? 'daily conversation and 6M/3T of mock budget' :
+      v1 ? 'one local session and 4M/2T of mock budget' : 'a fresh temporary Ledger for each mock Run';
+    console.log(`Offline Web demo: ${origin} · ${description}`);
     await exited;
   }
 } finally {

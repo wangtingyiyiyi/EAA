@@ -45,3 +45,22 @@ Trace 共 **21 条事件**。以下完成事件和正式 Ledger 的三笔扣账�
 - **AT-17 · NOT VERIFIED。** 正式数据的全局、区域、客户和商品独立核算仍待验证。
 - **AT-18 · NOT VERIFIED。** 正式固定 SELECT 的执行计划、BUFFERS 与耗时仍待验证。[M1.4-02 验收定义](TC-M1.4-02-IMPLEMENT-01.md#at-matrix)
 - S01-A 独立工程验收的 EV-01～18 PASS 和当时的 Ledger V3 r39 保留在原验收归档中。[AGENT-S01-A-01 最终验收](AGENT_S01_A_01_ACCEPTANCE.md) · [冻结实施规范 V1.0](AGENT_S01_IMPLEMENTATION_SPEC.md)
+
+<a id="s01-b-web-accepted"></a>
+## S01-B 相对时间 Web 验收
+
+2026-12-01，Main 确认固定「本月销售额是多少？」真实 Web 验收通过。工程提交 `073beb503d847d3551e54423cbd2723d1040141b` 已推送到 `origin/main`。演示数据基准为北京时间 **2026-11-15 20:00**，查询区间为 `[2026-11-01 00:00, 2026-11-15 20:00)`。
+
+页面显示已支付销售额 **¥1,557,228.00**、**257 笔订单**，与独立诊断一致。[M1.3 独立诊断](../testing/M1.3_DIAGNOSTICS.json)
+
+页面、Trace 和 Ledger 共享 Run ID `run_d118a9c8dace461d983f98531461de7f`。Trace 终态为 `run.completed`，两轮模型调用和一次销售工具调用均成功，销售工具返回 HTTP 200。
+
+正式 Ledger 从 **V5 r57** 原子升级至 **V6 r58**，为 `web_s01_b_acceptance` 增加一次性 **2M/1T**。同一 Run 实际扣账 **2M/1T**，结束于 **V6 r66**，本次分配余额 **0M/0T**。九份历史 Trace 和既有账本记录保留，本次新增一份 Trace。以下路径仍相对于外部受限任务目录 `AGENT-S01-A-01/`。
+
+| 证据 | SHA-256 |
+| --- | --- |
+| `traces/run_d118a9c8dace461d983f98531461de7f.jsonl` | `55d459e06359c4eb8202ce7a8799e8371f8e8ca071e41bf5cc177641d3e10146` |
+| `budget/s01-a.json`（V6 r66） | `1dd46c36301e1207605c84164f01aeeeb40441847f2b69f91fdea4611539772f` |
+| `budget/s01-a.v5-r57.pre-upgrade.json`（V5 r57 审计副本） | `4a839a7da940b95035958fd1539cd73b0bc6e7530c23c20cc29605ad41044419` |
+
+**AT-17、AT-18 仍为 NOT VERIFIED**。S01-A 冻结正文和各轮验收边界按原时点保存。

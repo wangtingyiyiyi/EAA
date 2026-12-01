@@ -9,12 +9,12 @@ from decimal import Decimal
 from typing import Any, Callable, Protocol
 
 from .contracts import (
-    AgentState, ContractError, FinalSalesAnswer, Period, RunError, RunPhase, RunResult, RunStatus, SalesEvidence,
+    AgentState, ContractError, FinalSalesAnswer, Period, RunError, RunPhase, RunResult, RunStatus, SalesComparison, SalesEvidence,
     strict_json_loads,
 )
-from .budget import WEB_S01_B_ALLOCATION
+from .budget import V1_WEB_ALLOCATIONS, WEB_S01_B_ALLOCATION
 from .llm_client import MONTH_CONTROL_REPLIES
-from .prompts import MONTH_SYSTEM_PROMPT, SYSTEM_PROMPT
+from .prompts import MONTH_SYSTEM_PROMPT, SYSTEM_PROMPT, V1_SYSTEM_PROMPT
 from .tools import MonthIntent, evidence_projection, sales_request, validate_tool_batch
 
 
@@ -77,11 +77,19 @@ def validate_final_answer(raw: str, evidence: SalesEvidence) -> FinalSalesAnswer
     return FinalSalesAnswer(value["metric"], value["currency"], Period(period["start"], period["endExclusive"]), value["salesAmount"], value["orderCount"])
 
 
-def render_answer(answer: FinalSalesAnswer, *, current_month: bool = False) -> str:
+def render_answer(answer: FinalSalesAnswer, *, current_month: bool = False,
+                  comparison: SalesComparison | None = None) -> str:
     from .tools import parse_timestamp
     from zoneinfo import ZoneInfo
     start = parse_timestamp(answer.current_period.start).astimezone(ZoneInfo("Asia/Shanghai"))
     amount = Decimal(answer.sales_amount)
+    if comparison:
+        baseline = Decimal(comparison.baseline_sales_amount)
+        change = Decimal(comparison.sales_amount_delta)
+        direction = "持平" if change.is_zero() else f"{'增加' if change > 0 else '减少'} ¥{abs(change):,.2f}"
+        rate = (f"{Decimal(comparison.sales_rate_percent):+.2f}%"
+                if comparison.sales_rate_percent is not None else "上月同期销售额为零，变化率不适用")
+        return f"本期已支付销售额为 ¥{amount:,.2f}，上月同期为 ¥{baseline:,.2f}，环比{direction}（{rate}）。"
     label = f"{start.year} 年 {start.month} 月"
     if current_month:
         end = parse_timestamp(answer.current_period.end_exclusive).astimezone(ZoneInfo("Asia/Shanghai"))
@@ -92,9 +100,10 @@ def render_answer(answer: FinalSalesAnswer, *, current_month: bool = False) -> s
 class NativeRuntime:
     def __init__(self, *, model: Model, adapter: Adapter, clock=time.monotonic, run_timeout: float = 60.0,
                  admission: Admission | None = None, emit: Callable[[str, str, dict[str, Any]], None] | None = None,
-                 relative_months: bool = False):
+                 relative_months: bool = False, allow_comparison: bool = False):
         self.model, self.adapter, self.clock, self.run_timeout, self.admission, self.emit = model, adapter, clock, run_timeout, admission, emit
-        self.relative_months = relative_months
+        self.relative_months = relative_months or allow_comparison
+        self.allow_comparison = allow_comparison
         self.raw_final_content: str | None = None
         self.last_evidence: SalesEvidence | None = None
 
@@ -103,8 +112,8 @@ class NativeRuntime:
         self.raw_final_content = None
         self.last_evidence = None
         state = AgentState(run_id or str(uuid.uuid4()), question, deadline=started + self.run_timeout)
-        state.messages = [{"role": "system", "content": MONTH_SYSTEM_PROMPT if self.relative_months else SYSTEM_PROMPT},
-                          {"role": "user", "content": question}]
+        prompt = V1_SYSTEM_PROMPT if self.allow_comparison else MONTH_SYSTEM_PROMPT if self.relative_months else SYSTEM_PROMPT
+        state.messages = [{"role": "system", "content": prompt}, {"role": "user", "content": question}]
         try:
             state.status, state.phase = RunStatus.RUNNING, RunPhase.MODEL
             self._deadline(state)
@@ -129,7 +138,8 @@ class NativeRuntime:
                 state.status, state.phase = RunStatus.FAILED, RunPhase.FINISHED
                 state.error = RunError("input", first.content, "请确认要查询的月份和业务范围。")
                 return self._result(state, started)
-            call, period = validate_tool_batch(first.tool_calls, relative_months=self.relative_months)
+            call, period = validate_tool_batch(first.tool_calls, relative_months=self.relative_months,
+                                               allow_comparison=self.allow_comparison)
             request = sales_request(period)
             if self.emit:
                 self.emit("model.response.validated", "model", {"attemptId": f"{state.run_id}:model:1",
@@ -208,7 +218,10 @@ class NativeRuntime:
                            "salesAmount": final.sales_amount, "orderCount": final.order_count},
                            "rawFinalContent": second.content})
             self.raw_final_content = second.content
-            state.final_answer = render_answer(final, current_month=isinstance(period, MonthIntent) and period.kind == "current_month")
+            state.final_answer = render_answer(
+                final, current_month=isinstance(period, MonthIntent) and period.kind == "current_month",
+                comparison=evidence.comparison,
+            )
             if self.emit:
                 self.emit("answer.validation.completed", "validating", {"attemptId": f"{state.run_id}:model:2",
                            "finalSalesAnswer": {"metric": final.metric, "currency": final.currency,
@@ -261,8 +274,10 @@ def production_worker(connection, run_id: str, payload: dict[str, Any]) -> dict[
     command = payload.get("command", "run")
     question = payload.get("question", "")
     relative_months = config.allocation_id == WEB_S01_B_ALLOCATION and payload.get("entrypoint") == "web"
+    allow_comparison = config.allocation_id in V1_WEB_ALLOCATIONS and payload.get("entrypoint") == "web"
     model = DeepSeekClient(api_key=config.api_key, base_url=config.api_base_url,
-                           model=config.model, timeout=config.model_timeout_seconds, relative_months=relative_months)
+                           model=config.model, timeout=config.model_timeout_seconds,
+                           relative_months=relative_months, allow_comparison=allow_comparison)
     try:
         if command == "hello-llm":
             attempt_id = f"{run_id}:model:1"
@@ -302,7 +317,7 @@ def production_worker(connection, run_id: str, payload: dict[str, Any]) -> dict[
                            timeout_seconds=config.tool_timeout_seconds) as gateway:
             result = NativeRuntime(model=model, adapter=gateway, admission=admission,
                                    run_timeout=config.run_timeout_seconds, emit=emit,
-                                   relative_months=relative_months).run(question, run_id)
+                                   relative_months=relative_months, allow_comparison=allow_comparison).run(question, run_id)
         return result.as_dict()
     finally:
         model.close()

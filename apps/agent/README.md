@@ -41,6 +41,18 @@ Main 已验收固定十月真实浏览器查询，代码已推送至 `origin/mai
 
 在仓库根目录运行 `node scripts/demo-web-analysis.mjs`，打开 `http://127.0.0.1:5174`。离线演示使用模拟模型、模拟 Gateway 和每次查询独立的临时账本。页面显示「离线演示」及演示数据基准 **2026-11-15 20:00 北京时间**。可依次试问「本月销售额是多少？」「上月有多少订单？」或输入一个明确的年月。用 Ctrl+C 结束演示。
 
-S01-B 的真实验收候选分配仅放行「本月销售额是多少？」一次。正式 Ledger 的迁移、该分配的启用及真实请求均等待 Main 单独授权。
+S01-B 固定「本月」用例已通过真实 Web 验收并提交（`073beb5`）。该次分配扣账 **2M/1T**，正式 Ledger 为 **V6 r66**，本次分配余额为 **0M/0T**。[S01-B 验收证据](../../docs/milestones/S01_WEB_ACCEPTANCE.md#s01-b-web-accepted)
 
 `node scripts/demo-web-analysis.mjs --verify` 使用已有 Playwright Chromium，通过本机浏览器、Node 和 Python 验证相对月份、固定月份、覆盖与澄清提示、零值、重复提交、预算与权限，以及失败和超时。服务间通信限于本机，Worker 禁止网络外联。
+
+## V1 销售演示
+
+在仓库根目录执行 `node scripts/demo-web-analysis.mjs --v1`，打开 `http://127.0.0.1:5174`。在同一个本机销售总监演示会话中，依次发送「这个月卖了多少？」和「本月销售额比上月增长多少？」。右侧显示指标、两侧比较窗口及来自已校验金额的柱状图。临时 Ledger 的模拟上限是 **4M/2T**，两个成功 Run 后额度用完。用 Ctrl+C 停止演示，重新启动可取得新的临时 Ledger。
+
+`node scripts/demo-web-analysis.mjs --verify-v1` 验证同一会话的两项查询、两条 Run 证据、图表、权限和第三次请求拒绝。真实 V1 演示须另行批准独立 Ledger 和预算，历史固定验收分配继续保留。启用时由 Node 侧配置 `ANALYSIS_V1_DEMO`，Web 侧配置 `VITE_ANALYSIS_V1_DEMO`，Agent 侧配置分配 `web_v1_demo` 及对应的独立账本。
+
+## V1 日常问答
+
+在仓库根目录运行 `node scripts/demo-web-analysis.mjs --daily`，使用模拟模型、模拟销售数据及独立的临时 **6M/3T** Ledger。可以连续提交 S01、S02，再重问 S01。刷新会恢复当前对话、运行状态和分析结果。额度不足时仍可查看已有结果。用 Ctrl+C 结束临时演示。
+
+`node scripts/demo-web-analysis.mjs --verify-daily` 验证浏览器刷新、重复递交、续问、耗尽、两种入口的隔离及各 Run 的扣账。日常真实启用需另行授权，配置 `ANALYSIS_V1_DAILY=1`、`VITE_ANALYSIS_V1_DAILY=1` 和独立的 `web_v1_daily` 账本。日常会话存放在该账本对应的受限任务目录。一次性真实验收继续使用原来的专用启动门禁和账本。
