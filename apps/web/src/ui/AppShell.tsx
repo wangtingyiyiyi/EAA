@@ -1,0 +1,27 @@
+import type { ReactNode } from 'react';
+import { ConfigProvider, Tag } from 'antd';
+import { appTheme } from './theme';
+
+export function AppShell({ children, analysisOpen = false, mode = null }: {
+  children: ReactNode; analysisOpen?: boolean; mode?: 'mock' | 'real' | null;
+}) {
+  return <ConfigProvider theme={appTheme}><div className="app-shell">
+    <header className="topbar">
+      <a className="brand" href="/" aria-label="经营分析工作台首页">
+        <span className="brand-mark" aria-hidden="true">EA</span>
+        <span><strong>经营分析工作台</strong><small>Enterprise Analytics Agent</small></span>
+      </a>
+      <div className="topbar-meta">
+        <Tag bordered={false} color={mode === 'mock' ? 'gold' : 'green'}>{mode === 'mock' ? '模拟数据' : '本地环境'}</Tag>
+        <span className="environment-dot" aria-hidden="true" /><span>服务状态按需检查</span>
+      </div>
+    </header>
+    <div className="shell-body">
+      <nav className="light-nav" aria-label="主导航">
+        <a className="nav-item nav-item--active" href="/" aria-label="分析对话" title="分析对话">✦</a>
+        <a className="nav-item" href="?preview=components" aria-label="组件预览" title="组件预览">▦</a>
+      </nav>
+      <main className={analysisOpen ? 'shell-content shell-content--analysis' : 'shell-content'}>{children}</main>
+    </div>
+  </div></ConfigProvider>;
+}
