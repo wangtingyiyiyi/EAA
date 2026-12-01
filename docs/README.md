@@ -10,7 +10,7 @@
 - [真实 Agent S01-A 验收归档](milestones/AGENT_S01_A_01_ACCEPTANCE.md)：工程提交、阶段 A～D、独立 QA、正式预算及证据索引。
 - [真实 Agent S01-A 实施规范 V1.0](milestones/AGENT_S01_IMPLEMENTATION_SPEC.md)：DESIGN FROZEN，118+6 决策及完整工程契约。规范内的实施授权状态保留冻结时点语境。
 - [项目上下文](../PROJECT_CONTEXT.md)：当前任务、暂停项和开始工作所需上下文。
-- [AI Collaboration Protocol V2](engineering/AI_COLLABORATION_PROTOCOL.md)：协作与 QA 流程；[Git 工作流](engineering/GIT_WORKFLOW.md)仅维护 Git 专属规则。
+- [AI 协作协议 V3](engineering/AI_COLLABORATION_PROTOCOL.md)：协作与 QA 流程；[Git 工作流](engineering/GIT_WORKFLOW.md)仅维护 Git 专属规则。
 - [PRD](product/PRD.md)、[MVP](product/MVP_SCOPE.md)和 ADR：产品范围与架构决策；两个 Backlog 记录有意延期工作。
 - Milestone、Testing、Delivery 和 Retrospective 文档保留历史证据，不用历史时点状态覆盖 Roadmap 当前状态。
 
@@ -29,7 +29,7 @@
 | [ADR-002](decisions/ADR-002-database-design.md) | 数据库冻结决策、方案取舍与实施边界 |
 | [M1.3 精简交付清单 V1.0](milestones/M1.3_DELIVERY_CHECKLIST.md) | 22/22 项完成；E04 的 Data Ready 已由 Main 确认，收尾归档待核对 |
 | [项目管理机制 V1.1](engineering/PROJECT_MANAGEMENT.md) | Delivery Roadmap、两个 Backlog 与明确确认后准入规则 |
-| [AI Collaboration Protocol V2](engineering/AI_COLLABORATION_PROTOCOL.md) | 当前协作、Task 授权、Engineering / Goal QA、交接与 Main 验收流程的唯一权威来源 |
+| [AI 协作协议 V3](engineering/AI_COLLABORATION_PROTOCOL.md) | 单人项目试用时的授权范围、AI 自测与复核、用户验收和本地提交 |
 | [M1.3 验收归档](milestones/M1.3_ARCHIVE.md) | Main Data Ready 批准、审计摘要及保留风险；正式关闭待核对 |
 | [M1.3 九章复盘](retrospectives/M1.3_RETROSPECTIVE.md) | 工程事实、学习材料、能力待自评及 REQ / ENG 逐项复核 |
 | [M1.3 Seed 冻结设计](architecture/M1.3_SEED_DESIGN.md) | D01～D11 冻结规格、历史差异及第 8 节实施级确认项 |
@@ -50,7 +50,7 @@
 | [M1.2 验收记录](testing/M1.2_VERIFICATION.md) | 2026-11-14 实测结果、历史失败修正、40 项数据库检查、文件指纹 |
 | [M1.2独立审计](testing/M1.2_INDEPENDENT_AUDIT.md) | 历史首轮NOT READY、原始发现与独立迁移/测试证据 |
 | [M1.2整改复审](testing/M1.2_REAUDIT.md) | 2026-11-14 审计 READY 历史报告：隔离修复、回归转绿、固定 Commit 与两项发现关闭；正式关闭见阶段归档 |
-| [Git 工作流规范 V1.1](engineering/GIT_WORKFLOW.md) | Work 默认禁止 add / commit / push / tag；Main QA 后亲自暂存和提交；保留 V1.0 历史 |
+| [Git 工作流规范 V1.1](engineering/GIT_WORKFLOW.md) | 提交格式、暂存检查与 M1.4 手动提交约定归档 |
 | [工程架构与技术栈](architecture/ENGINEERING_ARCHITECTURE.md) | 已实现模块、HTTP 链路、共享类型、构建和运行模型 |
 | [本地开发](development/LOCAL_DEVELOPMENT.md) | 环境保护、离线安装、脚本、验证命令与部署边界 |
 | [M1.1 历史代码导读](development/CODE_READING_GUIDE.md) | M1.1 归档时的文件职责快照、后端阅读顺序和学习协作约定；不作为实时全仓清单维护 |

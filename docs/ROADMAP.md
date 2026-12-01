@@ -6,7 +6,7 @@
 
 - M1.3 数据交付已获 Main 批准为 **Data Ready（22/22）**；批准证据与已接受风险见对应验收归档。下方历史章节保留各时点原义。
 - M1.3 整个里程碑暂未认定关闭；Data Ready 不自动等于里程碑关闭或授权下一阶段。
-- 协作流程以 [AI Collaboration Protocol V2](engineering/AI_COLLABORATION_PROTOCOL.md)为唯一权威来源。
+- 协作流程以 [AI 协作协议 V3](engineering/AI_COLLABORATION_PROTOCOL.md)为唯一权威来源。
 - M1.4-02 两项 Node 只读销售工具及测试已由 Main 验收并提交 `da78e78`，Task **DONE**；[验收与提交记录](#m14-02-accepted)保存完整 hash、QA 结论及保留项。M1.4 整体尚未宣告关闭，后续 Task 须单独批准。
 - M1.4-03 已由 Main 验收并提交 `74d5c4c`，Task **DONE**；[当前验收记录](#m14-03-accepted)登记内部 HTTP 入口、测试目录和标准类型检查。R-02 已解决，AT-17/18 继续 NOT VERIFIED。
 - [AGENT-S01-A-01 已验收](#s01-a-01-accepted)，Task **DONE**，工程提交 `fbdb336`。固定十月真实 Agent E2E 的独立 QA 与正式 Evaluator 均通过 EV-01～18。下方 M1.4-02/03 的验收限制与后续计划保留各自时点含义。

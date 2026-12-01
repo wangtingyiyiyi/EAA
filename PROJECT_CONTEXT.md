@@ -35,7 +35,7 @@
 
 ## 管理与跨 Thread 协作
 
-协作与 QA 流程只以 [AI Collaboration Protocol V2](docs/engineering/AI_COLLABORATION_PROTOCOL.md) 为权威；Git 专属操作见 [Git 工作流](docs/engineering/GIT_WORKFLOW.md)，环境和安全硬护栏见 [AGENTS.md](AGENTS.md)。[Roadmap](docs/ROADMAP.md)维护当前里程碑状态，[项目管理机制](docs/engineering/PROJECT_MANAGEMENT.md)及两个 Backlog 维护延期工作的准入边界。历史授权不得继承，暂停任务不会自动恢复。
+协作与 QA 流程只以 [AI 协作协议 V3](docs/engineering/AI_COLLABORATION_PROTOCOL.md) 为权威；Git 专属操作见 [Git 工作流](docs/engineering/GIT_WORKFLOW.md)，环境和安全硬护栏见 [AGENTS.md](AGENTS.md)。[Roadmap](docs/ROADMAP.md)维护当前里程碑状态，[项目管理机制](docs/engineering/PROJECT_MANAGEMENT.md)及两个 Backlog 维护延期工作的准入边界。历史授权不得继承，暂停任务不会自动恢复。
 
 开始工作先在真实 Git 仓库读取上述入口和任务相关规格，核对路径、分支、HEAD、staged / unstaged / untracked 状态及并发修改。缺少关键上下文或既存改动归属不明时停止报告；不得改用 ChatGPT 项目镜像、覆盖其他 Thread 修改或改写冻结历史。
 

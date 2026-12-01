@@ -23,4 +23,4 @@ Milestone Review：每个里程碑结束时复盘 Product Backlog 与 Engineerin
 
 保留已冻结业务数据规则及历史文档，范围调整通过新版清单和 Roadmap 记录，不静默覆盖原文。设计批准、实现、验证、用户验收和学习状态分别记录；本次归档不代表 M1.3 完成。
 
-本机制不替代 [AI Collaboration Protocol V2](AI_COLLABORATION_PROTOCOL.md)、[Git 工作流 V1.1](GIT_WORKFLOW.md)或[里程碑复盘规范 V1.0](RETROSPECTIVE_STANDARD.md)。V2 是现行 Task 授权、协作与 QA 流程的权威来源；Git 工作流只负责 Git 专属操作规则。复盘时继续检查两个 Backlog，Deferred 仍须 Main 明确授权才能实施；本段不增加新的审批、任务文档或交付流程。
+本机制不替代 [AI 协作协议 V3](AI_COLLABORATION_PROTOCOL.md)、[Git 工作流 V1.1](GIT_WORKFLOW.md)或[里程碑复盘规范 V1.0](RETROSPECTIVE_STANDARD.md)。V3 是现行协作协议，涵盖授权、自测、复核与验收；Git 工作流只负责 Git 专属操作规则。复盘时继续检查两个 Backlog，Deferred 仍须 Main 明确授权才能实施；本段不增加新的审批、任务文档或交付流程。

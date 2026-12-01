@@ -14,7 +14,7 @@
 - 产品范围与场景以 [PRD](PRD.md) 和 [V1 MVP 范围](MVP_SCOPE.md)为准。
 - 当前里程碑和任务状态以 [Roadmap](../ROADMAP.md)为准。
 - 工程实现与已冻结契约以对应架构、任务书、验收记录和 Git 基线为准。
-- 协作、写入与交付流程以 [AI Collaboration Protocol V2](../engineering/AI_COLLABORATION_PROTOCOL.md)为准。
+- 协作、写入与交付流程以 [AI 协作协议 V3](../engineering/AI_COLLABORATION_PROTOCOL.md)为准。
 
 本文使用三类约束级别，避免把设计方向误写为已冻结的工程接口：
 

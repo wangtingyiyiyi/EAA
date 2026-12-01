@@ -10,7 +10,7 @@ M1.4-02 两项 Node 销售工具已验收并提交（`da78e78`）；M1.4-03 内�
 - [M1.3 精简交付清单 V1.0](docs/milestones/M1.3_DELIVERY_CHECKLIST.md)：22/22 项完成，E04 已获 Main 确认；REQ / ENG 复核后均 Deferred。
 - [M1.3 执行说明](docs/development/M1.3_SEED.md) / [交付报告](docs/testing/M1.3_DELIVERY_REPORT.md)：正式 Seed、独立验证与统计诊断。
 - [项目管理机制 V1.1](docs/engineering/PROJECT_MANAGEMENT.md)：Delivery Roadmap 与两个 Backlog 的维护和准入规则。
-- [AI Collaboration Protocol V2](docs/engineering/AI_COLLABORATION_PROTOCOL.md)：当前协作与 QA 流程的唯一权威来源。
+- [AI 协作协议 V3](docs/engineering/AI_COLLABORATION_PROTOCOL.md)：当前协作与 QA 流程的唯一权威来源。
 - [M1.2 V1.0归档](docs/milestones/M1.2_ARCHIVE.md)：当前阶段、设计差异、验证证据与约束边界。
 - [数据库使用说明](docs/development/M1.2_DATABASE.md)：连接配置、迁移/检查、本机PostgreSQL启停。
 - [M1.2实测记录](docs/testing/M1.2_VERIFICATION.md)：准确命令、结果与历史失败修正。
