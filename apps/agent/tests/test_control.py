@@ -136,8 +136,8 @@ def spawn_production_mock_run(connection, run_id: str, payload: dict) -> dict:
     try:
         events("config.validated", "initialized", {"provider": "deepseek", "model": "deepseek-flash",
                "thinking": "disabled", "stream": False, "maxTokens": 1024, "retry": 0, "executionMode": "mock"})
-        return NativeRuntime(model=FakeModel(), adapter=gateway, admission=admission,
-                             emit=events).run("2026年10月的销售额是多少，有多少订单？", run_id).as_dict()
+        return NativeRuntime(model=FakeModel(call_id=f"call_{run_id}"), adapter=gateway, admission=admission,
+                             emit=events).run(payload.get("question", "2026年10月的销售额是多少，有多少订单？"), run_id).as_dict()
     finally:
         gateway.close()
 

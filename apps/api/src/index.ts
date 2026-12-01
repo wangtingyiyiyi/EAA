@@ -5,6 +5,7 @@ import { createApp } from './app.js';
 import { createDatabaseClient } from './database.js';
 import { createSalesMetricsGateway } from './sales/gateway.js';
 import { createSalesRepository } from './sales/repository.js';
+import { readWebAnalysisOptions } from './web-analysis.js';
 
 const DEFAULT_AGENT_TIMEOUT_MS = 2000;
 const DEFAULT_TOOL_HTTP_TIMEOUT_MS = 12000;
@@ -67,6 +68,7 @@ export function startApiRuntime(
   dependencies: ApiRuntimeDependencies = {},
 ): ApiRuntime {
   const config = readApiRuntimeConfig(env);
+  const webAnalysis = readWebAnalysisOptions(env, config.agentUrl);
   const makeDatabase = dependencies.createDatabaseClient ?? createDatabaseClient;
   let database: PrismaClient | undefined;
   let getSalesMetrics;
@@ -79,7 +81,7 @@ export function startApiRuntime(
     bearerToken: config.bearerToken,
     requestTimeoutMs: config.toolHttpTimeoutMs,
     getSalesMetrics,
-  }));
+  }, webAnalysis));
   server.requestTimeout = config.toolHttpTimeoutMs;
   const ready = new Promise<void>((resolve, reject) => {
     server.once('listening', () => {

@@ -1,5 +1,6 @@
 import express from 'express';
 import { timingSafeEqual } from 'node:crypto';
+import { registerWebAnalysis, type WebAnalysisOptions } from './web-analysis.js';
 import type {
   ApiHealth, SalesMetricsResult, SalesToolError, SystemHealth,
 } from '@eaa/shared';
@@ -40,6 +41,7 @@ export function createApp(
   agentBaseUrl: string,
   timeoutMs: number,
   salesGateway: SalesHttpGatewayOptions = { requestTimeoutMs: 12000 },
+  webAnalysis?: WebAnalysisOptions,
 ) {
   const app = express();
   app.disable('x-powered-by');
@@ -69,6 +71,7 @@ export function createApp(
       clearTimeout(timer);
     }
   });
+  registerWebAnalysis(app, agentBaseUrl, webAnalysis);
   app.post('/internal/tools/get_sales_metrics', (req, res, next) => {
     if (!salesGateway.bearerToken?.trim() || !salesGateway.getSalesMetrics) {
       res.status(503).json(unavailable);

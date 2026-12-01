@@ -32,3 +32,11 @@ reservation 转为 uncertain，不自动恢复。
 独立 Golden Case 只在 `evaluation/` 下供验收核对，生产 Runtime、Prompt 和 Tool Schema 均不加载预期结果。
 
 正式首次 Ledger 初始化必须由 Main 审查独立方案后执行；不得通过 CLI 初始化、覆盖或扩额。
+
+## Web 问答入口
+
+本机首页通过同源 `POST /api/analysis` 提交 `{ "question": "…" }`。Node 将请求转给受服务端专用令牌保护的 Python 内部入口，CLI 和 Web 共用受控执行。成功结果包含同一 Run 的回答、证据和执行摘要。角色启动配置见根 `.env.example`。生产问答入口通过受信的服务端配置显式启用，并要求已授权的运行分配。
+
+在仓库根目录运行 `node scripts/demo-web-analysis.mjs`，打开 `http://127.0.0.1:5174`。离线演示使用模拟模型、模拟 Gateway 和新建的临时账本，显示「离线演示」。点击推荐问题并发送，一次启动可执行一次完整模拟查询。用 Ctrl+C 结束演示。
+
+`node scripts/demo-web-analysis.mjs --verify` 使用已有 Playwright Chromium，通过真实本机浏览器、Node 和 Python 检查成功、重复提交、预算不足、数据不可用及超时。服务间通信限于本机，Worker 禁止网络外联。

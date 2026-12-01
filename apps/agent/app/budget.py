@@ -27,6 +27,26 @@ RERUN_APPROVAL_ID = "AGENT-S01-A-01-RERUN-GATE1"
 V3_LIMITS = {"model": 12, "tool": 5}
 QA_EV18_ALLOCATION = "qa_e2e_ev18_recheck"
 QA_EV18_APPROVAL_ID = "AGENT-S01-A-01-EV18-GATE1"
+WEB_ACCEPTANCE_ALLOCATION = "web_s01_a_acceptance"
+WEB_ACCEPTANCE_APPROVAL_ID = "AGENT-S01-A-WEB-ACCEPTANCE-01"
+WEB_ACCEPTANCE_POLICY = "S01-A-WEB-ACCEPTANCE-1"
+WEB_ACCEPTANCE_QUESTION = "2026年10月的销售额是多少，有多少订单？"
+WEB_ACCEPTANCE_CASE = "EVAL-S01-A-WEB-001"
+WEB_ACCEPTANCE_LIMITS = {"model": 14, "tool": 6}
+WEB_USER_ACCEPTANCE_ALLOCATION = "web_s01_a_user_acceptance"
+WEB_USER_ACCEPTANCE_APPROVAL_ID = "AGENT-S01-A-WEB-USER-ACCEPTANCE-01"
+WEB_USER_ACCEPTANCE_POLICY = "S01-A-WEB-USER-ACCEPTANCE-1"
+WEB_USER_ACCEPTANCE_LIMITS = {"model": 16, "tool": 7}
+WEB_ACCEPTANCE_POLICIES = {
+    WEB_ACCEPTANCE_ALLOCATION: (4, WEB_ACCEPTANCE_POLICY, WEB_ACCEPTANCE_APPROVAL_ID),
+    WEB_USER_ACCEPTANCE_ALLOCATION: (5, WEB_USER_ACCEPTANCE_POLICY, WEB_USER_ACCEPTANCE_APPROVAL_ID),
+}
+CLAIM_FIELDS = {
+    RERUN_ALLOCATION: "singleUseAuthorizations",
+    QA_EV18_ALLOCATION: "qaSingleUseAuthorizations",
+    WEB_ACCEPTANCE_ALLOCATION: "webSingleUseAuthorizations",
+    WEB_USER_ACCEPTANCE_ALLOCATION: "webUserSingleUseAuthorizations",
+}
 OUTCOMES = {"started", "succeeded", "failed", "timed_out", "unknown"}
 
 
@@ -122,6 +142,44 @@ def initial_ledger_v3_for_test(authorization_id: str,
     return validate_ledger(doc, authorization_id)
 
 
+def upgrade_v3_for_web_acceptance(doc: dict[str, Any], authorization_id: str) -> dict[str, Any]:
+    """Convert the accepted r39 ledger once, preserving the order and contents of old records."""
+    validate_ledger(doc, authorization_id)
+    if doc["schemaVersion"] != 3 or doc["revision"] != 39:
+        raise BudgetError("Only V3 revision 39 may be upgraded")
+    upgraded = copy.deepcopy(doc)
+    upgraded.update({
+        "schemaVersion": 4,
+        "policyVersion": WEB_ACCEPTANCE_POLICY,
+        "approvalId": WEB_ACCEPTANCE_APPROVAL_ID,
+        "revision": 40,
+        "totalLimits": WEB_ACCEPTANCE_LIMITS,
+        "webSingleUseAuthorizations": [],
+    })
+    upgraded["experimentAllocations"][WEB_ACCEPTANCE_ALLOCATION] = {"limits": {"model": 2, "tool": 1}}
+    return validate_ledger(upgraded, authorization_id)
+
+
+def upgrade_v4_for_user_acceptance(doc: dict[str, Any], authorization_id: str) -> dict[str, Any]:
+    """Add the separately authorized operator Run to the exhausted Web acceptance ledger."""
+    validate_ledger(doc, authorization_id)
+    if doc["schemaVersion"] != 4 or doc["revision"] != 48 or not doc["webSingleUseAuthorizations"]:
+        raise BudgetError("Only the verified V4 revision 48 may be upgraded")
+    if _counts(doc, WEB_ACCEPTANCE_ALLOCATION) != {"model": 2, "tool": 1}:
+        raise BudgetError("The previous Web allocation must be fully accounted for")
+    upgraded = copy.deepcopy(doc)
+    upgraded.update({
+        "schemaVersion": 5,
+        "policyVersion": WEB_USER_ACCEPTANCE_POLICY,
+        "approvalId": WEB_USER_ACCEPTANCE_APPROVAL_ID,
+        "revision": 49,
+        "totalLimits": WEB_USER_ACCEPTANCE_LIMITS,
+        "webUserSingleUseAuthorizations": [],
+    })
+    upgraded["experimentAllocations"][WEB_USER_ACCEPTANCE_ALLOCATION] = {"limits": {"model": 2, "tool": 1}}
+    return validate_ledger(upgraded, authorization_id)
+
+
 def _counts(doc: dict[str, Any], allocation_id: str | None = None) -> dict[str, int]:
     result = {"model": 0, "tool": 0}
     for group in ("reservations", "consumedAttempts", "uncertainReservations"):
@@ -175,11 +233,16 @@ def validate_ledger(doc: Any, authorization_id: str) -> dict[str, Any]:
                 raise BudgetError("Invalid single-use authorization")
         if len(doc["singleUseAuthorizations"]) > 1 or len({item["runId"] for item in doc["singleUseAuthorizations"]}) != len(doc["singleUseAuthorizations"]):
             raise BudgetError("Duplicate single-use run")
-    elif version == 3 and doc.get("policyVersion") == "S01-A-EV18-RECHECK-1" and doc.get("approvalId") == QA_EV18_APPROVAL_ID:
-        if set(doc) != v3_fields or not isinstance(doc.get("singleUseAuthorizations"), list) \
+    elif (version, doc.get("policyVersion"), doc.get("approvalId")) in {
+        (3, "S01-A-EV18-RECHECK-1", QA_EV18_APPROVAL_ID),
+        *WEB_ACCEPTANCE_POLICIES.values(),
+    }:
+        web_allocations = [allocation for allocation, policy in WEB_ACCEPTANCE_POLICIES.items() if policy[0] <= version]
+        fields = v3_fields | {CLAIM_FIELDS[allocation] for allocation in web_allocations}
+        if set(doc) != fields or not isinstance(doc.get("singleUseAuthorizations"), list) \
                 or not isinstance(doc.get("qaSingleUseAuthorizations"), list):
             raise BudgetError("Invalid V3 ledger structure")
-        expected_limits = V3_LIMITS
+        expected_limits = {3: V3_LIMITS, 4: WEB_ACCEPTANCE_LIMITS, 5: WEB_USER_ACCEPTANCE_LIMITS}[version]
         expected_allocations = {**{key: {"limits": value} for key, value in ALLOCATIONS.items()},
                                 RERUN_ALLOCATION: {"limits": {"model": 2, "tool": 1}},
                                 QA_EV18_ALLOCATION: {"limits": {"model": 2, "tool": 1}}}
@@ -202,6 +265,22 @@ def validate_ledger(doc: Any, authorization_id: str) -> dict[str, Any]:
         if ({item["runId"] for item in doc["singleUseAuthorizations"]}
                 & {item["runId"] for item in doc["qaSingleUseAuthorizations"]}):
             raise BudgetError("EV-18 run reuses rerun claim")
+        previous_runs = {claim["runId"] for field in ("singleUseAuthorizations", "qaSingleUseAuthorizations")
+                         for claim in doc[field]}
+        for allocation in web_allocations:
+            expected_allocations[allocation] = {"limits": {"model": 2, "tool": 1}}
+            claims = doc[CLAIM_FIELDS[allocation]]
+            approval_id = WEB_ACCEPTANCE_POLICIES[allocation][2]
+            if not isinstance(claims, list) or len(claims) > 1:
+                raise BudgetError("Duplicate or invalid Web authorization")
+            for claim in claims:
+                if not isinstance(claim, dict) or set(claim) != {"runId", "caseId", "status", "approvalId"} \
+                        or not isinstance(claim["runId"], str) or not claim["runId"] \
+                        or claim["runId"] in previous_runs \
+                        or claim["caseId"] != WEB_ACCEPTANCE_CASE or claim["status"] != "claimed" \
+                        or claim["approvalId"] != approval_id:
+                    raise BudgetError("Invalid Web authorization")
+                previous_runs.add(claim["runId"])
     else:
         raise BudgetError("Unknown ledger policy")
     if type(doc["revision"]) is not int or doc["revision"] < 0:
@@ -234,18 +313,12 @@ def validate_ledger(doc: Any, authorization_id: str) -> dict[str, Any]:
         counts = _counts(doc, allocation)
         if any(counts[kind] > limits[kind] for kind in LIMITS):
             raise BudgetError("Allocation budget exceeded")
-    if version in {2, 3}:
-        claims = {item["runId"] for item in doc["singleUseAuthorizations"]}
-        for group in ("reservations", "consumedAttempts", "uncertainReservations"):
-            if any(item.get("allocationId") == RERUN_ALLOCATION and item.get("runId") not in claims
-                   for item in doc[group]):
-                raise BudgetError("Rerun record is not bound to an authorized run")
-    if version == 3:
-        claims = {item["runId"] for item in doc["qaSingleUseAuthorizations"]}
-        for group in ("reservations", "consumedAttempts", "uncertainReservations"):
-            if any(item.get("allocationId") == QA_EV18_ALLOCATION and item.get("runId") not in claims
-                   for item in doc[group]):
-                raise BudgetError("EV-18 record is not bound to an authorized run")
+    for allocation, field in CLAIM_FIELDS.items():
+        if allocation in expected_allocations:
+            claims = {item["runId"] for item in doc[field]}
+            for group in ("reservations", "consumedAttempts", "uncertainReservations"):
+                if any(item["allocationId"] == allocation and item["runId"] not in claims for item in doc[group]):
+                    raise BudgetError("Single-use record is not bound to an authorized run")
     return doc
 
 
@@ -334,8 +407,8 @@ class BudgetLedger:
     def consume(self, *, attempt_id: str, run_id: str, allocation_id: str, kind: str,
                 started_at: str, deadline: float, reservation_id: str | None = None) -> int:
         def operation(doc: dict[str, Any]) -> None:
-            if allocation_id in {RERUN_ALLOCATION, QA_EV18_ALLOCATION}:
-                claims = doc.get("singleUseAuthorizations", []) if allocation_id == RERUN_ALLOCATION else doc.get("qaSingleUseAuthorizations", [])
+            if allocation_id in CLAIM_FIELDS:
+                claims = doc.get(CLAIM_FIELDS[allocation_id], [])
                 if not any(item.get("runId") == run_id and item.get("status") == "claimed" for item in claims):
                     raise BudgetError("Single-use run is not authorized")
             if any(item["attemptId"] == attempt_id for item in doc["consumedAttempts"]):
@@ -356,8 +429,8 @@ class BudgetLedger:
     def reserve_followup(self, *, run_id: str, allocation_id: str, tool_reservation_id: str,
                          model_reservation_id: str, created_at: str, deadline: float) -> int:
         def operation(doc: dict[str, Any]) -> None:
-            if allocation_id in {RERUN_ALLOCATION, QA_EV18_ALLOCATION}:
-                claims = doc.get("singleUseAuthorizations", []) if allocation_id == RERUN_ALLOCATION else doc.get("qaSingleUseAuthorizations", [])
+            if allocation_id in CLAIM_FIELDS:
+                claims = doc.get(CLAIM_FIELDS[allocation_id], [])
                 if not any(item.get("runId") == run_id and item.get("status") == "claimed" for item in claims):
                     raise BudgetError("Single-use run is not authorized")
             for reservation_id, kind in ((tool_reservation_id, "tool"), (model_reservation_id, "model")):
@@ -420,6 +493,23 @@ class BudgetLedger:
                 raise BudgetError("EV-18 already authorized")
             doc["qaSingleUseAuthorizations"].append({"runId": run_id, "caseId": "EVAL-S01-A-001",
                                                        "status": "claimed", "approvalId": approval_id})
+        return self.mutate(operation, deadline)
+
+    def authorize_web_acceptance(self, *, run_id: str, question: str, deadline: float,
+                                 allocation_id: str = WEB_ACCEPTANCE_ALLOCATION) -> int:
+        if not run_id or question != WEB_ACCEPTANCE_QUESTION or allocation_id not in WEB_ACCEPTANCE_POLICIES:
+            raise BudgetError("Web acceptance authorization denied")
+        policy = WEB_ACCEPTANCE_POLICIES[allocation_id]
+
+        def operation(doc: dict[str, Any]) -> None:
+            if (doc["schemaVersion"], doc["policyVersion"], doc["approvalId"]) != policy:
+                raise BudgetError("Web acceptance policy is not active")
+            claims = doc[CLAIM_FIELDS[allocation_id]]
+            if claims:
+                raise BudgetError("Web acceptance already claimed")
+            claims.append({"runId": run_id, "caseId": WEB_ACCEPTANCE_CASE, "status": "claimed",
+                           "approvalId": policy[2]})
+
         return self.mutate(operation, deadline)
 
     def summary(self, allocation_id: str) -> dict[str, Any]:

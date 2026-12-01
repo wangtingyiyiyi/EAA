@@ -8,6 +8,7 @@ try {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(process.env.WEB_URL ?? 'http://127.0.0.1:5173');
+  await page.getByText('服务诊断', { exact: true }).click();
   const response = page.waitForResponse(response => response.url().endsWith('/api/health/system'));
   await page.getByRole('button', { name: '检查连接' }).click();
   assert.equal((await response).status(), 200);

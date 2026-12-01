@@ -76,7 +76,7 @@ def test_paid_command_is_wired_to_supervisor_and_does_not_leak_configuration(tru
     def fake_execute(self, entry, payload, **kwargs):
         seen.update(entry=entry, payload=payload, allocation_id=kwargs["allocation_id"])
         return SupervisedOutcome(kwargs["run_id"], {"status": "completed", "answer": "safe"}, None, 1, 0)
-    monkeypatch.setattr("app.cli.Supervisor.execute_controlled", fake_execute)
+    monkeypatch.setattr("app.execution.Supervisor.execute_controlled", fake_execute)
     assert main(["run", "2026年10月的销售额是多少，有多少订单？", "--format", "json"], trusted_env) == 0
     output = capsys.readouterr().out
     assert trusted_env["DEEPSEEK_API_KEY"] not in output
@@ -97,7 +97,7 @@ def test_all_paid_commands_cross_the_same_control_boundary(command, argv, truste
     def fake_execute(self, entry, payload, **kwargs):
         seen.append((entry, payload["command"], payload["phases"]))
         return SupervisedOutcome(kwargs["run_id"], {"status": "completed"}, None, 1, 0)
-    monkeypatch.setattr("app.cli.Supervisor.execute_controlled", fake_execute)
+    monkeypatch.setattr("app.execution.Supervisor.execute_controlled", fake_execute)
     assert main([*argv, "--format", "json"], trusted_env) == 0
     assert json.loads(capsys.readouterr().out)["status"] == "completed"
     assert seen[0][0] == "app.runtime:production_worker"

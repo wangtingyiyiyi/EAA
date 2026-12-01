@@ -1,4 +1,56 @@
-body { background: #f5f7fb; }
-main { max-width: 960px; margin: 48px auto; padding: 0 24px; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #f4f6f8; color: #17243a; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; }
+button, textarea { font: inherit; }
+button { cursor: pointer; }
+button:focus-visible, summary:focus-visible, textarea:focus-visible { outline: 2px solid #1269a6; outline-offset: 3px; }
+.workbench { max-width: 1280px; margin: 0 auto; padding: 42px 36px 36px; }
+.workbench-header { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 24px; }
+h1, h2, p { margin: 0; }
+h1 { font-size: clamp(27px, 4vw, 38px); line-height: 1.25; letter-spacing: -.035em; }
+.workbench-header p { color: #47576d; margin-top: 8px; font-size: 14px; }
+.workspace-grid { display: grid; grid-template-columns: minmax(0, 43fr) minmax(0, 57fr); gap: 18px; }
+.panel { min-width: 0; background: #fff; border: 1px solid #dce3eb; border-radius: 14px; }
+.panel-header { padding: 20px 23px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.panel-header h2 { font-size: 18px; }
+.conversation { display: flex; flex-direction: column; min-height: 442px; }
+.conversation-log { flex: 1; min-height: 180px; max-height: 480px; overflow: auto; padding: 0 23px 19px; overflow-wrap: anywhere; }
+.starter { color: #47576d; display: grid; gap: 14px; padding: 6px 0; }
+.example, .view-result { border: 1px solid #d6e2ed; border-radius: 9px; color: #194e75; background: #f5f9fc; text-align: left; padding: 9px 12px; }
+.example:hover, .view-result:hover { background: #e8f3fa; }
+.turn { display: grid; gap: 10px; margin: 5px 0 16px; line-height: 1.65; }
+.user-question { justify-self: end; background: #e8f2fb; padding: 9px 13px; border-radius: 12px 12px 2px 12px; max-width: 90%; }
+.assistant-answer { padding: 2px 3px; }
+.view-result { margin-top: 9px; font-size: 13px; }
+.waiting { color: #47576d; }
+.analysis-error { color: #9b2420; background: #fff3ef; border-radius: 8px; padding: 9px 12px; }
+.composer { padding: 17px 23px 20px; border-top: 1px solid #e5eaf0; display: grid; gap: 9px; }
+.composer label { font-weight: 600; font-size: 14px; }
+.composer textarea { width: 100%; resize: vertical; padding: 11px; border: 1px solid #9eafc0; border-radius: 9px; color: #17243a; }
+.submit { justify-self: end; color: #fff; background: #185b91; border: 0; border-radius: 8px; padding: 9px 24px; font-weight: 600; }
+.submit:hover { background: #144974; }
+.submit:disabled { cursor: default; background: #e4e9ef; color: #556375; }
+.analysis-panel { min-height: 310px; padding-bottom: 18px; }
+.empty-result { display: block; }
+.empty-result p { color: #47576d; margin-top: 12px; }
+.result-question { padding: 0 23px 14px; overflow-wrap: anywhere; color: #47576d; }
+.metrics { display: grid; grid-template-columns: 1.4fr 1fr; gap: 11px; padding: 0 23px; }
+.metric { display: grid; gap: 8px; padding: 17px 14px; background: #f6f9fc; border: 1px solid #e3eaf2; border-radius: 10px; min-width: 0; }
+.metric span { color: #47576d; font-size: 13px; }
+.metric strong { font-size: clamp(20px, 2.8vw, 31px); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.metric small { font-size: 13px; font-weight: 500; }
+.evidence { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 9px 16px; margin: 20px 23px; font-size: 14px; }
+.evidence dt { color: #47576d; }
+.evidence dd { margin: 0; overflow-wrap: anywhere; }
+.execution { margin: 0 23px; border-top: 1px solid #e5eaf0; padding-top: 12px; }
+.execution li { margin: 9px 0; }
+.execution li span + span { margin-left: 10px; color: #47576d; font-size: 13px; white-space: nowrap; }
+summary { cursor: pointer; }
+.diagnostics { margin-top: 18px; color: #47576d; }
+.diagnostics > summary { margin-bottom: 9px; }
 .health-chart { width: 100%; height: 180px; }
-@media (max-width: 600px) { main { margin: 24px auto; padding: 0 16px; } h1 { font-size: 26px !important; } }
+.mode { font-size: 13px; background: #fff2d5; color: #624707; border: 1px solid #e8d8ad; border-radius: 20px; padding: 4px 10px; white-space: nowrap; }
+.demo-note { color: #47576d; margin-bottom: 15px; font-size: 14px; }
+@media (max-width: 780px) {
+  .workbench { padding: 25px 16px; }
+  .workspace-grid { grid-template-columns: minmax(0, 1fr); }
+}

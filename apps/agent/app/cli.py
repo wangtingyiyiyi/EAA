@@ -5,14 +5,12 @@ import importlib.util
 import json
 import os
 import sys
-import uuid
 from typing import Sequence
 
 from .budget import BudgetError, BudgetLedger
 from .config import ConfigError, load_config
 from .contracts import RunResult, RunStatus
-from .observability import TraceError, TraceWriter
-from .supervisor import Supervisor
+from .execution import run_controlled as _run_controlled
 
 
 def parser() -> argparse.ArgumentParser:
@@ -45,42 +43,6 @@ def exit_code_for_result(result: RunResult) -> int:
     if result.status is RunStatus.TIMED_OUT:
         return 5
     return 1
-
-
-def _run_controlled(command: str, question: str, config, ledger: BudgetLedger) -> tuple[dict, int]:
-    run_id = f"run_{uuid.uuid4().hex}"
-    try:
-        trace = TraceWriter(config.trace_dir, run_id)
-    except TraceError:
-        return {"status": "failed", "run_id": run_id, "error": {"category": "trace",
-                "code": "TRACE_FAILED", "safe_message": "证据记录不可用，本次查询未执行。"}}, 1
-    phase_order = ["model"] if command in {"hello-llm", "hello-tool-calling"} else ["model", "tool", "model"]
-    payload = {"command": command, "question": question, "phases": phase_order,
-               "answerValidation": command == "run"}
-    try:
-        try:
-            outcome = Supervisor(run_timeout=config.run_timeout_seconds).execute_controlled(
-                "app.runtime:production_worker", payload, ledger=ledger, trace=trace,
-                allocation_id=config.allocation_id, run_id=run_id)
-        except (TraceError, OSError):
-            return {"status": "failed", "run_id": run_id, "error": {"category": "control",
-                    "code": "CONTROL_FAILED", "safe_message": "受控执行失败，本次查询未完成。"}}, 1
-    finally:
-        trace.close()
-    if outcome.result is not None and outcome.error_code is None:
-        value = outcome.result
-        status = value.get("status") if isinstance(value, dict) else None
-        if status == "completed":
-            return value, 0
-    code = outcome.error_code or "INTERNAL_ERROR"
-    safe = {
-        "DEADLINE_EXCEEDED": "执行超时，本次查询未完成。",
-        "BUDGET_EXHAUSTED": "预算不足，本次查询未执行。",
-        "CONTROL_FAILED": "受控执行失败，本次查询未完成。",
-    }.get(code, "执行失败，本次没有可信结果。")
-    exit_code = 5 if code == "DEADLINE_EXCEEDED" else 4 if code == "BUDGET_EXHAUSTED" else 1
-    return {"status": "failed", "run_id": run_id, "error": {"category": "control", "code": code,
-            "safe_message": safe}}, exit_code
 
 
 def _dependency_status() -> dict[str, str]:

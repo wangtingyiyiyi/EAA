@@ -1,64 +1,137 @@
-import { useEffect, useRef, useState } from 'react';
-import { Alert, Button, Card, Space, Typography } from 'antd';
-import type { ECharts } from 'echarts/core';
-import type { SystemHealth } from '@eaa/shared';
+import { useRef, useState, type FormEvent } from 'react';
+import { parseAnalysisResponse, type AnalysisResponse } from '@eaa/shared';
+import { HealthCheck } from './HealthCheck';
+
+const example = '2026年10月的销售额是多少，有多少订单？';
+const demo = import.meta.env.VITE_ANALYSIS_DEMO === '1';
+const acceptance = !demo && import.meta.env.VITE_ANALYSIS_ACCEPTANCE === '1';
+type Success = Extract<AnalysisResponse, { status: 'completed' }>;
+type Turn = { question: string; response: AnalysisResponse };
+
+const date = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', dateStyle: 'short' });
+const integer = new Intl.NumberFormat('zh-CN');
+const connectionError: AnalysisResponse = {
+  status: 'error', runId: null,
+  error: { code: 'ANALYSIS_FAILED', message: '未能取得分析结果，请检查服务状态。' },
+};
+
+function formatAmount(amount: string) {
+  const separator = amount.indexOf('.');
+  return `¥${integer.format(BigInt(amount.slice(0, separator)))}${amount.slice(separator)}`;
+}
+
+function AnalysisPanel({ response, question }: { response: Success; question: string }) {
+  const { result, runId } = response;
+  return <>
+    <div className="panel-header">
+      <h2>分析结果</h2>
+      {response.mode === 'mock' && <span className="mode">模拟数据</span>}
+    </div>
+    <p className="result-question">{question}</p>
+    <div className="metrics">
+      <div className="metric"><span>已支付销售额</span><strong>{formatAmount(result.salesAmount)}</strong></div>
+      <div className="metric"><span>订单数</span><strong>{integer.format(BigInt(result.orderCount))} <small>笔</small></strong></div>
+    </div>
+    <dl className="evidence">
+      <dt>统计期间</dt>
+      <dd>{date.format(new Date(result.period.start))} 至 {date.format(new Date(result.period.endExclusive))}（结束日不含）</dd>
+      <dt>口径</dt><dd>上海时间 · 已支付订单 · CNY</dd>
+      <dt>分析编号</dt><dd><code>{result.analysisId}</code></dd>
+      <dt>Run ID</dt><dd><code>{runId}</code></dd>
+    </dl>
+    <details className="execution">
+      <summary>执行记录</summary>
+      <ol>
+        {response.steps.map((step, index) => (
+          <li key={step.sequence}>
+            <span>{step.kind === 'tool' ? '查询销售数据' : index === 0 ? '理解问题并选择工具' : '生成回答'}</span>
+            <span>已完成 · {step.latencyMs} ms</span>
+          </li>
+        ))}
+      </ol>
+    </details>
+  </>;
+}
 
 export function App() {
-  const [health, setHealth] = useState<SystemHealth | null>(null);
-  const [error, setError] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const chartElement = useRef<HTMLDivElement>(null);
-  const connected = health?.status === 'ok';
+  const [question, setQuestion] = useState('');
+  const [pending, setPending] = useState<string | null>(null);
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const [selected, setSelected] = useState<string | null>(null);
+  const requestInFlight = useRef(false);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const current = turns.find(turn => turn.response.runId === selected && turn.response.status === 'completed');
 
-  async function checkHealth() {
-    setLoading(true);
-    setError(false);
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const prompt = question.trim();
+    if (!prompt || requestInFlight.current) return;
+    requestInFlight.current = true;
+    setPending(prompt);
+    setQuestion('');
+    let result = connectionError;
     try {
-      const response = await fetch('/api/health/system', { signal: AbortSignal.timeout(5000) });
-      const body: SystemHealth = await response.json();
-      if (!response.ok || body.status !== 'ok' || body.agent.service !== 'agent' || body.agent.status !== 'ok') {
-        throw new Error('Service unavailable');
-      }
-      setHealth(body);
+      const response = await fetch('/api/analysis', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: prompt }),
+      });
+      const parsed = parseAnalysisResponse(await response.json());
+      if (parsed && response.ok === (parsed.status === 'completed')) result = parsed;
     } catch {
-      setHealth(null);
-      setError(true);
+      // A disconnected browser cannot determine whether a run reached the service.
     } finally {
-      setLoading(false);
+      setTurns(previous => [...previous, { question: prompt, response: result }]);
+      if (result.status === 'completed') setSelected(result.runId);
+      requestInFlight.current = false;
+      setPending(null);
     }
   }
 
-  useEffect(() => {
-    if (!connected || !chartElement.current) return;
-    let disposed = false;
-    let chart: ECharts | undefined;
-    const resize = () => chart?.resize();
-    // Load ECharts only after the actual health request succeeds.
-    void Promise.all([import('echarts/core'), import('echarts/charts'), import('echarts/components'), import('echarts/renderers')]).then(([core, charts, components, renderers]) => {
-      if (disposed || !chartElement.current) return;
-      core.use([charts.GraphChart, components.TooltipComponent, renderers.CanvasRenderer]);
-      chart = core.init(chartElement.current);
-      chart.setOption({ series: [{ type: 'graph', layout: 'none', roam: false, symbolSize: 58,
-        label: { show: true }, lineStyle: { width: 3, color: '#1677ff' }, edgeSymbol: ['none', 'arrow'],
-        data: [{ name: 'Web', x: 0, y: 0 }, { name: 'Node API', x: 150, y: 0 }, { name: 'Python', x: 300, y: 0 }],
-        links: [{ source: 'Web', target: 'Node API' }, { source: 'Node API', target: 'Python' }] }] });
-      window.addEventListener('resize', resize);
-    }).catch(() => { /* Health text remains available if the chart cannot load. */ });
-    return () => { disposed = true; window.removeEventListener('resize', resize); chart?.dispose(); };
-  }, [connected]);
-
-  return <main>
-    <Typography.Title>Enterprise Analytics Agent</Typography.Title>
-    <Typography.Paragraph>M1.1 本地开发环境 · 连接状态</Typography.Paragraph>
-    <Card title="服务健康检查">
-      <Space direction="vertical" size="large" style={{ width: '100%' }}>
-        <Typography.Text>点击检查，验证浏览器 → Node API → Python Agent 的实际连接。</Typography.Text>
-        <Button type="primary" loading={loading} onClick={() => void checkHealth()}>检查连接</Button>
-        {connected && <Alert type="success" showIcon message="Web → Node API → Python Agent 连接正常" />}
-        {error && <Alert type="error" showIcon message="连接失败，请检查 Node API 和 Python Agent 是否运行" />}
-        {connected && <div ref={chartElement} className="health-chart" aria-label="已验证的服务连接图" />}
-        <Typography.Text type="secondary">当前仅检查服务连通性。数据库和模型未连接，业务分析尚未实现。</Typography.Text>
-      </Space>
-    </Card>
+  return <main className="workbench">
+    <header className="workbench-header">
+      <div><h1>经营分析工作台</h1><p>Enterprise Analytics Agent</p></div>
+      {demo && <span className="mode">离线演示</span>}
+      {acceptance && <span className="mode">真实验收</span>}
+    </header>
+    {demo && <p className="demo-note">本页使用模拟模型和销售数据。可演示 2026 年 10 月查询，每次启动提供一次完整分析额度。</p>}
+    {acceptance && <p className="demo-note">请提交下方固定十月问题。本次额度仅供一次问答。</p>}
+    <div className="workspace-grid">
+      <section className="panel conversation" aria-labelledby="conversation-title">
+        <div className="panel-header"><h2 id="conversation-title">问答</h2></div>
+        <div className="conversation-log" role="log" aria-label="问答记录">
+          {turns.length === 0 && !pending && (
+            <div className="starter">
+              <p>查询指定月份的已支付销售额和订单数。</p>
+              <button type="button" className="example" onClick={() => { setQuestion(example); input.current?.focus(); }}>{example}</button>
+            </div>
+          )}
+          {turns.map(({ question: prompt, response }, index) => (
+            <div className="turn" key={response.runId ?? index}>
+              <p className="user-question">{prompt}</p>
+              {response.status === 'completed' ? (
+                <div className="assistant-answer"><p>{response.answer}</p>
+                  <button type="button" className="view-result" onClick={() => setSelected(response.runId)}>查看分析结果</button>
+                </div>
+              ) : <p className="analysis-error" role="alert">{response.error.message}</p>}
+            </div>
+          ))}
+          {pending && <div className="turn"><p className="user-question">{pending}</p>
+            <p className="waiting" role="status">正在等待分析结果…</p>
+          </div>}
+        </div>
+        <form className="composer" onSubmit={submit}>
+          <label htmlFor="analysis-question">输入问题</label>
+          <textarea id="analysis-question" ref={input} value={question} onChange={event => setQuestion(event.target.value)}
+            maxLength={1000} placeholder="例如，2026 年 10 月的销售额和订单数是多少？" rows={3} />
+          <button className="submit" type="submit" disabled={pending !== null || !question.trim()}>发送</button>
+        </form>
+      </section>
+      <section className="panel analysis-panel" aria-label="分析结果">
+        {current?.response.status === 'completed' ? <AnalysisPanel response={current.response} question={current.question} />
+          : <div className="panel-header empty-result"><h2>分析结果</h2><p>查询完成后查看指标、统计期间和执行记录。</p></div>}
+      </section>
+    </div>
+    <details className="diagnostics"><summary>服务诊断</summary><HealthCheck /></details>
   </main>;
 }

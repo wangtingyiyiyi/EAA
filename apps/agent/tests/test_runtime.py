@@ -22,9 +22,10 @@ EVIDENCE = SalesEvidence(
 
 class FakeModel:
     def __init__(self, second_content: str | None = None, model1: str | None = "deepseek-flash",
-                 model2: str | None = "deepseek-flash-v2"):
+                 model2: str | None = "deepseek-flash-v2", call_id: str = "call_1"):
         self.requests = []
         self.model1, self.model2 = model1, model2
+        self.call_id = call_id
         self.second_content = second_content or json.dumps({
             "metric": "paid_sales_amount", "currency": "CNY",
             "currentPeriod": PERIOD.as_wire(), "salesAmount": "2483540.00", "orderCount": "369",
@@ -32,7 +33,7 @@ class FakeModel:
 
     def first_round(self, messages):
         self.requests.append((1, list(messages)))
-        return ModelReply("r1", "tool_calls", None, (ToolCall("call_1", "get_sales_metrics", json.dumps({
+        return ModelReply("r1", "tool_calls", None, (ToolCall(self.call_id, "get_sales_metrics", json.dumps({
             "currentPeriod": {"start": "2026-10-01T00:00:00+08:00", "endExclusive": "2026-11-01T00:00:00+08:00"}
         })),), None, self.model1)
 

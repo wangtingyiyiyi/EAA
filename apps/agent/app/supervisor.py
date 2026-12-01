@@ -10,7 +10,8 @@ import uuid
 from dataclasses import dataclass
 from typing import Any
 
-from .budget import BudgetError, BudgetLedger, QA_EV18_ALLOCATION, RERUN_ALLOCATION
+from .budget import (BudgetError, BudgetLedger, QA_EV18_ALLOCATION, RERUN_ALLOCATION,
+                     WEB_ACCEPTANCE_CASE, WEB_ACCEPTANCE_POLICIES)
 from .observability import TraceError, TraceWriter
 
 
@@ -228,7 +229,12 @@ class Supervisor:
         if command in allowed_groups and requested_phases != allowed_groups[command]:
             parent.close(); child.close()
             return SupervisedOutcome(run_id, None, "PHASE_DENIED", 0, 0)
-        if allocation_id in {RERUN_ALLOCATION, QA_EV18_ALLOCATION} and (command != "run" or requested_phases != allowed_groups["run"]):
+        is_web_acceptance = allocation_id in WEB_ACCEPTANCE_POLICIES
+        if is_web_acceptance and payload.get("entrypoint") != "web":
+            parent.close(); child.close()
+            return SupervisedOutcome(run_id, None, "PHASE_DENIED", 0, 0)
+        if allocation_id in {RERUN_ALLOCATION, QA_EV18_ALLOCATION, *WEB_ACCEPTANCE_POLICIES} \
+                and (command != "run" or requested_phases != allowed_groups["run"]):
             parent.close(); child.close()
             return SupervisedOutcome(run_id, None, "PHASE_DENIED", 0, 0)
         if allocation_id == RERUN_ALLOCATION:
@@ -244,13 +250,15 @@ class Supervisor:
             except (ControlTimeout, OSError):
                 parent.close(); child.close()
                 return SupervisedOutcome(run_id, None, "CONTROL_FAILED", 0, 0)
-        if allocation_id == QA_EV18_ALLOCATION:
+        if is_web_acceptance or allocation_id == QA_EV18_ALLOCATION:
+            authorize = ledger.authorize_web_acceptance if is_web_acceptance else ledger.authorize_qa_recheck
+            web_options = {"allocation_id": allocation_id} if is_web_acceptance else {}
             try:
-                self._bounded_call(lambda: ledger.authorize_qa_recheck(
-                    run_id=run_id, question=payload.get("question", ""), deadline=deadline),
+                self._bounded_call(lambda: authorize(
+                    run_id=run_id, question=payload.get("question", ""), deadline=deadline, **web_options),
                     deadline=deadline)
                 if self.clock() >= deadline:
-                    raise ControlTimeout("EV-18 authorization deadline exceeded")
+                    raise ControlTimeout("Single-use authorization deadline exceeded")
             except BudgetError:
                 parent.close(); child.close()
                 return SupervisedOutcome(run_id, None, "BUDGET_EXHAUSTED", 0, 0)
@@ -286,7 +294,10 @@ class Supervisor:
             return self._bounded_call(parent.recv, deadline=min(deadline, phase_deadline))
 
         try:
-            safe_trace("run.started", "initialized", {"command": payload.get("command", "test"), "caseId": payload.get("caseId", "")})
+            safe_trace("run.started", "initialized", {
+                "command": payload.get("command", "test"),
+                "caseId": WEB_ACCEPTANCE_CASE if is_web_acceptance else payload.get("caseId", ""),
+            })
             while self.clock() < deadline:
                 effective = min(deadline, active_deadline or deadline)
                 if self.clock() >= effective:
