@@ -1,6 +1,6 @@
 # Enterprise Analytics Agent 里程碑状态
 
-更新日期：2026-11-30（Asia/Shanghai）。本表分别记录设计冻结与工程验证；M0 阶段的设计通过不代表产品开发或测试通过。
+更新日期：2026-12-01（Asia/Shanghai）。本表分别记录设计冻结与工程验证；M0 阶段的设计通过不代表产品开发或测试通过。
 
 ## 当前状态
 
@@ -10,6 +10,7 @@
 - M1.4-02 两项 Node 只读销售工具及测试已由 Main 验收并提交 `da78e78`，Task **DONE**；[验收与提交记录](#m14-02-accepted)保存完整 hash、QA 结论及保留项。M1.4 整体尚未宣告关闭，后续 Task 须单独批准。
 - M1.4-03 已由 Main 验收并提交 `74d5c4c`，Task **DONE**；[当前验收记录](#m14-03-accepted)登记内部 HTTP 入口、测试目录和标准类型检查。R-02 已解决，AT-17/18 继续 NOT VERIFIED。
 - [AGENT-S01-A-01 已验收](#s01-a-01-accepted)，Task **DONE**，工程提交 `fbdb336`。固定十月真实 Agent E2E 的独立 QA 与正式 Evaluator 均通过 EV-01～18。下方 M1.4-02/03 的验收限制与后续计划保留各自时点含义。
+- [S01 Web 问答入口已验收](#s01-web-accepted)。Main 已验收固定十月真实浏览器查询，代码已推送至 `origin/main`（`e86458c`）。
 
 | 里程碑 | 状态 | 归档及边界 |
 | --- | --- | --- |
@@ -19,7 +20,7 @@
 | M1.1 Monorepo 与本地开发环境 | **已验收、已归档（工程范围）** | [阶段归档](milestones/M1.1_ARCHIVE.md)； pnpm workspace、三应用/共享包、实际依赖安装与锁文件、build/typecheck、Node 5 项测试、pytest 2 项、真实健康链路与浏览器检查均通过；见 [验证记录](testing/M1.1_VERIFICATION.md)。该阶段当时仅预留PostgreSQL/Prisma/DeepSeek；数据库后续交付见M1.2 |
 | M1.2 PostgreSQL / Prisma 数据库基线 V1.0 | **工程阶段已关闭；Engineering READY / Learning Pending** | [阶段归档](milestones/M1.2_ARCHIVE.md)、[实测记录](testing/M1.2_VERIFICATION.md)、[首轮独立审计](testing/M1.2_INDEPENDENT_AUDIT.md)、[最新整改复审](testing/M1.2_REAUDIT.md)；五表Schema、初始Migration、CHECK/部分索引、两库真实迁移/连接、40项数据库检查及完整build/typecheck通过；设计差异与跨行约束责任保留 |
 | M1.3 Seed 数据初始化 | **数据交付已验收 / Data Ready（22/22）** | [验收归档](milestones/M1.3_ARCHIVE.md)、[清单](milestones/M1.3_DELIVERY_CHECKLIST.md)、[复盘](retrospectives/M1.3_RETROSPECTIVE.md)；Main 已接受独立审计与非阻塞风险，E04 已确认；两个 Backlog 已逐项复核，REQ / ENG 仍全 Deferred。个人学习待自评、未验证；M1.4-02 已验收并提交，后续任务未自动授权 |
-| M1.4 销售分析基础与只读工具 | **M1.4-02、M1.4-03、S01-A 已验收并提交；整体关闭待 Goal QA** | 基础 `ef9b520`；两项 Node 工具 `da78e78`；内部销售 HTTP、独立销售测试目录和类型构建链 `74d5c4c`；真实 Agent S01-A `fbdb336`。见 [M1.4-03 验收](#m14-03-accepted)和 [S01-A 验收](#s01-a-01-accepted)。R-02 已解决，AT-17/18 保持 NOT VERIFIED，完整 Agent/Web 产品验收待进行。 |
+| M1.4 销售分析基础与只读工具 | **M1.4-02、M1.4-03、S01-A 与 S01 Web 问答已验收；整体关闭待 Goal QA** | 基础 `ef9b520`；两项 Node 工具 `da78e78`；内部销售 HTTP、独立销售测试目录和类型构建链 `74d5c4c`；真实 Agent S01-A `fbdb336`。见 [M1.4-03 验收](#m14-03-accepted)和 [S01-A 验收](#s01-a-01-accepted)。R-02 已解决。`e86458c` 已推送至 `origin/main`，见 [S01 Web 验收](#s01-web-accepted)。AT-17/18 保持 NOT VERIFIED，完整产品范围仍待验收。 |
 
 以下保留M0.3归档时的历史状态；M1.1/M1.2的新增授权与实际运行结果见后文，当前状态以上表为准。
 不推测 M0.3 以外的正式排期或交付日期。M0.2 的规模数字为目标，不是硬性条数验收条件。当前没有数据库、生成数据或产品测试执行记录。
@@ -254,3 +255,12 @@ Main 已接受 S01-A 最终工程验收并确认工程提交 `fbdb336f3c989059b6
 正式 Ledger **V3 r39**，上限 **12M/5T**、累计扣账 **10M/5T**、可用余额 **0M/0T**。保留原有效和不确定预留各 1M，以及六份历史 Trace、两份审计副本和最终 QA Trace。详见[最终验收归档](milestones/AGENT_S01_A_01_ACCEPTANCE.md)。
 
 [实施规范 V1.0](milestones/AGENT_S01_IMPLEMENTATION_SPEC.md)继续保留冻结正文。AT-17/18 保持 **NOT VERIFIED**，M1.4 整体关闭仍待 Main + Chat Goal QA。
+
+<a id="s01-web-accepted"></a>
+## S01 Web 问答入口验收（2026-12-01）
+
+Main 在真实浏览器提交一次 2026 年 10 月整体销售查询，确认页面结果为已支付销售额 **¥2,483,540.00**、**369 笔订单**。工程提交 `e86458cfbd8f1341f86b7c9ec5c890797bddca43` 已推送至 `origin/main`。
+
+同一 Run `run_bcf18b9940af464499affc07d7e4ea47` 的 Trace 记录两轮模型调用及一次 HTTP 200 的销售工具查询。正式 Ledger 记为 **V5 r57**，本次扣账 **2M/1T**，本次分配余额 **0M/0T**，八份历史 Trace 与历史账本记录已核对保留。页面结果、Trace 事件及账本哈希见[S01 Web 验收归档](milestones/S01_WEB_ACCEPTANCE.md)。
+
+**AT-17/18 保持 NOT VERIFIED。** M1.4 整体关闭仍待 Goal QA，完整产品场景按原范围继续验收。

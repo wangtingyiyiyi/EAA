@@ -6,6 +6,8 @@ M1.4-02 两项 Node 销售工具已验收并提交（`da78e78`）；M1.4-03 内�
 
 真实 Agent S01-A 已获 Main 工程验收并提交（`fbdb336`，Task **DONE**）。独立 QA 的固定十月真实 E2E 通过 EV-01～18，详见[验收归档](docs/milestones/AGENT_S01_A_01_ACCEPTANCE.md)和[冻结实施规范 V1.0](docs/milestones/AGENT_S01_IMPLEMENTATION_SPEC.md)。M1.4 整体关闭仍待 Goal QA，完整产品端到端验收待进行。
 
+**S01 Web 问答入口已验收。** Main 在页面提交固定十月问题，核对结果为已支付销售额 **¥2,483,540.00**、**369 笔订单**。工程提交 `e86458c` 已推送至 `origin/main`。同一 Run 的 Trace 和 Ledger V5 r57 扣账见[S01 Web 验收归档](docs/milestones/S01_WEB_ACCEPTANCE.md)。
+
 - [Product Dictionary V2.0](docs/architecture/PRODUCT_DICTIONARY_V2.md)：50 行商品、固定模拟人民币价格、稳定编码与仅用于 Seed 配置的销售单位；已按冻结字典完成初始化，见 M1.3 交付报告。
 - [M1.3 精简交付清单 V1.0](docs/milestones/M1.3_DELIVERY_CHECKLIST.md)：22/22 项完成，E04 已获 Main 确认；REQ / ENG 复核后均 Deferred。
 - [M1.3 执行说明](docs/development/M1.3_SEED.md) / [交付报告](docs/testing/M1.3_DELIVERY_REPORT.md)：正式 Seed、独立验证与统计诊断。
@@ -23,8 +25,8 @@ M1.4-02 两项 Node 销售工具已验收并提交（`da78e78`）；M1.4-03 内�
 ```text
 apps/web         React + TypeScript + Vite + Ant Design + ECharts
 apps/api         Node.js + TypeScript + Express + Prisma；tests/sales/ 为销售测试，prisma/ 为五表 Schema 和迁移
-apps/agent       Python + FastAPI + Pydantic + pytest；DeepSeek 仅预留配置
-packages/shared  TypeScript 健康接口与销售分析共享契约
+apps/agent       Python + FastAPI + Pydantic + pytest；受控 DeepSeek 销售问答
+packages/shared  TypeScript 健康接口、销售分析和 Web 问答共享契约
 scripts          安装、开发、数据库、Seed、健康链路与浏览器验证入口
 ```
 
@@ -57,7 +59,8 @@ pnpm dev
 根 `.env` 由启动脚本读取，显式设置的进程环境变量优先。单独执行应用命令不会自动载入根 `.env`。
 
 默认地址：Web `http://127.0.0.1:5173`，Node `http://127.0.0.1:3001`，Python `http://127.0.0.1:8000`。
-打开 Web 后点击“检查连接”，才会发送实际请求并展示健康状态和 ECharts 连线图。
+Web 首页为经营分析工作台。展开「服务诊断」并点击「检查连接」，可查看健康状态和 ECharts 连线图。
+真实问答通过服务端配置启用，并要求获批的运行分配。离线演示入口见 [Agent Web 问答说明](apps/agent/README.md#web-问答入口)。
 端口占用会直接失败，不静默选择其他 Web 端口；修改端口时同步修改 `.env` 中 URL/代理字段。
 默认只绑定本机地址。
 
@@ -72,7 +75,8 @@ pnpm dev
 - `INTERNAL_TOOL_HTTP_TIMEOUT_MS`：内部销售 HTTP 响应期限，默认 12000ms；允许 11000～30000ms。
 - `API_PROXY_TARGET`：Vite 服务端代理地址，浏览器请求同源 `/api`；没有数据库或模型凭据的 `VITE_*` 变量。
 - `API_HOST/API_PORT`、`AGENT_HOST/AGENT_PORT`、`WEB_HOST/WEB_PORT`：本地服务监听设置。
-- `DEEPSEEK_*`：仅预留，M1.1 不使用，无密钥也可运行。后续集成需显式设计 Python 配置传递。
+- `DEEPSEEK_*` 由 Python Agent 使用。M1.1 健康检查可在无模型凭据时运行。
+- `AGENT_WEB_RUN_TOKEN` 与 `ANALYSIS_WEB_ORIGIN` 由服务端读取，用于启用 Web 问答与限制来源。变量示例见 [.env.example](.env.example)。
 
 仅运行M1.1健康链路不要求数据库；数据库命令需要可用PostgreSQL及正确连接。
 本机项目专用实例使用127.0.0.1:55432，真实配置在私有.env；.env.example保留标准5432端口示例。

@@ -27,7 +27,7 @@ reservation 转为 uncertain，不自动恢复。
 ## 当前验证边界
 
 [S01-A 冻结规范 V1.0](../../docs/milestones/AGENT_S01_IMPLEMENTATION_SPEC.md)是唯一实现契约。
-阶段 A 的验证使用本地假配置与 Mock。后续阶段完成正式 Ledger 初始化、真实供应商与 Gateway 调用及独立 QA。见 [AGENT-S01-A-01 最终验收](../../docs/milestones/AGENT_S01_A_01_ACCEPTANCE.md)，Task **DONE**，工程提交 `fbdb336`，EV-01～18 全部 PASS。正式 Ledger 为 V3 r39，当前可用余额 0M/0T。AT-17/18 保持 NOT VERIFIED。
+阶段 A 的验证使用本地假配置与 Mock。后续阶段完成正式 Ledger 初始化、真实供应商与 Gateway 调用及独立 QA。见 [AGENT-S01-A-01 最终验收](../../docs/milestones/AGENT_S01_A_01_ACCEPTANCE.md)，Task **DONE**，工程提交 `fbdb336`，EV-01～18 全部 PASS。该次工程验收的正式 Ledger 为 V3 r39，可用余额为 0M/0T。AT-17/18 保持 NOT VERIFIED。
 
 独立 Golden Case 只在 `evaluation/` 下供验收核对，生产 Runtime、Prompt 和 Tool Schema 均不加载预期结果。
 
@@ -36,6 +36,8 @@ reservation 转为 uncertain，不自动恢复。
 ## Web 问答入口
 
 本机首页通过同源 `POST /api/analysis` 提交 `{ "question": "…" }`。Node 将请求转给受服务端专用令牌保护的 Python 内部入口，CLI 和 Web 共用受控执行。成功结果包含同一 Run 的回答、证据和执行摘要。角色启动配置见根 `.env.example`。生产问答入口通过受信的服务端配置显式启用，并要求已授权的运行分配。
+
+Main 已验收固定十月真实浏览器查询，代码已推送至 `origin/main`（`e86458c`）。本次验收后正式 Ledger 为 **V5 r57**，该单次分配余额为 **0M/0T**。页面结果与证据见[S01 Web 验收归档](../../docs/milestones/S01_WEB_ACCEPTANCE.md)。
 
 在仓库根目录运行 `node scripts/demo-web-analysis.mjs`，打开 `http://127.0.0.1:5174`。离线演示使用模拟模型、模拟 Gateway 和新建的临时账本，显示「离线演示」。点击推荐问题并发送，一次启动可执行一次完整模拟查询。用 Ctrl+C 结束演示。
 
