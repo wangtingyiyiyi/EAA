@@ -258,7 +258,7 @@ def main() -> None:
         elif args.daily:
             daily_limits = {"model": 9, "tool": 5} if decline else {"model": 6, "tool": 3}
             if args.examples:
-                daily_limits = {"model": 14, "tool": 7}
+                daily_limits = {"model": 18, "tool": 9}
             doc = initial_ledger(config.authorization_id)
             doc.update(policyVersion=WEB_V1_DAILY_POLICY, approvalId="OFFLINE-FIXTURE", totalLimits=daily_limits,
                        experimentAllocations={WEB_V1_DAILY_ALLOCATION: {"limits": daily_limits}})

@@ -93,6 +93,8 @@ const acceptanceCases = [
   { label: '固定十月', question: '2026年10月的销售额是多少，有多少订单？',
     intent: { kind: 'explicit_month', year: 2026, month: 10 },
     amount: '2483540.00', count: '369', window: ['2026-10-01T00:00:00+08:00', '2026-11-01T00:00:00+08:00'] },
+  { label: '上月口语问法', question: '上个月卖了多少？', intent: { kind: 'previous_month' },
+    amount: '2483540.00', count: '369', window: ['2026-10-01T00:00:00+08:00', '2026-11-01T00:00:00+08:00'] },
   { label: '整月覆盖不足', question: '2026年11月的销售额是多少？', status: 422, code: 'COVERAGE_INSUFFICIENT', kinds: ['model', 'tool'] },
   { label: '覆盖外', question: '2026年12月的销售额是多少？', status: 422, code: 'COVERAGE_INSUFFICIENT', kinds: ['model', 'tool'] },
   { label: '覆盖未知', scenario: 'unknown', question: '本月销售额是多少？', status: 503, code: 'COVERAGE_UNKNOWN', kinds: ['model', 'tool'] },
@@ -109,6 +111,14 @@ const acceptanceCases = [
 
 async function verifyQuestionExamples() {
   const salesCases = acceptanceCases.filter(testCase => testCase.amount !== undefined && testCase.scenario === undefined);
+  const monthComparison = {
+    tool: 'get_sales_metrics',
+    request: { scope: {}, periodIntent: { kind: 'current_month_comparison' } },
+    check(result) {
+      assert.equal(result.salesAmount, '1557228.00');
+      assert.equal(result.comparison.salesRatePercent, '41.16');
+    },
+  };
   const expected = new Map([
     ...salesCases.map(({ question, amount, count, window, intent }) => [question, {
       tool: 'get_sales_metrics',
@@ -119,14 +129,8 @@ async function verifyQuestionExamples() {
         assert.deepEqual([result.period.start, result.period.endExclusive].map(Date.parse), window.map(Date.parse));
       },
     }]),
-    ['本月销售额比上月增长多少？', {
-      tool: 'get_sales_metrics',
-      request: { scope: {}, periodIntent: { kind: 'current_month_comparison' } },
-      check(result) {
-        assert.equal(result.salesAmount, '1557228.00');
-        assert.equal(result.comparison.salesRatePercent, '41.16');
-      },
-    }],
+    ['本月销售额比上月增长多少？', monthComparison],
+    ['这个月跟上个月比，怎么样？', monthComparison],
     ['本月哪个区域销售额最低？', {
       tool: 'rank_regions',
       request: { periodIntent: { kind: 'current_month' } },
@@ -154,7 +158,10 @@ async function verifyQuestionExamples() {
     await page.goto(origin + '/example');
     const catalog = page.getByRole('region', { name: '问题示例' });
     await catalog.getByRole('listitem').first().waitFor();
-    const questions = await catalog.getByRole('listitem').allTextContents();
+    const questions = await catalog.locator('li:not(.examples-question--planned)').allTextContents();
+    const planned = catalog.locator('.examples-question--planned');
+    assert.ok(await planned.count() > 0);
+    assert.equal(await planned.locator('.sr-only').count(), await planned.count());
     assert.deepEqual(questions, [...expected.keys()]);
     assert.equal(await catalog.locator('.examples-requirement').count(), 0);
     await page.getByRole('link', { name: '返回问答' }).click();

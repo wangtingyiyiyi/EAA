@@ -1,5 +1,5 @@
 import { SALES_DEMO_AS_OF } from '@eaa/shared';
-import { questionExamples, showQuarterExamples, showRegionRankingExamples } from '../questionExamples';
+import { otherQuestionTopics, questionExamples, showQuarterExamples, showRegionRankingExamples } from '../questionExamples';
 import { AppShell } from './AppShell';
 
 const daily = import.meta.env.VITE_ANALYSIS_V1_DAILY === '1';
@@ -13,6 +13,16 @@ const demoAsOf = new Date(SALES_DEMO_AS_OF).toLocaleString('zh-CN', {
   timeZone: 'Asia/Shanghai', dateStyle: 'short', timeStyle: 'short', hourCycle: 'h23',
 });
 
+function ExampleQuestions({ supported = [], planned }: { supported?: readonly string[]; planned: readonly string[] }) {
+  return <ul>
+    {supported.map(question => <li key={question}>{question}</li>)}
+    {planned.map(question => <li key={question} className="examples-question--planned">
+      <span className="sr-only">待支持 </span>
+      {question}
+    </li>)}
+  </ul>;
+}
+
 export function QuestionExamples() {
   return <AppShell activePage="examples">
     <section className="examples-page" aria-labelledby="examples-title">
@@ -21,6 +31,7 @@ export function QuestionExamples() {
         <a href="/">返回问答</a>
       </header>
       <p className="examples-as-of">相对时间按演示数据基准 {demoAsOf} 北京时间解释。</p>
+      <p className="examples-legend">红点灰字标记待支持问题，供未来能力规划参考。</p>
       <div className="examples-grid">
         {(Object.keys(questionExamples) as Array<keyof typeof questionExamples>).map(key => {
           const group = questionExamples[key];
@@ -29,11 +40,18 @@ export function QuestionExamples() {
             <h2 id={`example-${key}`}>{group.title}</h2>
             <p>{group.description}</p>
             {requirement && <p className="examples-requirement">{requirement}</p>}
-            <ul>
-              {Object.values(group.questions).map(question => <li key={question}>{question}</li>)}
-            </ul>
+            <ExampleQuestions supported={Object.values(group.questions)} planned={group.planned} />
           </section>;
         })}
+        <section className="examples-group examples-group--other" aria-labelledby="example-other">
+          <h2 id="example-other">其他主题</h2>
+          <div className="examples-topics">
+            {otherQuestionTopics.map(topic => <div key={topic.title}>
+              <h3>{topic.title}</h3>
+              <ExampleQuestions planned={topic.questions} />
+            </div>)}
+          </div>
+        </section>
       </div>
     </section>
   </AppShell>;
