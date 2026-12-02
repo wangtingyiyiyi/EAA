@@ -218,18 +218,18 @@ export function App() {
   return <AppShell analysisOpen={Boolean(current)} mode={current?.response.status === 'completed' ? current.response.mode : null}>
     <div className="workspace">
       <section className="conversation-pane" aria-label="分析对话">
-        <p className="context-banner">演示数据基准 {formatDateTime(SALES_DEMO_AS_OF)} 北京时间。「本月」和「上月」按此解释。</p>
-        {(v1Demo || v1Daily) && <p className="context-banner">演示账号 · 销售总监</p>}
-        {demo && <p className="context-banner"><strong>离线演示</strong> · 本页使用模拟模型和销售数据。</p>}
-        {acceptance && <p className="context-banner"><strong>真实验收</strong> · 请提交下方验收问题。本次额度仅供一次问答。</p>}
-        {v1Daily && daily.notice && <p className="context-banner" role="alert">{daily.notice}</p>}
-        <div className="conversation-scroll">
+        <div className="conversation-scroll" role="region" aria-label="问题与对话记录" tabIndex={0}>
+          <p className="context-banner">演示数据基准 {formatDateTime(SALES_DEMO_AS_OF)} 北京时间。「本月」和「上月」按此解释。</p>
+          {(v1Demo || v1Daily) && <p className="context-banner">演示账号 · 销售总监</p>}
+          {demo && <p className="context-banner"><strong>离线演示</strong> · 本页使用模拟模型和销售数据。</p>}
+          {acceptance && <p className="context-banner"><strong>真实验收</strong> · 请提交下方验收问题。本次额度仅供一次问答。</p>}
+          {v1Daily && daily.notice && <p className="context-banner" role="alert">{daily.notice}</p>}
           {v1Daily && !daily.loaded ? (daily.notice ? null : <p role="status">正在恢复当前会话…</p>) : turns.length === 0 && !pending
             ? <WelcomeScreen prompts={examples} onSelect={prompt => { setQuestion(prompt); input.current?.focus(); }} />
             : <MessageList messages={messages} selectedResultId={selected} onSelectResult={setSelected} />}
+          <details className="diagnostics"><summary>服务诊断</summary><HealthCheck /></details>
         </div>
         <MessageComposer inputRef={input} value={question} busy={pending !== null || (v1Daily && (!daily.loaded || daily.needsRecovery))} onChange={setQuestion} onSubmit={() => void submit()} />
-        <details className="diagnostics"><summary>服务诊断</summary><HealthCheck /></details>
       </section>
       {current?.response.status === 'completed' && <AnalysisPanel title="经营分析结果" question={current.question}
         badge={current.response.mode === 'mock' ? '模拟数据' : '可信结果'} blocks={resultBlocks(current.response)}
