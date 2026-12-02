@@ -113,6 +113,18 @@ export type DimensionResult = {
   truncated: boolean;
   warnings: string[];
 };
+export type RegionRankingToolResult = {
+  status: 'ok';
+  tool: 'analyze_sales_by_dimension';
+  context: Pick<AnalysisResultContext, 'analysisId' | 'analysisAsOf' | 'datasetVersion' |
+    'metricDefinitionVersion' | 'calculationVersion' | 'timezone' | 'currency' | 'metric' |
+    'currentPeriod' | 'coverageStatus'>;
+  salesAmount: string;
+  regions: Array<{ regionId: string; regionName: string; salesAmount: string }>;
+  truncated: false;
+  remainingRegionCount: '0';
+};
+
 export type SalesToolErrorCode =
   | 'INVALID_ARGUMENT' | 'INVALID_SCOPE' | 'FORBIDDEN'
   | 'INCOMPARABLE_PERIODS' | 'COVERAGE_INSUFFICIENT' | 'COVERAGE_UNKNOWN'

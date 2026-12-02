@@ -3,7 +3,7 @@ import { createServer, type Server } from 'node:http';
 import type { PrismaClient } from '@prisma/client';
 import { createApp } from './app.js';
 import { createDatabaseClient } from './database.js';
-import { createSalesMetricsGateway } from './sales/gateway.js';
+import { createRegionRankingGateway, createSalesMetricsGateway } from './sales/gateway.js';
 import { createSalesRepository } from './sales/repository.js';
 import { readWebAnalysisOptions } from './web-analysis.js';
 
@@ -72,15 +72,18 @@ export function startApiRuntime(
   const makeDatabase = dependencies.createDatabaseClient ?? createDatabaseClient;
   let database: PrismaClient | undefined;
   let getSalesMetrics;
+  let rankRegions;
   if (config.bearerToken) {
     if (!config.databaseUrl) throw new Error('DATABASE_URL is required when the internal tool gateway is enabled');
     database = makeDatabase(config.databaseUrl);
-    getSalesMetrics = createSalesMetricsGateway(createSalesRepository(database));
+    const repository = createSalesRepository(database);
+    getSalesMetrics = createSalesMetricsGateway(repository);
+    if (env.ANALYSIS_S03 === '1') rankRegions = createRegionRankingGateway(repository);
   }
   const server = createServer(createApp(config.agentUrl, config.agentTimeoutMs, {
     bearerToken: config.bearerToken,
     requestTimeoutMs: config.toolHttpTimeoutMs,
-    getSalesMetrics,
+    getSalesMetrics, rankRegions,
   }, webAnalysis));
   server.requestTimeout = config.toolHttpTimeoutMs;
   const ready = new Promise<void>((resolve, reject) => {

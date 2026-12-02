@@ -20,10 +20,11 @@ const acceptance = !demo && !v1Daily && (acceptanceMode === '1' || acceptanceMod
 const currentExample = '本月销售额是多少？';
 const previousExample = '上月有多少订单？';
 const comparisonExample = '本月销售额比上月增长多少？';
+const rankingExamples = v1Daily && import.meta.env.VITE_ANALYSIS_S03 === '1' ? ['本月哪个区域销售额最低？'] : [];
 const fixedExample = '2026年10月的销售额是多少，有多少订单？';
 const examples = acceptance
   ? [acceptanceMode === '1' ? fixedExample : currentExample]
-  : [currentExample, v1Demo || v1Daily ? comparisonExample : previousExample];
+  : [currentExample, v1Demo || v1Daily ? comparisonExample : previousExample, ...rankingExamples];
 type Success = Extract<AnalysisResponse, { status: 'completed' }>;
 type Turn = { question: string; response: AnalysisResponse };
 
@@ -47,13 +48,8 @@ function formatAmount(amount: string) {
 function resultBlocks(response: Success): AnalysisBlockInput[] {
   const { result, runId } = response;
   const comparison = result.comparison;
-  const blocks: AnalysisBlockInput[] = [
-    { id: `${runId}-metrics`, type: 'metric', title: '核心指标',
-      sourceLabel: response.mode === 'mock' ? '模拟服务返回的已校验结果' : '分析服务返回的已校验结果', items: [
-      { label: '已支付销售额', value: formatAmount(result.salesAmount), detail: '币种 CNY' },
-      { label: '订单数', value: integer.format(BigInt(result.orderCount)), unit: '笔', detail: '已支付订单' },
-    ] },
-    { id: `${runId}-evidence`, type: 'evidence', items: [
+  const evidence: AnalysisBlockInput = {
+    id: `${runId}-evidence`, type: 'evidence', items: [
       { label: '统计期间', value: `${formatDateTime(result.period.start)} 至 ${formatDateTime(result.period.endExclusive)}（不含结束时刻）` },
       ...(comparison ? [{
         label: '上月同期',
@@ -63,7 +59,35 @@ function resultBlocks(response: Success): AnalysisBlockInput[] {
       { label: '口径', value: '上海时间 · 已支付订单 · CNY' },
       { label: '分析编号', value: result.analysisId },
       { label: 'Run ID', value: runId },
-    ] },
+    ],
+  };
+  if (result.ranking) {
+    const regions = result.ranking.regions;
+    if (!regions.length) return [
+      { id: `${runId}-no-regions`, type: 'notice', tone: 'info', title: '没有可排名的区域',
+        body: '当前统计期间没有可展示的区域排名。' },
+      evidence,
+    ];
+    return [
+      { id: `${runId}-ranking`, type: 'table', title: '区域销售排名',
+        sourceLabel: response.mode === 'mock' ? '模拟区域聚合结果' : '已核对的区域销售聚合', columns: [
+          { key: 'rank', label: '名次（从低到高）' },
+          { key: 'region', label: '区域' },
+          { key: 'amount', label: '已支付销售额', align: 'right' },
+        ], rows: regions.map(row => ({ rank: row.rank, region: row.regionName, amount: formatAmount(row.salesAmount) })) },
+      { id: `${runId}-region-total`, type: 'metric', title: '区域合计',
+        sourceLabel: '已核对同窗口的全公司销售额',
+        items: [{ label: '已支付销售额', value: formatAmount(result.salesAmount), detail: '币种 CNY' }] },
+      evidence,
+    ];
+  }
+  const blocks: AnalysisBlockInput[] = [
+    { id: `${runId}-metrics`, type: 'metric', title: '核心指标',
+      sourceLabel: response.mode === 'mock' ? '模拟服务返回的已校验结果' : '分析服务返回的已校验结果', items: [
+        { label: '已支付销售额', value: formatAmount(result.salesAmount), detail: '币种 CNY' },
+        { label: '订单数', value: integer.format(BigInt(result.orderCount)), unit: '笔', detail: '已支付订单' },
+      ] },
+    evidence,
   ];
   if (comparison) {
     blocks.splice(1, 0,
@@ -90,7 +114,7 @@ function resultBlocks(response: Success): AnalysisBlockInput[] {
 function resultEvents(response: Success): ExecutionEvent[] {
   return response.steps.map((step, index) => ({
     id: `${response.runId}-${step.sequence}`,
-    label: step.kind === 'tool' ? '查询销售数据' : index === 0 ? '理解问题并选择工具' : '生成并校验回答',
+    label: step.kind === 'tool' ? (response.result.ranking ? '查询区域销售排名' : '查询销售数据') : index === 0 ? '理解问题并选择工具' : '生成并校验回答',
     status: 'succeeded', durationMs: step.latencyMs,
   }));
 }

@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 from .contracts import ContractError, ModelReply, ModelUsage, ToolCall
-from .tools import MONTH_TOOL_DEFINITION, TOOL_DEFINITION, V1_SALES_TOOL_DEFINITION
+from .tools import MONTH_TOOL_DEFINITION, RANKING_TOOL_DEFINITION, TOOL_DEFINITION, V1_SALES_TOOL_DEFINITION
 
 
 MONTH_CONTROL_REPLIES = {"CLARIFY_MONTH", "UNSUPPORTED_QUERY"}
@@ -15,11 +15,13 @@ class ModelRequestError(RuntimeError):
 
 class DeepSeekClient:
     def __init__(self, *, api_key: str, base_url: str, model: str, timeout: float = 20.0,
-                 client: Any | None = None, relative_months: bool = False, allow_comparison: bool = False):
+                 client: Any | None = None, relative_months: bool = False, allow_comparison: bool = False,
+                 allow_ranking: bool = False):
         self.model = model
         self.relative_months = relative_months or allow_comparison
         self.tool_definition = (V1_SALES_TOOL_DEFINITION if allow_comparison
                                 else MONTH_TOOL_DEFINITION if relative_months else TOOL_DEFINITION)
+        self.tools = [self.tool_definition, RANKING_TOOL_DEFINITION] if allow_ranking else [self.tool_definition]
         self._owned_http_client = None
         if client is None:
             try:
@@ -51,7 +53,7 @@ class DeepSeekClient:
         request: dict[str, Any] = {
             "model": self.model,
             "messages": messages,
-            "tools": [self.tool_definition],
+            "tools": self.tools,
             "tool_choice": "none" if second_round else "auto",
             "stream": False,
             "max_tokens": 1024,

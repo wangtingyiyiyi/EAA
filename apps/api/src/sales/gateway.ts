@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { SalesMetricsResult, SalesToolError } from '@eaa/shared';
+import type { RegionRankingToolResult, SalesMetricsResult, SalesToolError } from '@eaa/shared';
 import type { SalesRepository } from './repository.js';
 import { createSalesTools } from './tools.js';
 
@@ -14,6 +14,20 @@ export type SalesMetricsGateway = (
   value: unknown,
 ) => Promise<SalesMetricsResult | SalesToolError>;
 
+function salesDependencies(repository: SalesRepository, analysisId: string): Parameters<typeof createSalesTools>[0] {
+  return {
+    repository,
+    trustedContext: {
+      analysisId, analysisAsOf: SALES_ANALYSIS_AS_OF, datasetVersion: 'm1.3-sales-data-v1',
+      metricDefinitionVersion: 'm1.4-sales-metrics-v1', authorizedScope: 'all_regions', timezone: 'Asia/Shanghai',
+    },
+    policy: {
+      calculationVersion: 'm1.4-02-sales-tools-v1',
+      coverage: { status: 'known', period: SALES_COVERAGE },
+    },
+  };
+}
+
 /** Trusted HTTP-to-tool adapter. Request bodies provide business arguments only. */
 export function createSalesMetricsGateway(
   repository: SalesRepository,
@@ -21,21 +35,7 @@ export function createSalesMetricsGateway(
 ): SalesMetricsGateway {
   return async value => {
     const analysisId = createAnalysisId();
-    const dependencies: Parameters<typeof createSalesTools>[0] = {
-      repository,
-      trustedContext: {
-        analysisId,
-        analysisAsOf: SALES_ANALYSIS_AS_OF,
-        datasetVersion: 'm1.3-sales-data-v1',
-        metricDefinitionVersion: 'm1.4-sales-metrics-v1',
-        authorizedScope: 'all_regions',
-        timezone: 'Asia/Shanghai',
-      },
-      policy: {
-        calculationVersion: 'm1.4-02-sales-tools-v1',
-        coverage: { status: 'known', period: SALES_COVERAGE },
-      },
-    };
+    const dependencies = salesDependencies(repository, analysisId);
     try {
       const request = record(value);
       const tools = createSalesTools(dependencies);
@@ -53,6 +53,43 @@ export function createSalesMetricsGateway(
       return tools.get_sales_metrics({ scope: {}, currentPeriod: resolveSalesMonth(intent, SALES_ANALYSIS_AS_OF) });
     } catch (error) {
       return toSalesToolError(error, 'get_sales_metrics', analysisId);
+    }
+  };
+}
+
+export function createRegionRankingGateway(repository: SalesRepository, createAnalysisId = randomUUID) {
+  return async (value: unknown): Promise<RegionRankingToolResult | SalesToolError> => {
+    const analysisId = createAnalysisId();
+    try {
+      const request = record(value);
+      onlyKeys(request, ['periodIntent']);
+      const intent = record(request.periodIntent);
+      onlyKeys(intent, ['kind']);
+      if (intent.kind !== 'current_month') throw new SalesAnalysisError('INVALID_ARGUMENT');
+      const limit = 200;
+      const result = await createSalesTools(salesDependencies(repository, analysisId)).analyze_sales_by_dimension({
+        scope: {}, dimension: 'region', sortBy: 'sales_amount_asc', limit,
+        currentPeriod: resolveSalesMonth(intent, SALES_ANALYSIS_AS_OF),
+      });
+      if (result.status === 'error') return result;
+      if (result.truncated || result.rows.length > limit || !result.reconciliation.currentMatched ||
+          result.remainder.entityCount !== '0' || result.remainder.currentAmount !== '0.00') {
+        throw new SalesAnalysisError('RECONCILIATION_FAILED');
+      }
+      const { analysisAsOf, datasetVersion, metricDefinitionVersion, calculationVersion,
+        timezone, currency, metric, currentPeriod, coverageStatus } = result.context;
+      return {
+        status: 'ok', tool: 'analyze_sales_by_dimension',
+        context: { analysisId, analysisAsOf, datasetVersion, metricDefinitionVersion, calculationVersion,
+          timezone, currency, metric, currentPeriod, coverageStatus },
+        salesAmount: result.totals.currentAmount,
+        regions: result.rows.map(row => ({
+          regionId: row.entityId, regionName: row.entityName, salesAmount: row.currentAmount,
+        })),
+        truncated: false, remainingRegionCount: '0',
+      };
+    } catch (error) {
+      return toSalesToolError(error, 'analyze_sales_by_dimension', analysisId);
     }
   };
 }

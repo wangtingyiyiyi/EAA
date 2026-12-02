@@ -67,8 +67,26 @@ MONTH_SYSTEM_PROMPT = (
     + _SHARED_EVIDENCE_RULES
 )
 
-V1_SYSTEM_PROMPT = _MONTH_INTENT_RULES + """提问“本月销售额比上月增长多少？”或表达等价的本月环比意图时，使用 {"kind":"current_month_comparison"}。
+_V1_COMPARISON_INTENT = """提问“本月销售额比上月增长多少？”或表达等价的本月环比意图时，使用 {"kind":"current_month_comparison"}。
 服务器按当前数据基准计算本期和上月同进度区间，模型不提供日期窗口或比较结果。
-区域、季度、同比及任意其他期间对比超出演示范围，首轮只返回 UNSUPPORTED_QUERY。
-成功工具返回 comparison 时，最终 JSON 仍只复制下述五项本期字段，服务端会从已经校验的 comparison 展示环比。
-""" + _MONTH_TOOL_RULE + _SHARED_EVIDENCE_RULES
+"""
+_V1_COMPARISON_ANSWER = "成功工具返回 comparison 时，最终 JSON 仍只复制下述五项本期字段，服务端会从已经校验的 comparison 展示环比。\n"
+
+V1_SYSTEM_PROMPT = (
+    _MONTH_INTENT_RULES + _V1_COMPARISON_INTENT
+    + "区域、季度、同比及任意其他期间对比超出演示范围，首轮只返回 UNSUPPORTED_QUERY。\n"
+    + _V1_COMPARISON_ANSWER + _MONTH_TOOL_RULE + _SHARED_EVIDENCE_RULES
+)
+
+V1_S03_SYSTEM_PROMPT = (
+    """# 区域排名专用规则
+“本月哪个区域销售额最低？”及同义问法，必须只调用 rank_regions，参数为 {"periodIntent":{"kind":"current_month"}}。
+Node 决定时间窗口、区域范围、排序和上限。其他区域期间、区域比较或目标完成率只返回 UNSUPPORTED_QUERY。
+如果上一步调用 rank_regions，第二轮只返回一个 JSON 对象，精确复制工具消息中的
+analysisId、lowestSalesAmount、lowestRegionCount 三个字段；空榜的最低金额为 null。
+下面的单月汇总和环比规则只用于 get_sales_metrics。
+"""
+    + _MONTH_INTENT_RULES + _V1_COMPARISON_INTENT
+    + "季度、同比及其他期间对比超出演示范围，首轮只返回 UNSUPPORTED_QUERY。\n"
+    + _V1_COMPARISON_ANSWER + _MONTH_TOOL_RULE + _SHARED_EVIDENCE_RULES
+)

@@ -2,13 +2,14 @@ import express from 'express';
 import { timingSafeEqual } from 'node:crypto';
 import { registerWebAnalysis, type WebAnalysisOptions } from './web-analysis.js';
 import type {
-  ApiHealth, SalesMetricsResult, SalesToolError, SystemHealth,
+  ApiHealth, RegionRankingToolResult, SalesMetricsResult, SalesToolError, SystemHealth,
 } from '@eaa/shared';
 
 export type SalesHttpGatewayOptions = {
   bearerToken?: string;
   requestTimeoutMs: number;
   getSalesMetrics?: (value: unknown) => Promise<SalesMetricsResult | SalesToolError>;
+  rankRegions?: (value: unknown) => Promise<RegionRankingToolResult | SalesToolError>;
 };
 
 function validBearer(header: string | undefined, expected: string): boolean {
@@ -72,55 +73,60 @@ export function createApp(
     }
   });
   registerWebAnalysis(app, agentBaseUrl, webAnalysis);
-  app.post('/internal/tools/get_sales_metrics', (req, res, next) => {
-    if (!salesGateway.bearerToken?.trim() || !salesGateway.getSalesMetrics) {
-      res.status(503).json(unavailable);
-      return;
-    }
-    if (!validBearer(req.get('authorization'), salesGateway.bearerToken)) {
-      res.status(401).json({ status: 'error', code: 'UNAUTHORIZED', message: 'Unauthorized.' });
-      return;
-    }
-    next();
-  }, (req, res, next) => {
-    if (!req.is('application/json')) {
-      res.status(415).json({
-        status: 'error', code: 'UNSUPPORTED_MEDIA_TYPE', message: 'Content-Type must be application/json.',
-      });
-      return;
-    }
-    next();
-  }, (_req, res, next) => {
-    let resolveDeadline: (value: null) => void = () => {};
-    const deadline: GatewayDeadline = new Promise(resolve => { resolveDeadline = resolve; });
-    const timer = setTimeout(() => {
-      resolveDeadline(null);
-      if (!res.headersSent) {
-        res.set('connection', 'close');
-        res.status(504).json(gatewayTimeout);
-      }
-    }, salesGateway.requestTimeoutMs);
-    res.locals.salesGatewayDeadline = deadline;
-    const clearDeadline = () => clearTimeout(timer);
-    res.once('finish', clearDeadline);
-    res.once('close', clearDeadline);
-    next();
-  }, express.json({ limit: '16kb', strict: true }), async (req, res) => {
-    try {
-      const work = Promise.resolve().then(() => salesGateway.getSalesMetrics!(req.body));
-      const deadline = res.locals.salesGatewayDeadline as GatewayDeadline;
-      const result = await Promise.race([work, deadline]);
-      if (result === null) {
-        // The response is bounded; the Repository transaction retains its independent DB deadline.
-        void work.catch(() => {});
-        if (!res.headersSent) res.status(504).json(gatewayTimeout);
+  for (const [path, execute] of [
+    ['/internal/tools/get_sales_metrics', salesGateway.getSalesMetrics],
+    ['/internal/tools/rank_regions', salesGateway.rankRegions],
+  ] as const) {
+    app.post(path, (req, res, next) => {
+      if (!salesGateway.bearerToken?.trim() || !execute) {
+        res.status(503).json(unavailable);
         return;
       }
-      res.status(result.status === 'ok' ? 200 : businessStatus(result)).json(result);
-    } catch {
-      if (!res.headersSent) res.status(503).json(unavailable);
-    }
-  });
+      if (!validBearer(req.get('authorization'), salesGateway.bearerToken)) {
+        res.status(401).json({ status: 'error', code: 'UNAUTHORIZED', message: 'Unauthorized.' });
+        return;
+      }
+      next();
+    }, (req, res, next) => {
+      if (!req.is('application/json')) {
+        res.status(415).json({
+          status: 'error', code: 'UNSUPPORTED_MEDIA_TYPE', message: 'Content-Type must be application/json.',
+        });
+        return;
+      }
+      next();
+    }, (_req, res, next) => {
+      let resolveDeadline: (value: null) => void = () => {};
+      const deadline: GatewayDeadline = new Promise(resolve => { resolveDeadline = resolve; });
+      const timer = setTimeout(() => {
+        resolveDeadline(null);
+        if (!res.headersSent) {
+          res.set('connection', 'close');
+          res.status(504).json(gatewayTimeout);
+        }
+      }, salesGateway.requestTimeoutMs);
+      res.locals.salesGatewayDeadline = deadline;
+      const clearDeadline = () => clearTimeout(timer);
+      res.once('finish', clearDeadline);
+      res.once('close', clearDeadline);
+      next();
+    }, express.json({ limit: '16kb', strict: true }), async (req, res) => {
+      try {
+        const work = Promise.resolve().then(async () => execute!(req.body));
+        const deadline = res.locals.salesGatewayDeadline as GatewayDeadline;
+        const result = await Promise.race([work, deadline]);
+        if (result === null) {
+          // The response is bounded; the Repository transaction retains its independent DB deadline.
+          void work.catch(() => {});
+          if (!res.headersSent) res.status(504).json(gatewayTimeout);
+          return;
+        }
+        res.status(result.status === 'ok' ? 200 : businessStatus(result)).json(result);
+      } catch {
+        if (!res.headersSent) res.status(503).json(unavailable);
+      }
+    });
+  }
   app.use((error: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
     if (res.headersSent) return;
     const status = typeof error === 'object' && error !== null && 'status' in error

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -7,10 +8,11 @@ import { browserCache, ready, root, start, stopAll } from './lib.mjs';
 
 const action = process.argv[2];
 const v1 = action === '--v1' || action === '--verify-v1';
-const daily = action === '--daily' || action === '--verify-daily';
-const verify = action === '--verify' || action === '--verify-v1' || action === '--verify-daily';
+const s03 = action === '--s03' || action === '--verify-s03';
+const daily = s03 || action === '--daily' || action === '--verify-daily';
+const verify = action === '--verify' || action === '--verify-v1' || action === '--verify-daily' || action === '--verify-s03';
 if (process.argv.length > 3 || (action && !v1 && !daily && !verify)) {
-  throw new Error('Usage: node scripts/demo-web-analysis.mjs [--verify | --v1 | --verify-v1 | --daily | --verify-daily]');
+  throw new Error('Usage: node scripts/demo-web-analysis.mjs [--verify | --v1 | --verify-v1 | --daily | --verify-daily | --s03 | --verify-s03]');
 }
 const webPort = process.env.EAA_DEMO_WEB_PORT ?? '5174';
 const apiPort = process.env.EAA_DEMO_API_PORT ?? '3011';
@@ -49,17 +51,19 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
   });
 }
 
-async function launch(scenario) {
+async function launch(scenario, rankingCase = 'ties') {
+  const ranking = s03 ? execFileSync(path.join(root, 'apps/api/node_modules/.bin/tsx'),
+    ['tests/sales/s03-fixture.ts', rankingCase], { cwd: path.join(root, 'apps/api'), env: childEnv, encoding: 'utf8' }) : '';
   directory = mkdtempSync(path.join(tmpdir(), 'eaa-web-analysis-'));
   const agent = start(path.join(root, 'apps/agent/.venv/bin/python'),
     ['-m', 'tests.web_demo', '--port', agentPort, '--runtime', directory, '--scenario', scenario,
-      ...(daily ? ['--daily', '--delay', verify ? '2' : '0'] : v1 ? ['--v1'] : verify ? [] : ['--interactive'])],
-    { ...childEnv, AGENT_WEB_RUN_TOKEN: token }, path.join(root, 'apps/agent'));
+      ...(daily ? ['--daily', '--delay', verify && !s03 ? '2' : '0'] : v1 ? ['--v1'] : verify ? [] : ['--interactive'])],
+    { ...childEnv, AGENT_WEB_RUN_TOKEN: token, EAA_WEB_FIXTURE_RANKING: ranking }, path.join(root, 'apps/agent'));
   const api = start('pnpm', ['--filter', '@eaa/api', 'exec', 'tsx', 'src/index.ts'], {
     ...childEnv, API_PORT: apiPort, AGENT_BASE_URL: agentUrl, AGENT_WEB_RUN_TOKEN: token, ANALYSIS_WEB_ORIGIN: origin, ANALYSIS_V1_DEMO: v1 ? '1' : '0', ANALYSIS_V1_DAILY: daily ? '1' : '0',
   });
   const web = start('pnpm', ['--filter', '@eaa/web', 'dev'], {
-    ...childEnv, WEB_PORT: webPort, API_PROXY_TARGET: apiUrl, VITE_ANALYSIS_DEMO: '1', VITE_ANALYSIS_V1_DEMO: v1 ? '1' : '0', VITE_ANALYSIS_V1_DAILY: daily ? '1' : '0',
+    ...childEnv, WEB_PORT: webPort, API_PROXY_TARGET: apiUrl, VITE_ANALYSIS_DEMO: '1', VITE_ANALYSIS_V1_DEMO: v1 ? '1' : '0', VITE_ANALYSIS_V1_DAILY: daily ? '1' : '0', VITE_ANALYSIS_S03: s03 ? '1' : '0',
   });
   const exited = Promise.race([agent.done, api.done, web.done]);
   await Promise.race([
@@ -400,6 +404,93 @@ async function verifyDaily() {
   }
 }
 
+async function verifyS03() {
+  const question = '本月哪个区域销售额最低？';
+  const cases = [
+    ['ties', ['1', '1', '2', '3', '4'], ['0.00', '0.00', '315000.00', '420000.00', '822228.00']],
+    ['single', ['1', '2', '3', '4', '5'], ['180000.00', '240000.00', '302228.00', '335000.00', '500000.00']],
+    ['zero', ['1', '1', '1', '1', '1'], ['0.00', '0.00', '0.00', '0.00', '0.00']],
+    ['empty', [], []],
+  ];
+  const names = ['华东', '华南', '华北', '华中', '西南'];
+  for (const [scenario, ranks, amounts] of cases) {
+    await launch('success', scenario);
+    const page = await browser.newPage();
+    try {
+      await page.goto(origin);
+      const panel = page.getByRole('region', { name: '分析结果' });
+      const input = page.getByLabel('输入问题');
+      const send = page.getByRole('button', { name: '发送', exact: true });
+      const links = page.getByRole('button', { name: '查看关联分析结果' });
+      const submit = async (prompt, count) => {
+        await input.fill(prompt);
+        await send.click();
+        await links.nth(count - 1).waitFor();
+        const response = await page.request.get(origin + '/api/v1/conversation');
+        assert.equal(response.status(), 200);
+        return (await response.json()).turns[count - 1].response;
+      };
+      await page.getByRole('button', { name: question }).waitFor();
+      const result = await submit(question, 1);
+      assert.equal(result.mode, 'mock');
+      assert.equal(result.result.salesAmount, ['zero', 'empty'].includes(scenario) ? '0.00' : '1557228.00');
+      assert.deepEqual(result.result.ranking.regions, ranks.map((rank, i) => ({
+        regionId: String(i + 1), regionName: names[i], salesAmount: amounts[i], rank,
+      })));
+      await panel.getByText(result.runId, { exact: true }).waitFor();
+      if (ranks.length) {
+        const table = panel.getByRole('table');
+        assert.equal(await table.locator('tbody tr').count(), 5);
+        const rows = await table.locator('tbody tr').all();
+        for (const [i, row] of rows.entries()) {
+          const display = '¥' + BigInt(amounts[i].split('.')[0]).toLocaleString('en-US') + '.' + amounts[i].split('.')[1];
+          assert.deepEqual(await row.locator('td').allTextContents(), [ranks[i], names[i], display]);
+        }
+      } else {
+        await panel.getByText('没有可排名的区域', { exact: true }).waitFor();
+        assert.equal(await panel.getByRole('table').count(), 0);
+      }
+      const answers = {
+        ties: '本月华东、华南的已支付销售额并列最低，为 ¥0.00。',
+        single: '本月华东的已支付销售额最低，为 ¥180,000.00。',
+        zero: '本月全部 5 个区域并列最低，已支付销售额均为 ¥0.00。',
+        empty: '本月没有可排名的区域。',
+      };
+      await page.getByText(answers[scenario], { exact: true }).waitFor();
+      const ledger = readLedger();
+      assert.equal(ledger.revision, 7);
+      const trace = readFileSync(path.join(directory, 'traces', result.runId + '.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+      const tool = trace.find(event => event.event === 'tool.execution.started');
+      assert.equal(tool.data.route, '/internal/tools/rank_regions');
+      assert.deepEqual(tool.data.request, { periodIntent: { kind: 'current_month' } });
+      assert.equal(trace.at(-1).event, 'run.completed');
+      assert.deepEqual(trace.find(event => event.event === 'evidence.accepted').data.evidence.ranking, result.result.ranking);
+      const attempts = ledger.consumedAttempts;
+      assert.deepEqual(attempts.map(attempt => [attempt.runId, attempt.kind, attempt.outcome]),
+        ['model', 'tool', 'model'].map(kind => [result.runId, kind, 'succeeded']));
+
+      if (scenario === 'ties') {
+        await page.reload();
+        await page.getByText(answers.ties, { exact: true }).waitFor();
+        await panel.getByText(result.runId, { exact: true }).waitFor();
+        await panel.getByRole('table').waitFor();
+        assert.deepEqual(readLedger(), ledger);
+        assert.equal((await submit('这个月卖了多少？', 2)).result.orderCount, '257');
+        assert.equal((await submit('本月销售额比上月增长多少？', 3)).result.comparison.salesRatePercent, '41.16');
+        await links.first().click();
+        await panel.getByText(result.runId, { exact: true }).waitFor();
+        await panel.getByRole('table').waitFor();
+        assert.equal(readLedger().revision, 21);
+      }
+      console.log(`PASS S03 ${scenario} · 5-region ranking or verified empty state · Run ${result.runId}`);
+    } finally {
+      await page.close();
+      await stopAll();
+      clearFixture();
+    }
+  }
+}
+
 try {
   const build = start('pnpm', ['--filter', '@eaa/shared', 'build'], childEnv);
   if (await build.done !== 0) throw new Error('Shared contract build failed');
@@ -410,12 +501,14 @@ try {
       executablePath: process.env.EAA_CHROMIUM_PATH || undefined,
       env: childEnv,
     });
-    if (daily) await verifyDaily();
+    if (s03) await verifyS03();
+    else if (daily) await verifyDaily();
     else if (v1) await verifyV1();
     else for (const testCase of acceptanceCases) await verifyScenario(testCase);
   } else {
     const { exited } = await launch('success');
-    const description = daily ? 'daily conversation and 6M/3T of mock budget' :
+    const description = s03 ? 'regional ranking and 6M/3T of mock budget' :
+      daily ? 'daily conversation and 6M/3T of mock budget' :
       v1 ? 'one local session and 4M/2T of mock budget' : 'a fresh temporary Ledger for each mock Run';
     console.log(`Offline Web demo: ${origin} · ${description}`);
     await exited;

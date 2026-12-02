@@ -32,6 +32,7 @@ class TrustedConfig:
     model_timeout_seconds: int = MODEL_TIMEOUT_SECONDS
     tool_timeout_seconds: int = TOOL_TIMEOUT_SECONDS
     run_timeout_seconds: int = RUN_TIMEOUT_SECONDS
+    enable_region_ranking: bool = False
 
 
 def _required(env: Mapping[str, str], name: str) -> str:
@@ -83,4 +84,5 @@ def load_config(env: Mapping[str, str]) -> TrustedConfig:
         trace_dir=trace,
         authorization_id=_required(env, "AGENT_AUTHORIZATION_ID"),
         allocation_id=allocation,
+        enable_region_ranking=env.get("ANALYSIS_S03") == "1",
     )

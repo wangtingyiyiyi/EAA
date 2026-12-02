@@ -8,10 +8,26 @@ from decimal import Decimal, ROUND_HALF_UP, localcontext
 from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
-from .contracts import ContractError, Period, SalesComparison, SalesEvidence, ToolCall, strict_json_loads
+from .contracts import ContractError, Period, SalesComparison, SalesEvidence, ToolCall, strict_json_loads, RegionRankingEvidence, RegionRankingIntent
 
 
 TOOL_NAME = "get_sales_metrics"
+RANKING_TOOL_NAME = "rank_regions"
+RANKING_ROUTE = "/internal/tools/rank_regions"
+RANKING_GATEWAY_TOOL = "analyze_sales_by_dimension"
+RANKING_TOOL_DEFINITION = {
+    "type": "function",
+    "function": {
+        "name": RANKING_TOOL_NAME,
+        "description": "查询本月全公司各区域已支付销售额，识别销售额最低区域及并列。",
+        "parameters": {
+            "type": "object", "properties": {"periodIntent": {
+                "type": "object", "properties": {"kind": {"type": "string", "enum": ["current_month"]}},
+                "required": ["kind"], "additionalProperties": False,
+            }}, "required": ["periodIntent"], "additionalProperties": False,
+        },
+    },
+}
 TOOL_DEFINITION: dict[str, Any] = {
     "type": "function",
     "function": {
@@ -77,7 +93,9 @@ class MonthIntent:
         return {"kind": self.kind}
 
 
-def sales_request(selection: Period | MonthIntent) -> dict[str, Any]:
+def sales_request(selection: Period | MonthIntent | RegionRankingIntent) -> dict[str, Any]:
+    if isinstance(selection, RegionRankingIntent):
+        return {"periodIntent": selection.as_wire()}
     field = "periodIntent" if isinstance(selection, MonthIntent) else "currentPeriod"
     return {"scope": {}, field: selection.as_wire()}
 
@@ -157,10 +175,15 @@ def _expected_window(intent: MonthIntent, reference: datetime) -> tuple[datetime
 
 
 def validate_tool_batch(calls: tuple[ToolCall, ...], *, relative_months: bool = False,
-                        allow_comparison: bool = False) -> tuple[ToolCall, Period | MonthIntent]:
+                        allow_comparison: bool = False,
+                        allow_ranking: bool = False) -> tuple[ToolCall, Period | MonthIntent | RegionRankingIntent]:
     if len(calls) != 1:
         raise ContractError("Exactly one tool call is required")
     call = calls[0]
+    if call.id.strip() and allow_ranking and call.name == RANKING_TOOL_NAME:
+        if strict_json_loads(call.arguments) != {"periodIntent": {"kind": "current_month"}}:
+            raise ContractError("Ranking requires exactly the current-month intent")
+        return call, RegionRankingIntent()
     if not call.id.strip() or call.name != TOOL_NAME:
         raise ContractError("Tool call is not allowed")
     if relative_months:
@@ -303,7 +326,9 @@ def build_sales_evidence(raw: str, http_status: int, requested: Period | MonthIn
     )
 
 
-def evidence_projection(evidence: SalesEvidence) -> dict[str, Any]:
+def evidence_projection(evidence: SalesEvidence | RegionRankingEvidence) -> dict[str, Any]:
+    if isinstance(evidence, RegionRankingEvidence):
+        return evidence.as_projection()
     safe_warnings = [value for value in evidence.warnings if value in {
         "SALES_RATE_BASELINE_ZERO", "ORDER_COUNT_RATE_BASELINE_ZERO", "AVERAGE_ORDER_VALUE_CHANGE_UNAVAILABLE", "BASELINE_TRUNCATED"
     }]

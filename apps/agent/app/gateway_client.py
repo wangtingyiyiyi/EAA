@@ -4,8 +4,9 @@ from typing import Any
 
 import httpx
 
-from .contracts import ContractError, Period, SalesEvidence
-from .tools import MonthIntent, build_sales_evidence, sales_request
+from .contracts import ContractError, Period, RegionRankingEvidence, RegionRankingIntent, SalesEvidence, strict_json_loads
+from .ranking import build_ranking_evidence
+from .tools import MonthIntent, RANKING_GATEWAY_TOOL, RANKING_ROUTE, TOOL_NAME, build_sales_evidence, sales_request
 
 
 class GatewayRequestError(RuntimeError):
@@ -26,9 +27,14 @@ class GatewayClient:
             headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
         )
 
-    def execute(self, period: Period | MonthIntent, tool_call_id: str) -> SalesEvidence:
+    def execute(self, period: Period | MonthIntent | RegionRankingIntent,
+                tool_call_id: str) -> SalesEvidence | RegionRankingEvidence:
+        self.last_http_status = None
+        self.last_response = None
+        ranking = isinstance(period, RegionRankingIntent)
+        url = httpx.URL(self._url).copy_with(path=RANKING_ROUTE) if ranking else self._url
         try:
-            response = self._client.post(self._url, json=sales_request(period))
+            response = self._client.post(url, json=sales_request(period))
         except httpx.TimeoutException as error:
             raise GatewayRequestError("GATEWAY_TIMEOUT", "业务工具调用超时，本次查询未完成。") from error
         except httpx.HTTPError as error:
@@ -38,12 +44,11 @@ class GatewayClient:
             raise GatewayRequestError("GATEWAY_ERROR", "业务工具拒绝重定向，本次查询未完成。")
         self.last_http_status = response.status_code
         if response.status_code != 200:
-            raise _gateway_error(response)
+            raise _gateway_error(response, tool=RANKING_GATEWAY_TOOL if ranking else TOOL_NAME)
         try:
-            evidence = build_sales_evidence(response.text, response.status_code, period, tool_call_id)
-            from .contracts import strict_json_loads
             value = strict_json_loads(response.text)
-            self.last_http_status = response.status_code
+            evidence = (build_ranking_evidence(value) if isinstance(period, RegionRankingIntent)
+                        else build_sales_evidence(response.text, response.status_code, period, tool_call_id))
             self.last_response = value if isinstance(value, dict) else None
             return evidence
         except ContractError as error:
@@ -59,8 +64,7 @@ class GatewayClient:
         self.close()
 
 
-def _gateway_error(response: httpx.Response) -> GatewayRequestError:
-    from .contracts import strict_json_loads
+def _gateway_error(response: httpx.Response, *, tool: str = TOOL_NAME) -> GatewayRequestError:
     try:
         value = strict_json_loads(response.text)
     except ContractError as error:
@@ -83,7 +87,7 @@ def _gateway_error(response: httpx.Response) -> GatewayRequestError:
             403: {"FORBIDDEN"}, 503: {"COVERAGE_UNKNOWN", "RECONCILIATION_FAILED", "DATA_SOURCE_UNAVAILABLE"},
             504: {"QUERY_TIMEOUT"},
         }
-        if value["status"] != "error" or value["tool"] != "get_sales_metrics" or value["code"] not in codes.get(response.status_code, set()):
+        if value["status"] != "error" or value["tool"] != tool or value["code"] not in codes.get(response.status_code, set()):
             raise GatewayRequestError("GATEWAY_ERROR", "业务工具错误状态不一致，本次查询未完成。")
         if not isinstance(value["message"], str) or not isinstance(value["retryable"], bool) or not (value["analysisId"] is None or isinstance(value["analysisId"], str)):
             raise GatewayRequestError("GATEWAY_ERROR", "业务工具错误结构无效，本次查询未完成。")

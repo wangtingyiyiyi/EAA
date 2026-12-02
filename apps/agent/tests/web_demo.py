@@ -31,13 +31,16 @@ DIAGNOSTICS = Path(__file__).resolve().parents[3] / "docs/testing/M1.3_DIAGNOSTI
 
 
 class MockCompletions:
-    def __init__(self, run_id: str, v1_demo: bool):
+    def __init__(self, run_id: str, v1_demo: bool, ranking: bool):
         self.run_id = run_id
         self.v1_demo = v1_demo
+        self.ranking = ranking
 
     def create(self, **request):
         messages = request["messages"]
         content, calls = None, []
+        tools = [tool["function"]["name"] for tool in request["tools"]]
+        assert tools == (["get_sales_metrics", "rank_regions"] if self.ranking else ["get_sales_metrics"])
         assert request["tools"][0]["function"]["parameters"]["required"] == ["periodIntent"]
         if request["tool_choice"] == "auto":
             question = messages[-1]["content"]
@@ -46,7 +49,11 @@ class MockCompletions:
                 ("current_month", r"本月|这个月"), ("previous_month", r"上月|上个月"),
             ) if re.search(pattern, question)]
             intent = None
-            if re.search(r"同比|区域|季度", question):
+            tool_name = "get_sales_metrics"
+            if self.ranking and kinds == ["current_month"] and re.search(r"区域.*最低", question):
+                intent = {"kind": "current_month"}
+                tool_name = "rank_regions"
+            elif re.search(r"同比|区域|季度", question):
                 content = "UNSUPPORTED_QUERY"
             elif self.v1_demo and len(kinds) == 2 and not explicit and re.search(r"比|增长|变化|差", question):
                 intent = {"kind": "current_month_comparison"}
@@ -59,16 +66,19 @@ class MockCompletions:
                           if explicit else {"kind": kinds[0]})
             if intent:
                 calls = [SimpleNamespace(id=f"{self.run_id}:mock-tool", function=SimpleNamespace(
-                    name="get_sales_metrics", arguments=json.dumps({"periodIntent": intent}),
+                    name=tool_name, arguments=json.dumps({"periodIntent": intent}),
                 ))]
         else:
             assert request["tool_choice"] == "none"
             assert request["response_format"] == {"type": "json_object"}
             evidence = json.loads(messages[-1]["content"])
             assert messages[-1]["tool_call_id"] == messages[-2]["tool_calls"][0]["id"]
-            context, current = evidence["context"], evidence["current"]
-            content = json.dumps({**{key: context[key] for key in ("metric", "currency", "currentPeriod")},
-                                  **{key: current[key] for key in ("salesAmount", "orderCount")}})
+            if messages[-2]["tool_calls"][0]["function"]["name"] == "rank_regions":
+                content = json.dumps(evidence)
+            else:
+                context, current = evidence["context"], evidence["current"]
+                content = json.dumps({**{key: context[key] for key in ("metric", "currency", "currentPeriod")},
+                                      **{key: current[key] for key in ("salesAmount", "orderCount")}})
         return SimpleNamespace(
             id=f"{self.run_id}:{request['tool_choice']}", model="deepseek-flash",
             choices=[SimpleNamespace(finish_reason="tool_calls" if calls else "stop",
@@ -115,6 +125,9 @@ def comparison_body(*, prior_count: int = 180, prior_amount: str | None = None) 
 
 def mock_gateway(request: httpx.Request, scenario: str) -> httpx.Response:
     body = json.loads(request.content)
+    if request.url.path == "/internal/tools/rank_regions":
+        assert body == {"periodIntent": {"kind": "current_month"}}
+        return httpx.Response(200, json=json.loads(os.environ["EAA_WEB_FIXTURE_RANKING"]))
     assert set(body) == {"scope", "periodIntent"} and body["scope"] == {}
     intent = body["periodIntent"]
     if scenario == "gateway":
@@ -155,9 +168,10 @@ def worker(connection, run_id: str, payload: dict) -> dict:
     if delay:
         time.sleep(delay)
     v1_demo = os.environ.get("EAA_WEB_FIXTURE_V1") == "1"
+    ranking = bool(os.environ.get("EAA_WEB_FIXTURE_RANKING"))
     model = DeepSeekClient(api_key="unused", base_url="https://example.invalid", model="deepseek-flash",
-                           relative_months=True, allow_comparison=v1_demo,
-                           client=SimpleNamespace(chat=SimpleNamespace(completions=MockCompletions(run_id, v1_demo))))
+                           relative_months=True, allow_comparison=v1_demo, allow_ranking=ranking,
+                           client=SimpleNamespace(chat=SimpleNamespace(completions=MockCompletions(run_id, v1_demo, ranking))))
 
     def emit(event, phase, data):
         connection.send({"type": "event", "runId": run_id, "event": event, "phase": phase, "data": data})
@@ -167,7 +181,8 @@ def worker(connection, run_id: str, payload: dict) -> dict:
     with GatewayClient(url="http://127.0.0.1:3001/internal/tools/get_sales_metrics", token="unused",
                        transport=httpx.MockTransport(lambda request: mock_gateway(request, scenario))) as gateway:
         return NativeRuntime(model=model, adapter=gateway, admission=WorkerAdmission(connection, run_id),
-                             emit=emit, relative_months=True, allow_comparison=v1_demo).run(payload["question"], run_id).as_dict()
+                             emit=emit, relative_months=True, allow_comparison=v1_demo,
+                             allow_ranking=ranking).run(payload["question"], run_id).as_dict()
 
 
 def main() -> None:
@@ -181,6 +196,8 @@ def main() -> None:
     mode.add_argument("--daily", action="store_true")
     parser.add_argument("--delay", type=float, default=0)
     args = parser.parse_args()
+    if os.environ.get("EAA_WEB_FIXTURE_RANKING") and not args.daily:
+        parser.error("The ranking fixture requires daily mode")
     directory = args.runtime.resolve(strict=True)
     directory.relative_to(Path(tempfile.gettempdir()).resolve())
     if any(directory.iterdir()):

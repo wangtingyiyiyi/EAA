@@ -11,6 +11,7 @@ from .budget import (
 from .config import ConfigError, TrustedConfig, load_config
 from .contracts import ContractError, strict_json_loads
 from .execution import run_controlled
+from .ranking import ranking_summary
 from .tools import parse_timestamp
 
 MAX_QUESTION_LENGTH = 1000
@@ -27,6 +28,7 @@ _ERRORS = {
     "ANALYSIS_INTERRUPTED": (503, "上次分析因服务重启中断，请查看已有结果。"),
     "CONVERSATION_UNAVAILABLE": (503, "暂时无法读取或保存当前会话。"),
     "BUDGET_EXHAUSTED": (429, "可用分析额度不足。"),
+    "RECONCILIATION_FAILED": (503, "销售数据暂无法核对，请稍后查询。"),
     "CONFIG_INVALID": (503, "问答服务暂不可用。"),
     "BUDGET_LEDGER_INVALID": (503, "分析额度暂不可用。"),
     "DATA_SOURCE_UNAVAILABLE": (503, "销售数据暂不可用。"),
@@ -76,12 +78,19 @@ def _project_result(result: dict, trace_dir: Path) -> dict:
     evidence = evidence_event["evidence"]
     context = evidence["context"]
     current = evidence["current"]
-    final = answer_event["finalSalesAnswer"]
-    if (final["metric"] != context["metric"] or final["currency"] != context["currency"]
-            or final["salesAmount"] != current["salesAmount"] or final["orderCount"] != current["orderCount"]
-            or any(parse_timestamp(final["currentPeriod"][field]) != parse_timestamp(context["currentPeriod"][field])
-                   for field in ("start", "endExclusive"))):
-        raise ValueError("Mismatched final result evidence")
+    if "ranking" in evidence:
+        if answer_event["finalRegionRanking"] != ranking_summary(evidence_event["analysisId"], evidence["ranking"]["regions"]):
+            raise ValueError("Mismatched final ranking evidence")
+        details = {"ranking": evidence["ranking"]}
+    else:
+        final = answer_event["finalSalesAnswer"]
+        if (final["metric"] != context["metric"] or final["currency"] != context["currency"]
+                or final["salesAmount"] != current["salesAmount"] or final["orderCount"] != current["orderCount"]
+                or any(parse_timestamp(final["currentPeriod"][field]) != parse_timestamp(context["currentPeriod"][field])
+                       for field in ("start", "endExclusive"))):
+            raise ValueError("Mismatched final result evidence")
+        details = {"orderCount": current["orderCount"],
+                   **({"comparison": evidence["comparison"]} if "comparison" in evidence else {})}
     steps = [
         {"sequence": event["sequence"], "kind": _STEPS[event["event"]], "latencyMs": event["data"]["latencyMs"]}
         for event in records if event["event"] in _STEPS and event["data"].get("outcome") == "succeeded"
@@ -100,8 +109,7 @@ def _project_result(result: dict, trace_dir: Path) -> dict:
             "analysisAsOf": context["analysisAsOf"],
             "period": {field: context["currentPeriod"][field] for field in ("start", "endExclusive")},
             "salesAmount": current["salesAmount"],
-            "orderCount": current["orderCount"],
-            **({"comparison": evidence["comparison"]} if "comparison" in evidence else {}),
+            **details,
         },
         "steps": steps,
     }

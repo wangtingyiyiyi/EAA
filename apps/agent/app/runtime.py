@@ -9,13 +9,15 @@ from decimal import Decimal
 from typing import Any, Callable, Protocol
 
 from .contracts import (
-    AgentState, ContractError, FinalSalesAnswer, Period, RunError, RunPhase, RunResult, RunStatus, SalesComparison, SalesEvidence,
+    AgentState, ContractError, FinalSalesAnswer, Period, RegionRankingEvidence, RegionRankingIntent,
+    RunError, RunPhase, RunResult, RunStatus, SalesComparison, SalesEvidence,
     strict_json_loads,
 )
-from .budget import V1_WEB_ALLOCATIONS, WEB_S01_B_ALLOCATION
+from .budget import V1_WEB_ALLOCATIONS, WEB_S01_B_ALLOCATION, WEB_V1_DAILY_ALLOCATION
 from .llm_client import MONTH_CONTROL_REPLIES
-from .prompts import MONTH_SYSTEM_PROMPT, SYSTEM_PROMPT, V1_SYSTEM_PROMPT
-from .tools import MonthIntent, evidence_projection, sales_request, validate_tool_batch
+from .prompts import MONTH_SYSTEM_PROMPT, SYSTEM_PROMPT, V1_S03_SYSTEM_PROMPT, V1_SYSTEM_PROMPT
+from .ranking import ranking_summary, render_ranking_answer, validate_ranking_answer
+from .tools import RANKING_ROUTE, RANKING_TOOL_NAME, TOOL_NAME, MonthIntent, evidence_projection, sales_request, validate_tool_batch
 
 
 class Model(Protocol):
@@ -24,7 +26,8 @@ class Model(Protocol):
 
 
 class Adapter(Protocol):
-    def execute(self, period: Period | MonthIntent, tool_call_id: str) -> SalesEvidence: ...
+    def execute(self, period: Period | MonthIntent | RegionRankingIntent,
+                tool_call_id: str) -> SalesEvidence | RegionRankingEvidence: ...
 
 
 class Admission(Protocol):
@@ -100,19 +103,22 @@ def render_answer(answer: FinalSalesAnswer, *, current_month: bool = False,
 class NativeRuntime:
     def __init__(self, *, model: Model, adapter: Adapter, clock=time.monotonic, run_timeout: float = 60.0,
                  admission: Admission | None = None, emit: Callable[[str, str, dict[str, Any]], None] | None = None,
-                 relative_months: bool = False, allow_comparison: bool = False):
+                 relative_months: bool = False, allow_comparison: bool = False, allow_ranking: bool = False):
         self.model, self.adapter, self.clock, self.run_timeout, self.admission, self.emit = model, adapter, clock, run_timeout, admission, emit
         self.relative_months = relative_months or allow_comparison
         self.allow_comparison = allow_comparison
+        self.allow_ranking = allow_ranking
         self.raw_final_content: str | None = None
-        self.last_evidence: SalesEvidence | None = None
+        self.last_evidence: SalesEvidence | RegionRankingEvidence | None = None
 
     def run(self, question: str, run_id: str | None = None) -> RunResult:
         started = self.clock()
         self.raw_final_content = None
         self.last_evidence = None
         state = AgentState(run_id or str(uuid.uuid4()), question, deadline=started + self.run_timeout)
-        prompt = V1_SYSTEM_PROMPT if self.allow_comparison else MONTH_SYSTEM_PROMPT if self.relative_months else SYSTEM_PROMPT
+        prompt = (V1_S03_SYSTEM_PROMPT if self.allow_ranking else V1_SYSTEM_PROMPT if self.allow_comparison
+                  else MONTH_SYSTEM_PROMPT if self.relative_months else SYSTEM_PROMPT)
+        tool_trace = {"tools": [TOOL_NAME, RANKING_TOOL_NAME]} if self.allow_ranking else {"tool": TOOL_NAME}
         state.messages = [{"role": "system", "content": prompt}, {"role": "user", "content": question}]
         try:
             state.status, state.phase = RunStatus.RUNNING, RunPhase.MODEL
@@ -122,7 +128,7 @@ class NativeRuntime:
                 self.admission.request("model", f"{state.run_id}:model:1")
             if self.emit:
                 self.emit("model.request.started", "model", {"attemptId": f"{state.run_id}:model:1", "round": 1,
-                           "toolChoice": "auto", "responseFormat": None, "tool": "get_sales_metrics", "messages": _safe_messages(state.messages)})
+                           "toolChoice": "auto", "responseFormat": None, **tool_trace, "messages": _safe_messages(state.messages)})
             model_call_started = self.clock()
             first = self.model.first_round(state.messages)
             if self.emit:
@@ -139,7 +145,7 @@ class NativeRuntime:
                 state.error = RunError("input", first.content, "请确认要查询的月份和业务范围。")
                 return self._result(state, started)
             call, period = validate_tool_batch(first.tool_calls, relative_months=self.relative_months,
-                                               allow_comparison=self.allow_comparison)
+                                               allow_comparison=self.allow_comparison, allow_ranking=self.allow_ranking)
             request = sales_request(period)
             if self.emit:
                 self.emit("model.response.validated", "model", {"attemptId": f"{state.run_id}:model:1",
@@ -155,7 +161,8 @@ class NativeRuntime:
                 self.admission.request("tool", call.id)
             if self.emit:
                 self.emit("tool.execution.started", "tool", {"attemptId": call.id, "toolCallId": call.id,
-                           "route": "/internal/tools/get_sales_metrics", "request": request})
+                           "route": RANKING_ROUTE if isinstance(period, RegionRankingIntent) else "/internal/tools/get_sales_metrics",
+                           "request": request})
             try:
                 tool_call_started = self.clock()
                 evidence = self.adapter.execute(period, call.id)
@@ -174,21 +181,24 @@ class NativeRuntime:
                            **({"httpStatus": getattr(self.adapter, "last_http_status")} if getattr(self.adapter, "last_http_status", None) is not None else {})})
             if self.admission:
                 self.admission.complete("tool", call.id)
+            projection = evidence_projection(evidence)
+            model_projection = (ranking_summary(evidence.analysis_id, evidence.regions)
+                                if isinstance(evidence, RegionRankingEvidence) else projection)
             if self.emit:
                 self.emit("tool.response.validated", "tool", {"analysisId": evidence.analysis_id,
-                           "response": getattr(self.adapter, "last_response", None) or evidence_projection(evidence), "errorType": None})
+                           "response": getattr(self.adapter, "last_response", None) or projection, "errorType": None})
                 self.emit("evidence.accepted", "tool", {"toolCallId": call.id, "analysisId": evidence.analysis_id,
-                           "evidence": evidence_projection(evidence)})
+                           "evidence": projection})
             state.evidence = evidence
             self.last_evidence = evidence
             assistant = {"role": "assistant", "content": first.content, "tool_calls": [{
                 "id": call.id, "type": "function", "function": {"name": call.name, "arguments": call.arguments}
             }]}
             tool_message = {"role": "tool", "tool_call_id": call.id,
-                            "content": json.dumps(evidence_projection(evidence), ensure_ascii=False, separators=(",", ":"))}
+                            "content": json.dumps(model_projection, ensure_ascii=False, separators=(",", ":"))}
             state.messages.extend([assistant, tool_message])
             if self.emit:
-                self.emit("message.tool.appended", "tool", {"toolCallId": call.id, "projection": evidence_projection(evidence)})
+                self.emit("message.tool.appended", "tool", {"toolCallId": call.id, "projection": model_projection})
             self._deadline(state)
             state.phase = RunPhase.MODEL
             state.model_attempts += 1
@@ -196,7 +206,8 @@ class NativeRuntime:
                 self.admission.request("model", f"{state.run_id}:model:2")
             if self.emit:
                 self.emit("model.request.started", "model", {"attemptId": f"{state.run_id}:model:2", "round": 2,
-                           "toolChoice": "none", "responseFormat": "json_object", "tool": "get_sales_metrics", "messages": _safe_messages(state.messages)})
+                           "toolChoice": "none", "responseFormat": "json_object", **tool_trace,
+                           "tool": call.name, "messages": _safe_messages(state.messages)})
             model_call_started = self.clock()
             second = self.model.second_round(state.messages)
             if self.emit:
@@ -210,24 +221,27 @@ class NativeRuntime:
             if second.tool_calls or second.content is None:
                 raise ContractError("Second model response may not call a tool")
             state.phase = RunPhase.VALIDATING
-            final = validate_final_answer(second.content, evidence)
+            if isinstance(evidence, RegionRankingEvidence):
+                final_fields = {"finalRegionRanking": validate_ranking_answer(second.content, evidence)}
+                checks = {"ranking": True, "amount": True, "count": True}
+                state.final_answer = render_ranking_answer(evidence)
+            else:
+                final = validate_final_answer(second.content, evidence)
+                final_fields = {"finalSalesAnswer": {"metric": final.metric, "currency": final.currency,
+                                                     "currentPeriod": final.current_period.as_wire(),
+                                                     "salesAmount": final.sales_amount, "orderCount": final.order_count}}
+                checks = {"period": True, "amount": True, "count": True}
+                state.final_answer = render_answer(
+                    final, current_month=isinstance(period, MonthIntent) and period.kind == "current_month",
+                    comparison=evidence.comparison,
+                )
+            self.raw_final_content = second.content
             if self.emit:
                 self.emit("model.response.validated", "model", {"attemptId": f"{state.run_id}:model:2",
-                           "responseId": second.response_id, "toolCalls": [], "finalSalesAnswer": {"metric": final.metric,
-                           "currency": final.currency, "currentPeriod": final.current_period.as_wire(),
-                           "salesAmount": final.sales_amount, "orderCount": final.order_count},
+                           "responseId": second.response_id, "toolCalls": [], **final_fields,
                            "rawFinalContent": second.content})
-            self.raw_final_content = second.content
-            state.final_answer = render_answer(
-                final, current_month=isinstance(period, MonthIntent) and period.kind == "current_month",
-                comparison=evidence.comparison,
-            )
-            if self.emit:
                 self.emit("answer.validation.completed", "validating", {"attemptId": f"{state.run_id}:model:2",
-                           "finalSalesAnswer": {"metric": final.metric, "currency": final.currency,
-                                                 "currentPeriod": final.current_period.as_wire(), "salesAmount": final.sales_amount,
-                                                 "orderCount": final.order_count},
-                           "checks": {"period": True, "amount": True, "count": True}, "answer": state.final_answer})
+                           **final_fields, "checks": checks, "answer": state.final_answer})
             self._deadline(state)
             state.status, state.phase = RunStatus.COMPLETED, RunPhase.FINISHED
             return self._result(state, started)
@@ -275,9 +289,11 @@ def production_worker(connection, run_id: str, payload: dict[str, Any]) -> dict[
     question = payload.get("question", "")
     relative_months = config.allocation_id == WEB_S01_B_ALLOCATION and payload.get("entrypoint") == "web"
     allow_comparison = config.allocation_id in V1_WEB_ALLOCATIONS and payload.get("entrypoint") == "web"
+    allow_ranking = allow_comparison and config.allocation_id == WEB_V1_DAILY_ALLOCATION and config.enable_region_ranking
     model = DeepSeekClient(api_key=config.api_key, base_url=config.api_base_url,
                            model=config.model, timeout=config.model_timeout_seconds,
-                           relative_months=relative_months, allow_comparison=allow_comparison)
+                           relative_months=relative_months, allow_comparison=allow_comparison,
+                           allow_ranking=allow_ranking)
     try:
         if command == "hello-llm":
             attempt_id = f"{run_id}:model:1"
@@ -317,7 +333,8 @@ def production_worker(connection, run_id: str, payload: dict[str, Any]) -> dict[
                            timeout_seconds=config.tool_timeout_seconds) as gateway:
             result = NativeRuntime(model=model, adapter=gateway, admission=admission,
                                    run_timeout=config.run_timeout_seconds, emit=emit,
-                                   relative_months=relative_months, allow_comparison=allow_comparison).run(question, run_id)
+                                   relative_months=relative_months, allow_comparison=allow_comparison,
+                                   allow_ranking=allow_ranking).run(question, run_id)
         return result.as_dict()
     finally:
         model.close()

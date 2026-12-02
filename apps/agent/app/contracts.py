@@ -106,6 +106,27 @@ class SalesEvidence:
 
 
 @dataclass(frozen=True)
+class RegionRankingIntent:
+    def as_wire(self) -> dict[str, str]:
+        return {"kind": "current_month"}
+
+
+@dataclass(frozen=True)
+class RegionRankingEvidence:
+    analysis_id: str
+    context: dict[str, Any]
+    sales_amount: str
+    regions: tuple[dict[str, str], ...]
+
+    def as_projection(self) -> dict[str, Any]:
+        return {
+            "context": self.context,
+            "current": {"salesAmount": self.sales_amount},
+            "ranking": {"regions": list(self.regions)},
+        }
+
+
+@dataclass(frozen=True)
 class FinalSalesAnswer:
     metric: str
     currency: str
@@ -174,7 +195,7 @@ class AgentState:
     model_attempts: int = 0
     tool_attempts: int = 0
     deadline: float = 0.0
-    evidence: SalesEvidence | None = None
+    evidence: SalesEvidence | RegionRankingEvidence | None = None
     final_answer: str | None = None
     error: RunError | None = None
 

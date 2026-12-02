@@ -12,6 +12,10 @@ export type MonthlySalesComparison = {
   baselineTruncated: boolean;
 };
 
+export type RegionalSalesRanking = {
+  regions: Array<{ regionId: string; regionName: string; salesAmount: string; rank: string }>;
+};
+
 export type AnalysisStep = { sequence: number; kind: 'model' | 'tool'; latencyMs: number };
 
 export type AnalysisResponse = {
@@ -25,10 +29,9 @@ export type AnalysisResponse = {
     timezone: 'Asia/Shanghai';
     period: { start: string; endExclusive: string };
     analysisAsOf?: string;
-    comparison?: MonthlySalesComparison;
     salesAmount: string;
-    orderCount: string;
-  };
+  } & ({ orderCount: string; comparison?: MonthlySalesComparison; ranking?: never } |
+       { ranking: RegionalSalesRanking; orderCount?: never; comparison?: never });
   steps: AnalysisStep[];
 } | {
   status: 'error';
@@ -91,6 +94,34 @@ function parseComparison(value: unknown, periodStart: string): MonthlySalesCompa
   };
 }
 
+function parseRanking(value: unknown, salesAmount: string): RegionalSalesRanking | null {
+  if (!record(value) || !Array.isArray(value.regions) || value.regions.length > 200) return null;
+  const regions: RegionalSalesRanking['regions'] = [];
+  const ids = new Set<string>();
+  let previousAmount: bigint | undefined;
+  let previousId = 0n;
+  let total = 0n;
+  let rank = 0;
+  for (const row of value.regions) {
+    if (!record(row) || typeof row.regionId !== 'string' || !/^[1-9][0-9]{0,18}$/.test(row.regionId) ||
+        ids.has(row.regionId) || typeof row.regionName !== 'string' || !row.regionName ||
+        row.regionName.trim() !== row.regionName || [...row.regionName].length > 80 || /[\x00-\x1f\x7f]/.test(row.regionName) ||
+        typeof row.salesAmount !== 'string' || !amountPattern.test(row.salesAmount)) return null;
+    const id = BigInt(row.regionId);
+    const amount = BigInt(row.salesAmount.replace('.', ''));
+    if (id > 9223372036854775807n ||
+        (previousAmount !== undefined && (amount < previousAmount || amount === previousAmount && id <= previousId))) return null;
+    if (previousAmount !== amount) rank += 1;
+    if (row.rank !== String(rank)) return null;
+    ids.add(row.regionId);
+    total += amount;
+    previousAmount = amount;
+    previousId = id;
+    regions.push({ regionId: row.regionId, regionName: row.regionName, salesAmount: row.salesAmount, rank: row.rank });
+  }
+  return total === BigInt(salesAmount.replace('.', '')) ? { regions } : null;
+}
+
 export function parseAnalysisResponse(value: unknown): AnalysisResponse | null {
   if (!record(value)) return null;
   const runId = typeof value.runId === 'string' && runIdPattern.test(value.runId) ? value.runId : null;
@@ -107,10 +138,18 @@ export function parseAnalysisResponse(value: unknown): AnalysisResponse | null {
       timezone !== 'Asia/Shanghai' || !record(period) || !timestamp(period.start) ||
       !timestamp(period.endExclusive) || Date.parse(period.start) >= Date.parse(period.endExclusive) ||
       (analysisAsOf !== undefined && (!timestamp(analysisAsOf) || Date.parse(period.endExclusive) > Date.parse(analysisAsOf))) ||
-      typeof salesAmount !== 'string' || !amountPattern.test(salesAmount) ||
-      typeof orderCount !== 'string' || !countPattern.test(orderCount)) return null;
-  const comparison = value.result.comparison === undefined ? undefined : parseComparison(value.result.comparison, period.start);
-  if (comparison === null || comparison && !analysisAsOf) return null;
+      typeof salesAmount !== 'string' || !amountPattern.test(salesAmount)) return null;
+  let details: { ranking: RegionalSalesRanking } | { orderCount: string; comparison?: MonthlySalesComparison };
+  if (value.result.ranking !== undefined) {
+    const ranking = parseRanking(value.result.ranking, salesAmount);
+    if (!ranking || !analysisAsOf || orderCount !== undefined || value.result.comparison !== undefined) return null;
+    details = { ranking };
+  } else {
+    if (typeof orderCount !== 'string' || !countPattern.test(orderCount)) return null;
+    const comparison = value.result.comparison === undefined ? undefined : parseComparison(value.result.comparison, period.start);
+    if (comparison === null || comparison && !analysisAsOf) return null;
+    details = { orderCount, ...(comparison === undefined ? {} : { comparison }) };
+  }
   const steps: AnalysisStep[] = [];
   for (const [index, step] of value.steps.entries()) {
     const kind = index === 1 ? 'tool' : 'model';
@@ -125,8 +164,7 @@ export function parseAnalysisResponse(value: unknown): AnalysisResponse | null {
     result: {
       analysisId, currency, timezone, period: { start: period.start, endExclusive: period.endExclusive },
       ...(analysisAsOf === undefined ? {} : { analysisAsOf }),
-      ...(comparison === undefined ? {} : { comparison }),
-      salesAmount, orderCount,
+      salesAmount, ...details,
     },
     steps,
   };
