@@ -7,7 +7,7 @@ export function AnalysisPanel({ title, question, blocks, events, onClose, badge,
   title: string; question: string; blocks: AnalysisBlockInput[]; events: ExecutionEvent[]; onClose?: () => void; badge?: string;
   eventSummaryLabel?: string;
 }) {
-  return <section className="analysis-panel" aria-label="分析结果">
+  return <section className="analysis-panel" aria-label="分析结果" tabIndex={onClose ? 0 : undefined}>
     <header className="analysis-header"><div><span className="analysis-kicker">ANALYSIS WORKSPACE</span><h2>{title}</h2><p>{question}</p></div>
       <div className="analysis-header-actions">{badge && <span className="result-badge">{badge}</span>}
         {onClose && <button type="button" onClick={onClose} aria-label="关闭分析工作区">×</button>}</div>
