@@ -2,8 +2,8 @@ import type { ReactNode } from 'react';
 import { ConfigProvider, Tag } from 'antd';
 import { appTheme } from './theme';
 
-export function AppShell({ children, analysisOpen = false, mode = null }: {
-  children: ReactNode; analysisOpen?: boolean; mode?: 'mock' | 'real' | null;
+export function AppShell({ children, analysisOpen = false, mode = null, activePage = 'analysis' }: {
+  children: ReactNode; analysisOpen?: boolean; mode?: 'mock' | 'real' | null; activePage?: 'analysis' | 'preview';
 }) {
   return <ConfigProvider theme={appTheme}><div className="app-shell">
     <header className="topbar">
@@ -18,8 +18,8 @@ export function AppShell({ children, analysisOpen = false, mode = null }: {
     </header>
     <div className="shell-body">
       <nav className="light-nav" aria-label="主导航">
-        <a className="nav-item nav-item--active" href="/" aria-label="分析对话" title="分析对话">✦</a>
-        <a className="nav-item" href="?preview=components" aria-label="组件预览" title="组件预览">▦</a>
+        <a className="nav-item" href="/" aria-label="分析对话" title="分析对话" aria-current={activePage === 'analysis' ? 'page' : undefined}>✦</a>
+        <a className="nav-item" href="/preview" aria-label="组件预览" title="组件预览" aria-current={activePage === 'preview' ? 'page' : undefined}>▦</a>
       </nav>
       <main className={analysisOpen ? 'shell-content shell-content--analysis' : 'shell-content'}>{children}</main>
     </div>

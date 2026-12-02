@@ -21,7 +21,7 @@ const sampleBlocks: AnalysisBlockInput[] = [
 ];
 
 export function ComponentPreview() {
-  return <AppShell analysisOpen><div className="preview-page">
+  return <AppShell analysisOpen activePage="preview"><div className="preview-page">
     <section className="preview-intro"><span>UI COMPONENT PREVIEW</span><h1>受控分析组件预览</h1>
       <p>本页所有数值和执行事件均为明确标注的合成样例，只用于检查组件、响应式布局和安全降级。</p><a href="/">← 返回真实问答入口</a>
     </section>

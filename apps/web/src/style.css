@@ -21,7 +21,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, textarea:focus-vis
 .light-nav { border-right: 1px solid #e0e8e4; background: rgba(251,253,252,.92); padding: 18px 8px; display: flex; flex-direction: column; gap: 10px; align-items: center; }
 .nav-item { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; text-decoration: none; color: #75827d; font-size: 18px; transition: 180ms ease; }
 .nav-item:hover { background: #edf3f0; color: #176b57; }
-.nav-item--active { background: #e4f0eb; color: #176b57; }
+.nav-item[aria-current="page"] { background: #e4f0eb; color: #176b57; }
 .shell-content { min-width: 0; }
 .workspace { min-height: calc(100vh - 64px); display: grid; grid-template-columns: minmax(0, 1fr); }
 .shell-content--analysis .workspace { grid-template-columns: minmax(360px, 38fr) minmax(520px, 62fr); }
