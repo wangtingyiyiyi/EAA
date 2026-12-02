@@ -223,7 +223,10 @@ def main() -> None:
     mode.add_argument("--v1", action="store_true")
     mode.add_argument("--daily", action="store_true")
     parser.add_argument("--delay", type=float, default=0)
+    parser.add_argument("--examples", action="store_true")
     args = parser.parse_args()
+    if args.examples and not args.daily:
+        parser.error("The examples suite requires daily mode")
     decline = bool(os.environ.get("EAA_WEB_FIXTURE_S05"))
     if (os.environ.get("EAA_WEB_FIXTURE_RANKING") or decline) and not args.daily:
         parser.error("Ranking and quarter fixtures require daily mode")
@@ -254,6 +257,8 @@ def main() -> None:
             config.ledger_path.write_text(json.dumps(initial_v1_demo_for_test(config.authorization_id)) + "\n")
         elif args.daily:
             daily_limits = {"model": 9, "tool": 5} if decline else {"model": 6, "tool": 3}
+            if args.examples:
+                daily_limits = {"model": 14, "tool": 7}
             doc = initial_ledger(config.authorization_id)
             doc.update(policyVersion=WEB_V1_DAILY_POLICY, approvalId="OFFLINE-FIXTURE", totalLimits=daily_limits,
                        experimentAllocations={WEB_V1_DAILY_ALLOCATION: {"limits": daily_limits}})

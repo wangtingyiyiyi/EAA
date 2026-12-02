@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { parseAnalysisResponse, SALES_DEMO_AS_OF, type AnalysisResponse } from '@eaa/shared';
 import type { TextAreaRef } from 'antd/es/input/TextArea';
 import { HealthCheck } from './HealthCheck';
-import { questionExamples } from './questionExamples';
+import { questionExamples, showQuarterExamples, showRegionRankingExamples } from './questionExamples';
 import { AppShell } from './ui/AppShell';
 import { AnalysisPanel } from './ui/AnalysisPanel';
 import type { AnalysisBlockInput } from './ui/analysisBlocks';
@@ -20,8 +20,8 @@ const acceptanceMode = import.meta.env.VITE_ANALYSIS_ACCEPTANCE;
 const acceptance = !demo && !v1Daily && (acceptanceMode === '1' || acceptanceMode === 's01-b');
 const { currentMonth: currentExample, previousMonth: previousExample, exactMonth: fixedExample } = questionExamples.sales.questions;
 const comparisonExample = questionExamples.comparison.questions.sameProgress;
-const rankingExamples = v1Daily && import.meta.env.VITE_ANALYSIS_S03 === '1' ? [questionExamples.ranking.questions.lowestRegion] : [];
-const quarterExamples = v1Daily && import.meta.env.VITE_ANALYSIS_S05 === '1' ? [questionExamples.quarter.questions.eastChinaDecline] : [];
+const rankingExamples = showRegionRankingExamples ? [questionExamples.ranking.questions.lowestRegion] : [];
+const quarterExamples = showQuarterExamples ? [questionExamples.quarter.questions.eastChinaDecline] : [];
 const examples = acceptance
   ? [acceptanceMode === '1' ? fixedExample : currentExample]
   : [currentExample, v1Demo || v1Daily ? comparisonExample : previousExample, ...rankingExamples, ...quarterExamples];

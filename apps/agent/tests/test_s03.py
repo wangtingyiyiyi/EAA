@@ -1,14 +1,21 @@
 from copy import deepcopy
 from dataclasses import replace
 import json
+from types import SimpleNamespace
 
 import httpx
 import pytest
 
+from app.analysis import run_analysis
+from app.budget import BudgetLedger, WEB_V1_DAILY_ALLOCATION, WEB_V1_DAILY_POLICY, WEB_V1_DEMO_ALLOCATION, initial_ledger, validate_ledger
+from app.config import load_config
 from app.contracts import ContractError, RegionRankingIntent, ToolCall
 from app.gateway_client import GatewayClient, GatewayRequestError
+from app.llm_client import DeepSeekClient
 from app.ranking import build_ranking_evidence, render_ranking_answer, validate_ranking_answer
+from app.runtime import production_worker
 from app.tools import validate_tool_batch
+from tests.web_demo import MockCompletions
 
 
 def result():
@@ -84,3 +91,63 @@ def test_rank_gateway_uses_only_fixed_route_and_preserves_tool_error():
             client.execute(RegionRankingIntent(), "rank-1")
         assert rejected.value.code == "RECONCILIATION_FAILED"
         assert client.last_http_status == 503
+
+
+@pytest.mark.parametrize(("allocation","flag","enabled"), [
+    (WEB_V1_DAILY_ALLOCATION, None, True),
+    (WEB_V1_DAILY_ALLOCATION, "0", False),
+    (WEB_V1_DEMO_ALLOCATION, "1", False),
+])
+def test_production_web_worker_enables_ranking_only_for_daily_mode(trusted_env, monkeypatch, allocation, flag, enabled):
+    for key, value in {**trusted_env, "AGENT_ALLOCATION_ID": allocation}.items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.delenv("ANALYSIS_S03", raising=False)
+    if flag is not None:
+        monkeypatch.setenv("ANALYSIS_S03", flag)
+    gateway_calls = []
+
+    def model(**kwargs):
+        assert kwargs["allow_ranking"] is enabled
+        completions = MockCompletions("run_test", True, enabled, kwargs["allow_decline"])
+        sdk = SimpleNamespace(chat=SimpleNamespace(completions=completions))
+        return DeepSeekClient(client=sdk, **kwargs)
+
+    def gateway(request):
+        gateway_calls.append(request.url.path)
+        assert json.loads(request.content) == {"periodIntent": {"kind": "current_month"}}
+        return httpx.Response(200, json=result())
+
+    monkeypatch.setattr("app.llm_client.DeepSeekClient", model)
+    monkeypatch.setattr("app.gateway_client.GatewayClient", lambda **kwargs: GatewayClient(
+        transport=httpx.MockTransport(gateway), **kwargs))
+    monkeypatch.setattr("app.supervisor.WorkerAdmission", lambda *_: None)
+    value = production_worker(None, "run_test", {"entrypoint":"web", "question":"本月哪个区域销售额最低？"})
+    if enabled:
+        assert value["status"] == "completed" and "华东、华南" in value["answer"]
+        assert gateway_calls == ["/internal/tools/rank_regions"]
+    else:
+        assert value["error"]["code"] == "UNSUPPORTED_QUERY"
+        assert gateway_calls == []
+
+
+def test_daily_s03_uses_existing_two_model_one_tool_budget(trusted_env, monkeypatch):
+    trusted_env["AGENT_ALLOCATION_ID"] = WEB_V1_DAILY_ALLOCATION
+    config = load_config(trusted_env)
+    assert config.enable_region_ranking
+    BudgetLedger.initialize_for_test(config.ledger_path, config.lock_path, config.authorization_id)
+    limits = {"model": 6, "tool": 3}
+    data = initial_ledger(config.authorization_id)
+    data.update(policyVersion=WEB_V1_DAILY_POLICY, approvalId="OFFLINE-FIXTURE", totalLimits=limits,
+                experimentAllocations={WEB_V1_DAILY_ALLOCATION: {"limits": limits}})
+    config.ledger_path.write_text(json.dumps(validate_ledger(data, config.authorization_id)))
+    monkeypatch.setenv("EAA_WEB_FIXTURE_V1", "1")
+    monkeypatch.setenv("EAA_WEB_FIXTURE_RANKING", json.dumps(result()))
+    status, value = run_analysis("本月哪个区域销售额最低？", config, worker_entry="tests.web_demo:worker")
+    assert status == 200 and value["mode"] == "mock"
+    assert value["result"]["ranking"]["regions"][0]["rank"] == "1"
+    ledger = BudgetLedger(config.ledger_path, config.lock_path, config.authorization_id)
+    summary = ledger.summary(WEB_V1_DAILY_ALLOCATION)
+    assert summary["available"] == {"model": 4, "tool": 2}
+    attempts = ledger.read()["consumedAttempts"]
+    assert [row["kind"] for row in attempts] == ["model","tool","model"]
+    assert all(row["runId"] == value["runId"] and row["outcome"] == "succeeded" for row in attempts)

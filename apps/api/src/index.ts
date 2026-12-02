@@ -79,8 +79,12 @@ export function startApiRuntime(
     database = makeDatabase(config.databaseUrl);
     const repository = createSalesRepository(database);
     getSalesMetrics = createSalesMetricsGateway(repository);
-    if (env.ANALYSIS_S03 === '1') rankRegions = createRegionRankingGateway(repository);
-    if (env.ANALYSIS_S05 === '1') eastChina = createEastChinaSalesGateway(repository);
+    if (webAnalysis?.v1Daily && (env.ANALYSIS_S03 ?? '1') === '1') {
+      rankRegions = createRegionRankingGateway(repository);
+    }
+    if (webAnalysis?.v1Daily && (env.ANALYSIS_S05 ?? '1') === '1') {
+      eastChina = createEastChinaSalesGateway(repository);
+    }
   }
   const server = createServer(createApp(config.agentUrl, config.agentTimeoutMs, {
     bearerToken: config.bearerToken,

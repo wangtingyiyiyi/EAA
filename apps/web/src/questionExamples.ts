@@ -1,3 +1,9 @@
+export const showRegionRankingExamples = import.meta.env.VITE_ANALYSIS_V1_DAILY === '1'
+  && (import.meta.env.VITE_ANALYSIS_S03 ?? '1') === '1';
+
+export const showQuarterExamples = import.meta.env.VITE_ANALYSIS_V1_DAILY === '1'
+  && (import.meta.env.VITE_ANALYSIS_S05 ?? '1') === '1';
+
 export const questionExamples = {
   sales: {
     title: '销售额与订单数',

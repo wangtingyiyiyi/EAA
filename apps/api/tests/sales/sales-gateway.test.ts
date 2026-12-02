@@ -299,6 +299,51 @@ test('AC-09/11: API runtime is import-safe, loopback-only and releases its datab
   }
 });
 
+test('S03 and S05 Gateways default on for daily Web and stay isolated from one-time Web', async () => {
+  const { startApiRuntime } = await import('../../src/index.js');
+  const toolToken = 'test-only-ranking-tool-token-32-bytes';
+  const webToken = 'test-only-ranking-web-token-32-bytes';
+  const daily = { ANALYSIS_V1_DAILY: '1', AGENT_WEB_RUN_TOKEN: webToken };
+  const profiles = [
+    { extra: daily, ranking: 400, quarter: 400 },
+    { extra: { ...daily, ANALYSIS_S03: '0' }, ranking: 503, quarter: 400 },
+    { extra: { ...daily, ANALYSIS_S05: '0' }, ranking: 400, quarter: 503 },
+    { extra: { ANALYSIS_V1_DEMO: '1', AGENT_WEB_RUN_TOKEN: webToken, ANALYSIS_S03: '1', ANALYSIS_S05: '1' }, ranking: 503, quarter: 503 },
+    { extra: { ANALYSIS_V1_DAILY: '1' }, ranking: 503, quarter: 503 },
+  ];
+  for (const { extra, ranking, quarter } of profiles) {
+    const port = await freePort();
+    const api = startApiRuntime({
+      API_PORT: String(port),
+      INTERNAL_TOOL_BEARER_TOKEN: toolToken,
+      DATABASE_URL: 'postgresql://unused:unused@127.0.0.1/example',
+      ...extra,
+    }, { createDatabaseClient: () => ({ async $disconnect() {} }) as never, log: () => {} });
+    try {
+      await api.ready;
+      const routes = [
+        ['rank_regions', ranking],
+        ['compare_east_china_sales', quarter],
+        ['breakdown_east_china_sales', quarter],
+      ] as const;
+      for (const [route, expected] of routes) {
+        const request = (headers: Record<string, string> = {}) => fetch(
+          `http://127.0.0.1:${port}/internal/tools/${route}`, {
+            method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: '{"unexpected":true}',
+          },
+        );
+        assert.equal((await request()).status, expected === 400 ? 401 : 503);
+        // Invalid input proves the route is mounted without making a database query.
+        const response = await request({ authorization: `Bearer ${toolToken}` });
+        assert.equal(response.status, expected);
+        assert.equal((await response.json()).code, expected === 400 ? 'INVALID_ARGUMENT' : 'SERVICE_UNAVAILABLE');
+      }
+    } finally {
+      await api.close();
+    }
+  }
+});
+
 test('M1.4-03-QA-01: closing during startup cannot leave a listening server', async () => {
   const runtime = await import('../../src/index.js');
   const port = await freePort();

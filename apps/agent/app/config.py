@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Mapping
 from urllib.parse import urlsplit
 
-from .budget import QA_EV18_ALLOCATION, RERUN_ALLOCATION, V1_WEB_ALLOCATIONS, WEB_ACCEPTANCE_POLICIES
+from .budget import QA_EV18_ALLOCATION, RERUN_ALLOCATION, V1_WEB_ALLOCATIONS, WEB_ACCEPTANCE_POLICIES, WEB_V1_DAILY_ALLOCATION
 
 
 class ConfigError(ValueError):
@@ -32,7 +32,7 @@ class TrustedConfig:
     model_timeout_seconds: int = MODEL_TIMEOUT_SECONDS
     tool_timeout_seconds: int = TOOL_TIMEOUT_SECONDS
     run_timeout_seconds: int = RUN_TIMEOUT_SECONDS
-    enable_region_ranking: bool = False
+    enable_region_ranking: bool = True
     enable_decline_analysis: bool = False
 
 
@@ -85,6 +85,6 @@ def load_config(env: Mapping[str, str]) -> TrustedConfig:
         trace_dir=trace,
         authorization_id=_required(env, "AGENT_AUTHORIZATION_ID"),
         allocation_id=allocation,
-        enable_region_ranking=env.get("ANALYSIS_S03") == "1",
-        enable_decline_analysis=env.get("ANALYSIS_S05") == "1",
+        enable_region_ranking=env.get("ANALYSIS_S03", "1") == "1",
+        enable_decline_analysis=allocation == WEB_V1_DAILY_ALLOCATION and env.get("ANALYSIS_S05", "1") == "1",
     )

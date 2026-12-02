@@ -44,6 +44,19 @@ def test_s05_rejects_untrusted_comparison(field, value):
         build_sales_evidence(json.dumps(body), 200, QuarterIntent(), "compare")
 
 
+@pytest.mark.parametrize(("allocation", "flag", "enabled"), [
+    (WEB_V1_DAILY_ALLOCATION, None, True),
+    (WEB_V1_DAILY_ALLOCATION, "0", False),
+    ("engineer_e2e", "1", False),
+])
+def test_s05_defaults_on_only_for_daily_allocation(trusted_env, allocation, flag, enabled):
+    trusted_env["AGENT_ALLOCATION_ID"] = allocation
+    trusted_env.pop("ANALYSIS_S05", None)
+    if flag is not None:
+        trusted_env["ANALYSIS_S05"] = flag
+    assert load_config(trusted_env).enable_decline_analysis is enabled
+
+
 def test_s05_stops_before_extra_tool_when_quota_is_unavailable(trusted_env, monkeypatch):
     trusted_env.update(AGENT_ALLOCATION_ID=WEB_V1_DAILY_ALLOCATION, ANALYSIS_S05="1")
     config = load_config(trusted_env)

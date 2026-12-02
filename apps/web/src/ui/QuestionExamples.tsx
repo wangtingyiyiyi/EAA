@@ -1,13 +1,13 @@
 import { SALES_DEMO_AS_OF } from '@eaa/shared';
-import { questionExamples } from '../questionExamples';
+import { questionExamples, showQuarterExamples, showRegionRankingExamples } from '../questionExamples';
 import { AppShell } from './AppShell';
 
 const daily = import.meta.env.VITE_ANALYSIS_V1_DAILY === '1';
 const comparisonEnabled = daily || import.meta.env.VITE_ANALYSIS_V1_DEMO === '1';
 const requirements: Partial<Record<keyof typeof questionExamples, string>> = {
   comparison: comparisonEnabled ? undefined : '需使用日常问答或 V1 演示模式',
-  ranking: daily && import.meta.env.VITE_ANALYSIS_S03 === '1' ? undefined : '需在日常问答中启用区域排名',
-  quarter: daily && import.meta.env.VITE_ANALYSIS_S05 === '1' ? undefined : '需在日常问答中启用季度分析',
+  ranking: showRegionRankingExamples ? undefined : '需在日常问答中启用区域排名',
+  quarter: showQuarterExamples ? undefined : '需在日常问答中启用季度分析',
 };
 const demoAsOf = new Date(SALES_DEMO_AS_OF).toLocaleString('zh-CN', {
   timeZone: 'Asia/Shanghai', dateStyle: 'short', timeStyle: 'short', hourCycle: 'h23',
