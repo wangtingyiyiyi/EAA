@@ -22,7 +22,7 @@ const sampleBlocks: AnalysisBlockInput[] = [
 
 export function ComponentPreview() {
   return <AppShell analysisOpen activePage="preview"><div className="preview-page">
-    <section className="preview-intro"><span>UI COMPONENT PREVIEW</span><h1>受控分析组件预览</h1>
+    <section className="preview-intro" aria-labelledby="preview-title" tabIndex={0}><span>UI COMPONENT PREVIEW</span><h1 id="preview-title">受控分析组件预览</h1>
       <p>本页所有数值和执行事件均为明确标注的合成样例，只用于检查组件、响应式布局和安全降级。</p><a href="/">← 返回真实问答入口</a>
     </section>
     <AnalysisPanel title="组件组合预览" question="样例：展示不同合法内容块如何动态组合" badge="合成样例"

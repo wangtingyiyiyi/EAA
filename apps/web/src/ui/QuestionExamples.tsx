@@ -26,32 +26,36 @@ function ExampleQuestions({ supported = [], planned }: { supported?: readonly st
 export function QuestionExamples() {
   return <AppShell activePage="examples">
     <section className="examples-page" aria-labelledby="examples-title">
-      <header className="examples-heading">
-        <h1 id="examples-title">问题示例</h1>
-        <a href="/">返回问答</a>
+      <header className="examples-header">
+        <div className="examples-heading">
+          <h1 id="examples-title">问题示例</h1>
+          <a href="/">返回问答</a>
+        </div>
+        <p className="examples-as-of">相对时间按演示数据基准 {demoAsOf} 北京时间解释。</p>
+        <p className="examples-legend">红点灰字标记待支持问题，供未来能力规划参考。</p>
       </header>
-      <p className="examples-as-of">相对时间按演示数据基准 {demoAsOf} 北京时间解释。</p>
-      <p className="examples-legend">红点灰字标记待支持问题，供未来能力规划参考。</p>
-      <div className="examples-grid">
-        {(Object.keys(questionExamples) as Array<keyof typeof questionExamples>).map(key => {
-          const group = questionExamples[key];
-          const requirement = requirements[key];
-          return <section className="examples-group" key={key} aria-labelledby={`example-${key}`}>
-            <h2 id={`example-${key}`}>{group.title}</h2>
-            <p>{group.description}</p>
-            {requirement && <p className="examples-requirement">{requirement}</p>}
-            <ExampleQuestions supported={Object.values(group.questions)} planned={group.planned} />
-          </section>;
-        })}
-        <section className="examples-group examples-group--other" aria-labelledby="example-other">
-          <h2 id="example-other">其他主题</h2>
-          <div className="examples-topics">
-            {otherQuestionTopics.map(topic => <div key={topic.title}>
-              <h3>{topic.title}</h3>
-              <ExampleQuestions planned={topic.questions} />
-            </div>)}
-          </div>
-        </section>
+      <div className="examples-scroll" role="region" aria-label="示例题目清单" tabIndex={0}>
+        <div className="examples-grid">
+          {(Object.keys(questionExamples) as Array<keyof typeof questionExamples>).map(key => {
+            const group = questionExamples[key];
+            const requirement = requirements[key];
+            return <section className="examples-group" key={key} aria-labelledby={`example-${key}`}>
+              <h2 id={`example-${key}`}>{group.title}</h2>
+              <p>{group.description}</p>
+              {requirement && <p className="examples-requirement">{requirement}</p>}
+              <ExampleQuestions supported={Object.values(group.questions)} planned={group.planned} />
+            </section>;
+          })}
+          <section className="examples-group examples-group--other" aria-labelledby="example-other">
+            <h2 id="example-other">其他主题</h2>
+            <div className="examples-topics">
+              {otherQuestionTopics.map(topic => <div key={topic.title}>
+                <h3>{topic.title}</h3>
+                <ExampleQuestions planned={topic.questions} />
+              </div>)}
+            </div>
+          </section>
+        </div>
       </div>
     </section>
   </AppShell>;

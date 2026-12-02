@@ -5,7 +5,7 @@ import { appTheme } from './theme';
 export function AppShell({ children, analysisOpen = false, mode = null, activePage = 'analysis' }: {
   children: ReactNode; analysisOpen?: boolean; mode?: 'mock' | 'real' | null; activePage?: 'analysis' | 'preview' | 'examples';
 }) {
-  return <ConfigProvider theme={appTheme}><div className={activePage === 'analysis' ? 'app-shell app-shell--workspace' : 'app-shell'}>
+  return <ConfigProvider theme={appTheme}><div className="app-shell">
     <header className="topbar">
       <a className="brand" href="/" aria-label="经营分析工作台首页">
         <span className="brand-mark" aria-hidden="true">EA</span>
