@@ -1,6 +1,6 @@
 # Enterprise Analytics Agent — 跨 Thread 项目入口
 
-更新日期：2026-12-01（Asia/Shanghai）。本文件为项目交接入口；历史冻结设计、已实施功能、实施级确认项及 Deferred 长期待办分别记录。
+更新日期：2026-12-02（Asia/Shanghai）。本文件为项目交接入口；历史冻结设计、已实施功能、实施级确认项及 Deferred 长期待办分别记录。
 
 ## 当前状态与本次授权
 
@@ -11,6 +11,7 @@
 - M1.4-03 内部销售 HTTP 入口、销售测试独立目录和 TypeScript 构建链修复已由 Main 验收并提交，Task **DONE**；正式提交 `74d5c4ca10c0531243af589d7bddb77f86b7ba62`，见 [验收记录](docs/ROADMAP.md#m14-03-accepted)。
 - [AGENT-S01-A-01 最终验收](docs/milestones/AGENT_S01_A_01_ACCEPTANCE.md)已由 Main 接受，Task **DONE**，工程提交 `fbdb336f3c989059b6a7c0f4f36d01889c21455a`。最终固定十月真实 E2E 的 EV-01～18 全部 PASS，该次验收的正式 Ledger 为 V3 r39。
 - [S01 Web 问答入口](docs/milestones/S01_WEB_ACCEPTANCE.md)已由 Main 验收，`e86458c` 已推送至 `origin/main`。固定十月页面显示已支付销售额 **¥2,483,540.00** 和 **369 笔订单**，同一 Run 扣账 **2M/1T**，验收完结时正式 Ledger 为 **V5 r57**。
+- V1 的 S01、S02、S03、S05 均已交付。Main 已验收 S05 增长纠偏用例，`25aa10b` 已推送至 `origin/main`。真实结果为 **¥987,110.00** 对 **¥920,195.00**，增长 **+7.27%**，跳过拆解，独立 Ledger **r7** 实扣 **2M/1T**。[V1 Web 验收归档](docs/milestones/V1_WEB_ACCEPTANCE.md)
 - 前次 M1.3 Data Ready Acceptance（APPROVED）仅授权当时的最小验收归档、本地文档提交及复盘 / Backlog 检查，不构成后续任务的提交授权；当前正式数据不得据此重新生成、修改或调整。
 
 ## 四类记录及阅读顺序
@@ -25,14 +26,15 @@
 | M1.4-03 已验收交付 | [验收记录](docs/ROADMAP.md#m14-03-accepted) | 固定内部 HTTP 入口、测试目录及标准类型检查交付 `74d5c4c`；R-02 已解决，AT-17/18 保留 |
 | 真实 Agent S01-A | [验收归档](docs/milestones/AGENT_S01_A_01_ACCEPTANCE.md)、[冻结实施规范 V1.0](docs/milestones/AGENT_S01_IMPLEMENTATION_SPEC.md) | Task **DONE**，`fbdb336`；V1.0 冻结时确认 118+6 决策，历史基线为 `579530d`（仓库）和 `74d5c4c`（Node 业务） |
 | S01 Web 问答 | [S01 Web 验收归档](docs/milestones/S01_WEB_ACCEPTANCE.md) | 固定十月真实浏览器验收通过，`e86458c` 已推送，Trace 与 Ledger 按同一 Run 核对 |
+| V1 四个必做场景 | [V1 Web 验收归档](docs/milestones/V1_WEB_ACCEPTANCE.md) | 固定真实用例覆盖 S01、S02、S03、S05，S05 下降拆解已有离线验证 |
 
 ## M1.4 当前交接与保留项
 
 - M1.4-02 的 QA-01～05 已关闭；M1.4-03 的 QA-01～04 经修复及独立复审全部关闭。最终目录和类型修订由原 QA Engineer 于 2026-11-24 19:32 完成独立审查，结论 PASS，API 63/63。
 - **R-02 已解决。** API 标准 build/typecheck 显式先构建 shared；标准 API 与根 `pnpm typecheck` 实际 PASS，缺失及陈旧声明恢复也经独立验证。M1.4-02 冻结时的 R-02=A 和独立 API FAIL 保留为历史事实，不再代表当前检查结果。
-- **AT-17、AT-18 继续 NOT VERIFIED。** 固定 S01 的有限只读查询不替代正式数据全面核算或执行计划审计。M1.4-03 修复复审已独立读取固定 2026-10；随后目录/类型修订没有重跑真实数据库，本次文档同步也未重跑。
+- **AT-17、AT-18 继续 NOT VERIFIED。** 正式数据全面核算与执行计划审计仍待验证。M1.4-03 修复复审曾独立读取固定 2026-10，随后目录/类型修订没有重跑真实数据库。V1 Web 固定用例的证据按各自获批范围归档。
 - 七个销售单测已统一到 `apps/api/tests/sales/`；业务模块保留在 `apps/api/src/sales/`，生产编译不包含测试，类型检查覆盖业务与测试。
-- Node 内部 HTTP 入口已交付。真实 Python Agent 与 LLM Tool Calling 已通过 S01-A 固定十月工程验收。完整 PRD S01/S02/S03/S05 产品端到端验收及 M1.4 整体 Goal QA 仍待后续裁决。
+- Node 内部 HTTP 入口与真实 Agent 已交付。完整产品验收及 M1.4 整体关闭仍待 Goal QA。S05 下降分支的真实双工具执行待验证，日常问答真实验收按独立任务收尾。
 - S01-A 的阶段 A～D、REV-02/05/08 证据、Ledger V3 r39 及历史 Trace 索引见[最终验收归档](docs/milestones/AGENT_S01_A_01_ACCEPTANCE.md)。Web 验收的后续账本与证据见[S01 Web 验收归档](docs/milestones/S01_WEB_ACCEPTANCE.md)。
 
 ## 管理与跨 Thread 协作

@@ -61,7 +61,9 @@ S01-B 固定「本月」用例已通过真实 Web 验收并提交（`073beb5`）
 
 在仓库根目录运行 `node scripts/demo-web-analysis.mjs --s03`，输入「本月哪个区域销售额最低？」。离线页面使用模拟模型和订单数据，区域排名由现有 Node 工具计算。演示刻意包含两个零销售、并列最低的区域。其五区金额是测试数据。使用 `--verify-s03` 可验证完整排名、并列最低、全部为零、无区域、会话恢复及同一工作台的 S01/S02 回归。
 
-真实 Web 验收需先固定本月窗口的独立五区预期，再单独批准 **2M/1T**。启用选项为 Node 与 Agent 的 `ANALYSIS_S03=1`、Web 的 `VITE_ANALYSIS_S03=1`，以及独立运行目录和账本。当前日常问答真实验收账本沿用原用途。
+S03 已通过真实 Web 验收，工程提交 `4bc44cf` 已推送至 `origin/main`。完整五区排名与独立预期一致，独立账本实扣 **2M/1T**。[S03 验收证据](../../docs/milestones/V1_WEB_ACCEPTANCE.md#s03-web-evidence)
+
+新的真实验收仍需单独批准。启用选项为 Node 与 Agent 的 `ANALYSIS_S03=1`、Web 的 `VITE_ANALYSIS_S03=1`，以及独立运行目录和账本。
 
 ## S05 华东季度销售下降分析
 
@@ -72,3 +74,5 @@ Agent 先查比较结果。增长、持平或两期均无已支付订单时，�
 `node scripts/demo-web-analysis.mjs --s05` 使用模拟模型、Node 工具夹具和临时 Ledger。默认使用归档中的增长金额作模拟输入。设置 `EAA_S05_DEMO_CASE=product` 或 `customer` 可演示合成下降案例。`--verify-s05` 回归两个拆解分支、增长、持平、无订单、工具失败、会话恢复及 S01–S03。
 
 真实日常 Web 需在 Node 与 Agent 启用 `ANALYSIS_S05=1`，在 Web 启用 `VITE_ANALYSIS_S05=1`，并单独授权实际调用。成功的增长、持平或无订单分支用 **2M/1T**，下降分支最多 **3M/2T**。续查前 Agent 检查余额并预留后续模型调用，已执行阶段按实际次数计入。
+
+S05 已通过真实 Web 验收，`25aa10b` 已推送至 `origin/main`。真实页面显示华东本季度 **¥987,110.00**、上季度同期 **¥920,195.00**、增长 **+7.27%**，跳过拆解。同一 Run 对应独立 Ledger **r7**，实扣 **2M/1T**。客户和商品拆解的验证使用离线夹具。[S05 验收与四场景交付状态](../../docs/milestones/V1_WEB_ACCEPTANCE.md#s05-web-accepted)
