@@ -1,16 +1,23 @@
 # Git 工作流规范 V1.1
 
-更新日期：2026-11-23（Asia/Shanghai）。依据：M1.4-PROTOCOL-UPDATE-01；自 M1.4 起执行 **Main-controlled Commit**。Git 操作规范已归档。指定试用 V3 的任务，授权、复核、验收及本地提交时机以 [AI 协作协议 V3](AI_COLLABORATION_PROTOCOL.md) 为准。下文 Main 手动提交的安排保留 M1.4 时点的含义。
+更新日期：2026-12-02（Asia/Shanghai）。M1.4-PROTOCOL-UPDATE-01 确立的 **Main-controlled Commit** 原条款见下方历史记录。指定试用 V3 的任务，授权、复核、验收及提交和推送时机以 [AI 协作协议 V3](AI_COLLABORATION_PROTOCOL.md) 为准。
 
-## 现行规则（M1.4 起）
+## 现行规则
 
 1. Work / Codex 默认禁止 git add、commit、push、tag，禁止通过脚本、别名、GUI 等间接执行；历史自动提交授权失效。例外必须由 Main 对单个任务明确授权动作、文件范围、边界与有效期，不得跨任务继承。
 2. 开工时按 [V3「AI 可以自行推进」](AI_COLLABORATION_PROTOCOL.md#ai-可以自行推进)核对已有改动。Git 检查包括实际仓库、branch、完整 HEAD、工作区、暂存区、全部未跟踪文件，以及 stash / worktree、冲突、合并 / 变基、锁文件和并发状态。改动归属不明时暂停受影响的步骤，不自动 stash、清理、覆盖或提交。
 3. 同一工作区只由一个 AI 写入，可按 V3 请另一 AI 只读复核；Git 层面不得借独立 worktree、stash 或其他引用绕过 Task 权限，发现 HEAD 或内容意外变化时停止报告。
-4. 交付内容与本地提交授权见 [V3「完成时一次验收」](AI_COLLABORATION_PROTOCOL.md#完成时一次验收)。纯文档修改检查内容、Markdown、链接及 `git diff --check`，不重跑无关数据库或应用测试。
-5. Main 审核并给出 APPROVE / REQUEST CHANGES / REJECT；APPROVE 不授权 Work 暂存或提交。Main 亲自按明确路径选择文件 git add，核对 staged diff、`git diff --cached --check` 与状态，再手动创建 Conventional Commit。任何 QA 后的内容或 HEAD 变化须重新核对，必要时补充 QA。
-6. 未经 Main QA + Main commit 不算正式交付。Main 记录最终 hash、文件范围及剩余改动，后续 Work 以此为基线。不自动关闭里程碑或推送远程。
+4. Main 可在同一次验收中明确授权 Work 提交并推送到 `origin/main`。开工时已明确授权验收通过后的 Git 操作及适用的推送目标，验收和约定检查通过后，Work 按授权执行，无需再次确认。纯文档修改检查内容、Markdown、链接及 `git diff --check`，不重跑无关数据库或应用测试。[V3「完成时一次验收」](AI_COLLABORATION_PROTOCOL.md#完成时一次验收)
+5. Work 按明确路径暂存本次获授权的文件，核对 staged diff、`git diff --cached --check` 与状态，再创建 Conventional Commit。获授权推送时，先核对远端基线和推送范围。任何 QA 后的内容或 HEAD 变化须重新核对，必要时补充 QA。
+6. Work 报告完整提交号、文件范围和工作区状态。执行推送时核对远端分支指向，并一并报告结果。里程碑关闭仍由 Main 决定。
 7. 不提交真实 .env、密钥、令牌、数据库密码、客户数据、本机数据库、依赖、缓存、日志或构建产物；不通过强制添加绕过忽略规则。只修改本任务必要文件，保留历史与失败证据。
+
+## M1.4 手动提交历史条款
+
+以下保留原第 5、6 条。V3 任务执行上方现行规则。
+
+> 5. Main 审核并给出 APPROVE / REQUEST CHANGES / REJECT；APPROVE 不授权 Work 暂存或提交。Main 亲自按明确路径选择文件 git add，核对 staged diff、`git diff --cached --check` 与状态，再手动创建 Conventional Commit。任何 QA 后的内容或 HEAD 变化须重新核对，必要时补充 QA。
+> 6. 未经 Main QA + Main commit 不算正式交付。Main 记录最终 hash、文件范围及剩余改动，后续 Work 以此为基线。不自动关闭里程碑或推送远程。
 
 ## 历史规则 V1.0（仅历史记录，M1.4 起不再授权执行）
 
