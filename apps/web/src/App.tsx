@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { parseAnalysisResponse, SALES_DEMO_AS_OF, type AnalysisResponse } from '@eaa/shared';
 import type { TextAreaRef } from 'antd/es/input/TextArea';
 import { HealthCheck } from './HealthCheck';
+import { questionExamples } from './questionExamples';
 import { AppShell } from './ui/AppShell';
 import { AnalysisPanel } from './ui/AnalysisPanel';
 import type { AnalysisBlockInput } from './ui/analysisBlocks';
@@ -17,12 +18,10 @@ const v1Demo = import.meta.env.VITE_ANALYSIS_V1_DEMO === '1';
 const v1Daily = import.meta.env.VITE_ANALYSIS_V1_DAILY === '1';
 const acceptanceMode = import.meta.env.VITE_ANALYSIS_ACCEPTANCE;
 const acceptance = !demo && !v1Daily && (acceptanceMode === '1' || acceptanceMode === 's01-b');
-const currentExample = '本月销售额是多少？';
-const previousExample = '上月有多少订单？';
-const comparisonExample = '本月销售额比上月增长多少？';
-const rankingExamples = v1Daily && import.meta.env.VITE_ANALYSIS_S03 === '1' ? ['本月哪个区域销售额最低？'] : [];
-const quarterExamples = v1Daily && import.meta.env.VITE_ANALYSIS_S05 === '1' ? ['分析华东地区本季度销售额下降的原因'] : [];
-const fixedExample = '2026年10月的销售额是多少，有多少订单？';
+const { currentMonth: currentExample, previousMonth: previousExample, exactMonth: fixedExample } = questionExamples.sales.questions;
+const comparisonExample = questionExamples.comparison.questions.sameProgress;
+const rankingExamples = v1Daily && import.meta.env.VITE_ANALYSIS_S03 === '1' ? [questionExamples.ranking.questions.lowestRegion] : [];
+const quarterExamples = v1Daily && import.meta.env.VITE_ANALYSIS_S05 === '1' ? [questionExamples.quarter.questions.eastChinaDecline] : [];
 const examples = acceptance
   ? [acceptanceMode === '1' ? fixedExample : currentExample]
   : [currentExample, v1Demo || v1Daily ? comparisonExample : previousExample, ...rankingExamples, ...quarterExamples];

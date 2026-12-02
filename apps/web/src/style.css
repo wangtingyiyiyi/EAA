@@ -16,6 +16,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, textarea:focus-vis
 .brand strong { font-size: 15px; }
 .brand small { color: #74817c; font-size: 11px; margin-top: 2px; letter-spacing: .02em; }
 .topbar-meta { display: flex; align-items: center; gap: 8px; color: #6a7772; font-size: 12px; }
+.topbar-examples { display: none; color: #176b57; white-space: nowrap; }
 .environment-dot { width: 7px; height: 7px; background: #2d8c71; border-radius: 50%; }
 .shell-body { display: grid; grid-template-columns: 56px minmax(0, 1fr); min-height: calc(100vh - 64px); }
 .light-nav { border-right: 1px solid #e0e8e4; background: rgba(251,253,252,.92); padding: 18px 8px; display: flex; flex-direction: column; gap: 10px; align-items: center; }
@@ -114,6 +115,19 @@ button:focus-visible, a:focus-visible, summary:focus-visible, textarea:focus-vis
 .preview-intro p { margin: 18px 0; color: #66746e; line-height: 1.75; }
 .preview-intro a { color: #176b57; }
 .preview-page .analysis-panel { height: calc(100vh - 64px); }
+.examples-page { max-width: 1040px; margin: 0 auto; padding: clamp(28px, 5vw, 64px) clamp(20px, 4vw, 44px); }
+.examples-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.examples-heading h1 { font-size: clamp(30px, 4vw, 42px); letter-spacing: -.035em; }
+.examples-heading a { color: #176b57; flex-shrink: 0; }
+.examples-as-of { margin: 10px 0 26px; color: #66746e; line-height: 1.6; }
+.examples-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 16px; }
+.examples-group { padding: 22px; border: 1px solid #dfe7e3; border-radius: 12px; background: #fff; }
+.examples-group h2 { font-size: 18px; }
+.examples-group p { margin-top: 8px; color: #66746e; font-size: 14px; line-height: 1.55; }
+.examples-group .examples-requirement { color: #69551d; font-size: 13px; }
+.examples-group ul { margin: 16px 0 0; padding-left: 20px; line-height: 1.65; }
+.examples-group li + li { margin-top: 6px; }
+.examples-group li::marker { color: #176b57; }
 @media (max-width: 1020px) {
   .shell-content--analysis .workspace, .preview-page { grid-template-columns: minmax(0, 1fr); }
   .analysis-panel, .preview-page .analysis-panel { height: auto; min-height: 70vh; border-left: 0; border-top: 1px solid #dce5e1; }
@@ -123,8 +137,10 @@ button:focus-visible, a:focus-visible, summary:focus-visible, textarea:focus-vis
 @media (max-width: 720px) {
   .topbar { padding: 0 14px; }
   .brand small, .topbar-meta > span:not(.environment-dot) { display: none; }
+  .topbar-examples { display: inline; }
   .shell-body { grid-template-columns: minmax(0, 1fr); }
   .light-nav { display: none; }
+  .examples-grid { grid-template-columns: 1fr; }
   .welcome { padding: 60px 20px 26px; }
   .welcome h1 { font-size: 36px; }
   .prompt-grid { grid-template-columns: minmax(0, 1fr); }

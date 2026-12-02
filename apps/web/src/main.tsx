@@ -1,7 +1,8 @@
-import { StrictMode } from 'react';
+import { StrictMode, type ComponentType } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { ComponentPreview } from './ui/ComponentPreview';
+import { QuestionExamples } from './ui/QuestionExamples';
 import 'antd/dist/reset.css';
 import './style.css';
 
@@ -12,5 +13,9 @@ if (url.pathname === '/' && url.searchParams.get('preview') === 'components') {
   window.history.replaceState(window.history.state, '', url);
 }
 
-const preview = url.pathname === '/preview' || url.pathname === '/preview/';
-createRoot(document.getElementById('root')!).render(<StrictMode>{preview ? <ComponentPreview /> : <App />}</StrictMode>);
+const pages: Partial<Record<string, ComponentType>> = {
+  '/preview': ComponentPreview,
+  '/example': QuestionExamples,
+};
+const Page = pages[url.pathname.replace(/\/$/, '')] ?? App;
+createRoot(document.getElementById('root')!).render(<StrictMode><Page /></StrictMode>);
