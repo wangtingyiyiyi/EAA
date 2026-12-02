@@ -355,7 +355,7 @@ export function createBoundSalesRepository(
 export function createSalesRepository(
   client: PrismaClient,
   options: SalesRepositoryOptions = {},
-): SalesRepository {
+): SalesRepository & { findEastChinaRegionId(): Promise<string> } {
   const timeoutMs = statementTimeout(options);
   const run = async <T>(work: (executor: SalesQueryExecutor) => Promise<T>): Promise<T> => {
     try {
@@ -376,5 +376,11 @@ export function createSalesRepository(
   return {
     getMetrics: query => run(executor => readMetrics(executor, query)),
     getDimension: query => run(executor => readDimension(executor, query)),
+    findEastChinaRegionId: () => run(async executor => {
+      const [region] = await executor.$queryRaw<{ id: bigint }[]>(Prisma.sql`
+        SELECT id FROM regions WHERE code = ${'EC'} AND name = ${'华东'}`);
+      if (!region) throw new SalesAnalysisError('DATA_SOURCE_UNAVAILABLE');
+      return positiveId(region.id).toString();
+    }),
   };
 }

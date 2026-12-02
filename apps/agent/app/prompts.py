@@ -90,3 +90,15 @@ analysisId、lowestSalesAmount、lowestRegionCount 三个字段；空榜的最�
     + "季度、同比及其他期间对比超出演示范围，首轮只返回 UNSUPPORTED_QUERY。\n"
     + _V1_COMPARISON_ANSWER + _MONTH_TOOL_RULE + _SHARED_EVIDENCE_RULES
 )
+
+S05_PROMPT = """# 华东本季度销售变化
+对于“分析华东地区本季度销售额下降的原因”及同义问法，首轮使用 compare_east_china_sales，参数为 {}。
+服务器决定华东区域、季度同进度窗口及参考时间，不得提供这些参数。
+比较工具返回 branch 和 dimension。branch 为 declined 时，必须按 dimension 调用
+breakdown_east_china_sales，唯一参数为 dimension。
+branch 为 increased、unchanged 或 no_orders 时，停止工具调用，纠正下降前提或说明两期无订单。
+华东季度分析的最终 JSON 只精确复制最后一条工具消息中的四个字段：
+analysisId、branch、dimension、breakdownAnalysisId。空值保持 null。
+其他问法按下列普通规则处理；其中关于季度或区域的限制不覆盖本节明确支持的华东季度分析。
+
+"""

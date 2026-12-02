@@ -15,6 +15,27 @@ TOOL_NAME = "get_sales_metrics"
 RANKING_TOOL_NAME = "rank_regions"
 RANKING_ROUTE = "/internal/tools/rank_regions"
 RANKING_GATEWAY_TOOL = "analyze_sales_by_dimension"
+QUARTER_TOOL_NAME = "compare_east_china_sales"
+QUARTER_ROUTE = f"/internal/tools/{QUARTER_TOOL_NAME}"
+BREAKDOWN_TOOL_NAME = "breakdown_east_china_sales"
+BREAKDOWN_ROUTE = f"/internal/tools/{BREAKDOWN_TOOL_NAME}"
+QUARTER_TOOL_DEFINITION = {
+    "type": "function", "function": {
+        "name": QUARTER_TOOL_NAME,
+        "description": "核实华东本季度已支付销售额是否较上季度同期下降。无参数，服务端固定区域和期间。",
+        "parameters": {"type": "object", "properties": {}, "additionalProperties": False},
+    },
+}
+BREAKDOWN_TOOL_DEFINITION = {
+    "type": "function", "function": {
+        "name": BREAKDOWN_TOOL_NAME,
+        "description": "华东季度销售确有下降时，按首个工具结果指定的维度查询金额变动贡献。",
+        "parameters": {
+            "type": "object", "properties": {"dimension": {"type": "string", "enum": ["customer", "product"]}},
+            "required": ["dimension"], "additionalProperties": False,
+        },
+    },
+}
 RANKING_TOOL_DEFINITION = {
     "type": "function",
     "function": {
@@ -93,7 +114,25 @@ class MonthIntent:
         return {"kind": self.kind}
 
 
-def sales_request(selection: Period | MonthIntent | RegionRankingIntent) -> dict[str, Any]:
+@dataclass(frozen=True)
+class QuarterIntent:
+    pass
+
+
+@dataclass(frozen=True)
+class BreakdownIntent:
+    comparison: SalesEvidence
+    dimension: str
+
+
+SalesSelection = Period | MonthIntent | RegionRankingIntent | QuarterIntent | BreakdownIntent
+
+
+def sales_request(selection: SalesSelection) -> dict[str, Any]:
+    if isinstance(selection, QuarterIntent):
+        return {}
+    if isinstance(selection, BreakdownIntent):
+        return {"dimension": selection.dimension}
     if isinstance(selection, RegionRankingIntent):
         return {"periodIntent": selection.as_wire()}
     field = "periodIntent" if isinstance(selection, MonthIntent) else "currentPeriod"
@@ -176,10 +215,15 @@ def _expected_window(intent: MonthIntent, reference: datetime) -> tuple[datetime
 
 def validate_tool_batch(calls: tuple[ToolCall, ...], *, relative_months: bool = False,
                         allow_comparison: bool = False,
-                        allow_ranking: bool = False) -> tuple[ToolCall, Period | MonthIntent | RegionRankingIntent]:
+                        allow_ranking: bool = False,
+                        allow_decline: bool = False) -> tuple[ToolCall, SalesSelection]:
     if len(calls) != 1:
         raise ContractError("Exactly one tool call is required")
     call = calls[0]
+    if call.id.strip() and allow_decline and call.name == QUARTER_TOOL_NAME:
+        if strict_json_loads(call.arguments) != {}:
+            raise ContractError("Quarter comparison takes no arguments")
+        return call, QuarterIntent()
     if call.id.strip() and allow_ranking and call.name == RANKING_TOOL_NAME:
         if strict_json_loads(call.arguments) != {"periodIntent": {"kind": "current_month"}}:
             raise ContractError("Ranking requires exactly the current-month intent")
@@ -232,13 +276,25 @@ def _rate(current: Decimal, baseline: Decimal) -> str | None:
     return _rounded((current - baseline) * 100 / baseline) if baseline else None
 
 
+def _quarter_start(reference: datetime) -> datetime:
+    local = reference.astimezone(ZoneInfo("Asia/Shanghai"))
+    month = ((local.month - 1) // 3) * 3 + 1
+    return datetime(local.year, month, 1, tzinfo=local.tzinfo)
+
+
 def _comparison(root: dict[str, Any], context: dict[str, Any], current: tuple, matching: dict,
-                reference: datetime, start: datetime, end: datetime) -> SalesComparison:
+                reference: datetime, start: datetime, end: datetime, *, quarter: bool = False) -> SalesComparison:
     baseline = _object(context["baselinePeriod"], {"start", "endExclusive"}, "baseline period")
-    expected_start, natural_end = _expected_window(MonthIntent("previous_month"), reference)
+    if quarter:
+        natural_end = _quarter_start(reference)
+        previous_year = natural_end.year - (natural_end.month == 1)
+        expected_start = natural_end.replace(year=previous_year, month=(natural_end.month - 4) % 12 + 1)
+    else:
+        expected_start, natural_end = _expected_window(MonthIntent("previous_month"), reference)
     proposed_end = expected_start + (end - start)
     truncated = proposed_end > natural_end
-    if (context["comparisonBasis"] != "previous_month_same_progress"
+    basis = "previous_quarter_same_progress" if quarter else "previous_month_same_progress"
+    if (context["comparisonBasis"] != basis or (quarter and truncated)
             or context["baselineTruncated"] is not truncated
             or parse_timestamp(baseline["start"]) != expected_start
             or parse_timestamp(baseline["endExclusive"]) != min(proposed_end, natural_end)):
@@ -264,15 +320,18 @@ def _comparison(root: dict[str, Any], context: dict[str, Any], current: tuple, m
     if supplied != change:
         raise ContractError("Comparison metrics do not reconcile")
     return SalesComparison(Period(baseline["start"], baseline["endExclusive"]), prior_sales,
-                           change["salesAmount"], change["salesRatePercent"], truncated)
+                           change["salesAmount"], change["salesRatePercent"], truncated,
+                           basis=basis, baseline_order_count=prior_orders if quarter else None)
 
 
-def build_sales_evidence(raw: str, http_status: int, requested: Period | MonthIntent, tool_call_id: str) -> SalesEvidence:
+def build_sales_evidence(raw: str, http_status: int, requested: Period | MonthIntent | QuarterIntent,
+                         tool_call_id: str) -> SalesEvidence:
     value = strict_json_loads(raw)
     if http_status != 200:
         raise ContractError("Gateway did not return a successful business result")
     root = _object(value, {"status", "tool", "context", "current", "baseline", "change", "matching", "warnings"}, "success")
-    is_comparison = isinstance(requested, MonthIntent) and requested.kind == "current_month_comparison"
+    quarter = isinstance(requested, QuarterIntent)
+    is_comparison = quarter or isinstance(requested, MonthIntent) and requested.kind == "current_month_comparison"
     if root["status"] != "ok" or root["tool"] != TOOL_NAME:
         raise ContractError("Invalid success invariants")
     context = _object(root["context"], {
@@ -286,13 +345,22 @@ def build_sales_evidence(raw: str, http_status: int, requested: Period | MonthIn
         raise ContractError("Invalid analysisId")
     analysis_as_of = parse_timestamp(context["analysisAsOf"])
     start, end = parse_timestamp(period["start"]), parse_timestamp(period["endExclusive"])
-    expected = (_expected_window(requested, analysis_as_of) if isinstance(requested, MonthIntent)
-                else (parse_timestamp(requested.start), parse_timestamp(requested.end_exclusive)))
+    if quarter:
+        expected = (_quarter_start(analysis_as_of), analysis_as_of)
+    elif isinstance(requested, MonthIntent):
+        expected = _expected_window(requested, analysis_as_of)
+    else:
+        expected = (parse_timestamp(requested.start), parse_timestamp(requested.end_exclusive))
     if start >= end or (start, end) != expected:
         raise ContractError("Response period differs from request")
     if end > analysis_as_of:
         raise ContractError("Response period exceeds analysisAsOf")
-    if context["scope"] != {} or context["comparisonMode"] != ("double" if is_comparison else "single"):
+    region_id = None
+    if quarter:
+        region_id = _object(context["scope"], {"regionId"}, "East China scope")["regionId"]
+        if not isinstance(region_id, str) or not re.fullmatch(r"[1-9][0-9]{0,18}", region_id) or int(region_id) > 2**63 - 1:
+            raise ContractError("Invalid East China region")
+    if (not quarter and context["scope"] != {}) or context["comparisonMode"] != ("double" if is_comparison else "single"):
         raise ContractError("Invalid comparison context")
     if context["coverageStatus"] != "complete":
         raise ContractError("Invalid coverage context")
@@ -308,13 +376,23 @@ def build_sales_evidence(raw: str, http_status: int, requested: Period | MonthIn
         raise ContractError("Invalid warnings")
     comparison = None
     if is_comparison:
-        comparison = _comparison(root, context, current, matching, analysis_as_of, start, end)
+        comparison = _comparison(root, context, current, matching, analysis_as_of, start, end, quarter=quarter)
         if ("BASELINE_TRUNCATED" in warnings) != comparison.baseline_truncated:
             raise ContractError("Missing or unexpected baseline truncation warning")
     elif (context["comparisonBasis"] is not None or context["baselinePeriod"] is not None
           or context["baselineTruncated"] is not False or matching["baseline"] is not None
           or root["baseline"] is not None or root["change"] is not None):
         raise ContractError("Unexpected baseline in single-period result")
+    dimension = None
+    if quarter and comparison and comparison.sales_amount_delta.startswith("-"):
+        # Compare order-count and AOV ratios without rounding either one. A decline
+        # with no current orders has no current AOV and uses the customer view.
+        prior_count = int(comparison.baseline_order_count)
+        count = int(order_count)
+        with localcontext() as arithmetic:
+            arithmetic.prec = 80
+            aov_weaker = count > 0 and Decimal(sales) * prior_count**2 < Decimal(comparison.baseline_sales_amount) * count**2
+        dimension = "product" if aov_weaker else "customer"
     return SalesEvidence(
         analysis_id=context["analysisId"], analysis_as_of=context["analysisAsOf"],
         dataset_version=context["datasetVersion"], metric_definition_version=context["metricDefinitionVersion"],
@@ -323,6 +401,7 @@ def build_sales_evidence(raw: str, http_status: int, requested: Period | MonthIn
         currency=context["currency"], metric=context["metric"], coverage_status=context["coverageStatus"],
         sales_amount=sales, order_count=order_count, average_order_value=aov,
         matching=matching["current"], warnings=tuple(warnings), tool_call_id=tool_call_id, comparison=comparison,
+        east_china_region_id=region_id, decline_dimension=dimension,
     )
 
 

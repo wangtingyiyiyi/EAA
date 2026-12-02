@@ -11,7 +11,8 @@ from dataclasses import dataclass
 from typing import Any
 
 from .budget import (BudgetError, BudgetLedger, QA_EV18_ALLOCATION, RERUN_ALLOCATION,
-                     V1_WEB_ALLOCATIONS, WEB_ACCEPTANCE_CASES, WEB_ACCEPTANCE_POLICIES, WEB_V1_DEMO_ACTOR)
+                     V1_WEB_ALLOCATIONS, WEB_ACCEPTANCE_CASES, WEB_ACCEPTANCE_POLICIES, WEB_V1_DAILY_ALLOCATION,
+                     WEB_V1_DEMO_ACTOR)
 from .observability import TraceError, TraceWriter
 
 
@@ -60,6 +61,8 @@ def install_network_guard() -> None:
 
 ALLOWED_MESSAGE_TYPES = {"phase.request", "phase.result", "run.result", "event"}
 PHASE_LIMITS = {"model": 20.0, "tool": 14.0, "validating": 20.0}
+RUN_PHASES = ("model", "tool", "model")
+DECLINE_PHASES = (*RUN_PHASES, "tool", "model")
 
 
 def _load_entry(reference: str):
@@ -223,9 +226,11 @@ class Supervisor:
         parent, child = context.Pipe(duplex=True)
         process = context.Process(target=_worker_main, args=(child, run_id, entry, payload))
         command = payload.get("command")
-        requested_phases = tuple(payload.get("phases", ("model", "tool", "model")))
+        requested_phases = tuple(payload.get("phases", RUN_PHASES))
+        extended = (allocation_id == WEB_V1_DAILY_ALLOCATION and command == "run"
+                    and payload.get("entrypoint") == "web" and requested_phases == DECLINE_PHASES)
         allowed_groups = {"hello-llm": ("model",), "hello-tool-calling": ("model",),
-                          "run": ("model", "tool", "model")}
+                          "run": DECLINE_PHASES if extended else RUN_PHASES}
         if command in allowed_groups and requested_phases != allowed_groups[command]:
             parent.close(); child.close()
             return SupervisedOutcome(run_id, None, "PHASE_DENIED", 0, 0)
@@ -267,7 +272,7 @@ class Supervisor:
                 parent.close(); child.close()
                 return SupervisedOutcome(run_id, None, "CONTROL_FAILED", 0, 0)
         process.start(); child.close()
-        phase_order = tuple(payload.get("phases", ("model", "tool", "model")))
+        phase_order = requested_phases
         expected_phase = 0
         attempt_ids: set[str] = set()
         reservations: dict[str, str] = {}
@@ -277,6 +282,7 @@ class Supervisor:
         result = None
         error_code: str | None = None
         active_deadline: float | None = None
+        requires_breakdown = False
 
         def safe_trace(event: str, phase: str, data: dict[str, Any]) -> None:
             self._bounded_call(trace.write, event, phase, data, deadline=min(deadline, self.clock() + 1.0))
@@ -324,7 +330,8 @@ class Supervisor:
                 kind = message.get("kind")
                 if message["type"] == "phase.request":
                     phase, attempt_id = message.get("phase"), message.get("attemptId")
-                    if expected_phase >= len(phase_order) or phase != phase_order[expected_phase] \
+                    if (expected_phase >= len(phase_order) or phase != phase_order[expected_phase]
+                            or (extended and expected_phase >= len(RUN_PHASES) and not requires_breakdown)) \
                             or not isinstance(attempt_id, str) or attempt_id in attempt_ids:
                         try:
                             send_control({"type": "phase.denied", "runId": run_id, "attemptId": attempt_id, "code": "PHASE_DENIED"}, effective)
@@ -363,7 +370,7 @@ class Supervisor:
                                                                      "revision": revision})
                         except BudgetError:
                             error_code = "BUDGET_EXHAUSTED"; break
-                    elif phase == "model" and expected_phase == 2:
+                    elif phase == "model" and expected_phase in (2, 4):
                         model_reservation = next(iter(reservations), None)
                         try:
                             revision = control_call(ledger.consume, attempt_id=attempt_id, run_id=run_id, allocation_id=allocation_id,
@@ -415,6 +422,12 @@ class Supervisor:
                             else:
                                 raise TraceError("completed event has no attemptId")
                         else:
+                            if extended and event == "analysis.branch.selected":
+                                branch = data.get("branch") if isinstance(data, dict) else None
+                                if ("analysis.branch.selected" in evidence_events or expected_phase != 2
+                                        or branch not in ("declined", "increased", "unchanged", "no_orders")):
+                                    raise TraceError("Unexpected quarter decision")
+                                requires_breakdown = branch == "declined"
                             safe_trace(event, message.get("phase", "finished"), data)
                             evidence_events.add(event)
                     except TraceError: error_code = "TRACE_FAILED"; break
@@ -430,7 +443,8 @@ class Supervisor:
                         error_code = error.get("code", "RUN_FAILED") if isinstance(error, dict) else "RUN_FAILED"
                         result = None
                         break
-                    if expected_phase != len(phase_order): error_code = "PHASE_DENIED"; break
+                    required_phases = len(RUN_PHASES) if extended and not requires_breakdown else len(phase_order)
+                    if expected_phase != required_phases: error_code = "PHASE_DENIED"; break
                     result = candidate
                     break
             else:

@@ -33,6 +33,7 @@ class TrustedConfig:
     tool_timeout_seconds: int = TOOL_TIMEOUT_SECONDS
     run_timeout_seconds: int = RUN_TIMEOUT_SECONDS
     enable_region_ranking: bool = False
+    enable_decline_analysis: bool = False
 
 
 def _required(env: Mapping[str, str], name: str) -> str:
@@ -85,4 +86,5 @@ def load_config(env: Mapping[str, str]) -> TrustedConfig:
         authorization_id=_required(env, "AGENT_AUTHORIZATION_ID"),
         allocation_id=allocation,
         enable_region_ranking=env.get("ANALYSIS_S03") == "1",
+        enable_decline_analysis=env.get("ANALYSIS_S05") == "1",
     )

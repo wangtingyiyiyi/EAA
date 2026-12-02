@@ -8,11 +8,12 @@ import { browserCache, ready, root, start, stopAll } from './lib.mjs';
 
 const action = process.argv[2];
 const v1 = action === '--v1' || action === '--verify-v1';
-const s03 = action === '--s03' || action === '--verify-s03';
+const s05 = action === '--s05' || action === '--verify-s05';
+const s03 = s05 || action === '--s03' || action === '--verify-s03';
 const daily = s03 || action === '--daily' || action === '--verify-daily';
-const verify = action === '--verify' || action === '--verify-v1' || action === '--verify-daily' || action === '--verify-s03';
+const verify = action === '--verify' || action === '--verify-v1' || action === '--verify-daily' || action === '--verify-s03' || action === '--verify-s05';
 if (process.argv.length > 3 || (action && !v1 && !daily && !verify)) {
-  throw new Error('Usage: node scripts/demo-web-analysis.mjs [--verify | --v1 | --verify-v1 | --daily | --verify-daily | --s03 | --verify-s03]');
+  throw new Error('Usage: node scripts/demo-web-analysis.mjs [--verify | --v1 | --verify-v1 | --daily | --verify-daily | --s03 | --verify-s03 | --s05 | --verify-s05]');
 }
 const webPort = process.env.EAA_DEMO_WEB_PORT ?? '5174';
 const apiPort = process.env.EAA_DEMO_API_PORT ?? '3011';
@@ -51,19 +52,21 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
   });
 }
 
-async function launch(scenario, rankingCase = 'ties') {
+async function launch(scenario, rankingCase = 'ties', quarterCase = 'increased') {
   const ranking = s03 ? execFileSync(path.join(root, 'apps/api/node_modules/.bin/tsx'),
     ['tests/sales/s03-fixture.ts', rankingCase], { cwd: path.join(root, 'apps/api'), env: childEnv, encoding: 'utf8' }) : '';
+  const quarter = s05 ? execFileSync(path.join(root, 'apps/api/node_modules/.bin/tsx'),
+    ['tests/sales/s05-fixture.ts', quarterCase], { cwd: path.join(root, 'apps/api'), env: childEnv, encoding: 'utf8' }) : '';
   directory = mkdtempSync(path.join(tmpdir(), 'eaa-web-analysis-'));
   const agent = start(path.join(root, 'apps/agent/.venv/bin/python'),
     ['-m', 'tests.web_demo', '--port', agentPort, '--runtime', directory, '--scenario', scenario,
       ...(daily ? ['--daily', '--delay', verify && !s03 ? '2' : '0'] : v1 ? ['--v1'] : verify ? [] : ['--interactive'])],
-    { ...childEnv, AGENT_WEB_RUN_TOKEN: token, EAA_WEB_FIXTURE_RANKING: ranking }, path.join(root, 'apps/agent'));
+    { ...childEnv, AGENT_WEB_RUN_TOKEN: token, EAA_WEB_FIXTURE_RANKING: ranking, EAA_WEB_FIXTURE_S05: quarter }, path.join(root, 'apps/agent'));
   const api = start('pnpm', ['--filter', '@eaa/api', 'exec', 'tsx', 'src/index.ts'], {
     ...childEnv, API_PORT: apiPort, AGENT_BASE_URL: agentUrl, AGENT_WEB_RUN_TOKEN: token, ANALYSIS_WEB_ORIGIN: origin, ANALYSIS_V1_DEMO: v1 ? '1' : '0', ANALYSIS_V1_DAILY: daily ? '1' : '0',
   });
   const web = start('pnpm', ['--filter', '@eaa/web', 'dev'], {
-    ...childEnv, WEB_PORT: webPort, API_PROXY_TARGET: apiUrl, VITE_ANALYSIS_DEMO: '1', VITE_ANALYSIS_V1_DEMO: v1 ? '1' : '0', VITE_ANALYSIS_V1_DAILY: daily ? '1' : '0', VITE_ANALYSIS_S03: s03 ? '1' : '0',
+    ...childEnv, WEB_PORT: webPort, API_PROXY_TARGET: apiUrl, VITE_ANALYSIS_DEMO: '1', VITE_ANALYSIS_V1_DEMO: v1 ? '1' : '0', VITE_ANALYSIS_V1_DAILY: daily ? '1' : '0', VITE_ANALYSIS_S03: s03 ? '1' : '0', VITE_ANALYSIS_S05: s05 ? '1' : '0',
   });
   const exited = Promise.race([agent.done, api.done, web.done]);
   await Promise.race([
@@ -491,6 +494,99 @@ async function verifyS03() {
   }
 }
 
+async function verifyS05() {
+  const question = '分析华东地区本季度销售额下降的原因';
+  const cases = [
+    ['increased', 'increased', null, '987110.00', '920195.00', '7.27', '下降前提不成立'],
+    ['customer', 'declined', 'customer', '600000.00', '1000000.00', '-40.00', '客户负向金额贡献'],
+    ['product', 'declined', 'product', '600000.00', '1000000.00', '-40.00', '商品负向金额贡献'],
+    ['unchanged', 'unchanged', null, '100000.00', '100000.00', '0.00', '两期持平'],
+    ['no-orders', 'no_orders', null, '0.00', '0.00', null, '均无已支付订单'],
+    ['error', null, null, null, null, null, '销售数据暂不可用'],
+  ];
+  for (const [scenario, branch, dimension, amount, baseline, rate, visibleText] of cases) {
+    await launch('success', 'ties', scenario);
+    const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+    try {
+      await page.goto(origin);
+      const panel = page.getByRole('region', { name: '分析结果' });
+      const input = page.getByLabel('输入问题');
+      const send = page.getByRole('button', { name: '发送', exact: true });
+      const submit = async (prompt, confirmation) => {
+        const pending = page.waitForResponse(response => response.request().method() === 'POST' &&
+          response.url().startsWith(origin + '/api/v1/conversation/'));
+        await input.fill(prompt);
+        await send.click();
+        await pending;
+        if (confirmation) await page.getByText(confirmation, { exact: false }).first().waitFor();
+        const response = await page.request.get(origin + '/api/v1/conversation');
+        assert.equal(response.status(), 200);
+        return (await response.json()).turns.at(-1).response;
+      };
+      await page.getByRole('button', { name: question, exact: true }).waitFor();
+      const value = await submit(question, visibleText);
+      const ledger = readLedger();
+      const trace = readFileSync(path.join(directory, 'traces', value.runId + '.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+      const tools = trace.filter(event => event.event === 'tool.execution.started').map(event => event.data.route);
+      assert.deepEqual(tools, ['/internal/tools/compare_east_china_sales',
+        ...(dimension ? ['/internal/tools/breakdown_east_china_sales'] : [])]);
+      const phases = !branch ? ['model', 'tool'] : dimension ? ['model', 'tool', 'model', 'tool', 'model'] : ['model', 'tool', 'model'];
+      assert.deepEqual(ledger.consumedAttempts.map(({ runId, kind }) => [runId, kind]), phases.map(kind => [value.runId, kind]));
+      if (!branch) {
+        assert.equal(value.status, 'error');
+        assert.equal(value.error.code, 'DATA_SOURCE_UNAVAILABLE');
+        assert.ok(trace.some(event => event.event === 'tool.execution.completed' && event.data.httpStatus === 503));
+        assert.equal(trace.some(event => event.event === 'run.completed'), false);
+      } else {
+        assert.equal(value.mode, 'mock');
+        const { result } = value;
+        assert.equal(result.quarter.branch, branch);
+        assert.equal(result.salesAmount, amount);
+        assert.equal(result.quarter.comparison.baselineSalesAmount, baseline);
+        assert.equal(result.quarter.comparison.salesRatePercent, rate);
+        assert.deepEqual(value.steps.map(step => step.kind), phases);
+        assert.equal(trace.at(-1).event, 'run.completed');
+        const decision = trace.find(event => event.event === 'analysis.branch.selected').data;
+        assert.deepEqual(decision, { branch, analysisId: result.analysisId,
+          dimension, nextTool: dimension ? 'breakdown_east_china_sales' : null });
+        await panel.getByText(value.runId, { exact: true }).waitFor();
+        if (dimension) {
+          const rows = await panel.getByRole('table').locator('tbody tr').all();
+          assert.equal(rows.length, 2);
+          assert.deepEqual(await rows[0].locator('td').allTextContents(), dimension === 'customer'
+            ? ['演示客户1', '¥180,000.00', '¥460,000.00', '-¥280,000.00']
+            : ['演示商品1', '¥200,000.00', '¥500,000.00', '-¥300,000.00']);
+        } else {
+          assert.equal(await panel.getByRole('table').count(), 0);
+        }
+        await page.reload();
+        await panel.getByText(value.runId, { exact: true }).waitFor();
+        assert.deepEqual(readLedger(), ledger);
+        if (process.env.EAA_S05_SCREENSHOT && ['increased', 'product'].includes(scenario)) {
+          await page.screenshot({ path: path.join(process.env.EAA_S05_SCREENSHOT, `s05-${scenario}.png`), fullPage: true });
+        }
+        if (scenario === 'product') {
+          assert.equal((await submit('这个月卖了多少？', '1,557,228.00')).result.orderCount, '257');
+          assert.equal((await submit('本月销售额比上月增长多少？', '41.16')).result.comparison.salesRatePercent, '41.16');
+          assert.equal((await submit('本月哪个区域销售额最低？', '并列最低')).result.ranking.regions.length, 5);
+          const exhausted = readLedger();
+          const traceCount = readdirSync(path.join(directory, 'traces')).length;
+          assert.equal(exhausted.consumedAttempts.filter(x => x.kind === 'model').length, 9);
+          assert.equal(exhausted.consumedAttempts.filter(x => x.kind === 'tool').length, 5);
+          assert.equal((await submit(question, '当前问答额度已用完')).error.code, 'BUDGET_EXHAUSTED');
+          assert.deepEqual(readLedger(), exhausted);
+          assert.equal(readdirSync(path.join(directory, 'traces')).length, traceCount);
+        }
+      }
+      console.log(`PASS S05 ${scenario} · ${phases.join('→')} · ${value.runId}`);
+    } finally {
+      await page.close();
+      await stopAll();
+      clearFixture();
+    }
+  }
+}
+
 try {
   const build = start('pnpm', ['--filter', '@eaa/shared', 'build'], childEnv);
   if (await build.done !== 0) throw new Error('Shared contract build failed');
@@ -501,13 +597,15 @@ try {
       executablePath: process.env.EAA_CHROMIUM_PATH || undefined,
       env: childEnv,
     });
-    if (s03) await verifyS03();
+    if (s05) await verifyS05();
+    else if (s03) await verifyS03();
     else if (daily) await verifyDaily();
     else if (v1) await verifyV1();
     else for (const testCase of acceptanceCases) await verifyScenario(testCase);
   } else {
-    const { exited } = await launch('success');
-    const description = s03 ? 'regional ranking and 6M/3T of mock budget' :
+    const { exited } = await launch('success', 'ties', process.env.EAA_S05_DEMO_CASE ?? 'increased');
+    const description = s05 ? 'East China quarter analysis and 9M/5T of mock budget' :
+      s03 ? 'regional ranking and 6M/3T of mock budget' :
       daily ? 'daily conversation and 6M/3T of mock budget' :
       v1 ? 'one local session and 4M/2T of mock budget' : 'a fresh temporary Ledger for each mock Run';
     console.log(`Offline Web demo: ${origin} · ${description}`);

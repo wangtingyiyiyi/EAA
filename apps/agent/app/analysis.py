@@ -37,6 +37,7 @@ _ERRORS = {
     "COVERAGE_INSUFFICIENT": (422, "数据未覆盖所选月份。可指定有覆盖的月份，或查询截至演示基准的本月。"),
     "COVERAGE_UNKNOWN": (503, "当前无法确认该期间的数据覆盖范围。"),
     "CURRENT_PERIOD_OUT_OF_COVERAGE": (422, "当前数据未完整覆盖该期间。"),
+    "INCOMPARABLE_PERIODS": (422, "本季度与上季度的窗口不完全可比，无法分析下降贡献。"),
     "TOOL_ARGUMENTS_INVALID": (422, "请明确要查询的自然月，例如 2026 年 10 月。"),
     "DEADLINE_EXCEEDED": (504, "分析超时，未返回可信结果。"),
     "QUERY_TIMEOUT": (504, "销售查询超时。"),
@@ -70,7 +71,7 @@ def _project_result(result: dict, trace_dir: Path) -> dict:
     records = _read_run_trace(trace_dir, run_id)
     if records[-1]["event"] != "run.completed":
         raise ValueError("Missing successful completion")
-    evidence_event, = [event["data"] for event in records if event["event"] == "evidence.accepted"]
+    evidence_event, *followup = [event["data"] for event in records if event["event"] == "evidence.accepted"]
     answer_event, = [event["data"] for event in records if event["event"] == "answer.validation.completed"]
     config_event, = [event["data"] for event in records if event["event"] == "config.validated"]
     if evidence_event["analysisId"] != result["analysis_id"] or answer_event["answer"] != result["answer"]:
@@ -78,7 +79,30 @@ def _project_result(result: dict, trace_dir: Path) -> dict:
     evidence = evidence_event["evidence"]
     context = evidence["context"]
     current = evidence["current"]
-    if "ranking" in evidence:
+    expected_steps = ["model", "tool", "model"]
+    if "quarter" in evidence:
+        quarter = evidence["quarter"]
+        branch = quarter["branch"]
+        if branch == "declined":
+            breakdown, = followup
+            quarter = {**quarter, "breakdown": breakdown["evidence"]}
+            expected_steps += ["tool", "model"]
+        elif followup:
+            raise ValueError("A non-declining quarter cannot have breakdown evidence")
+        breakdown = quarter["breakdown"]
+        final = {"analysisId": evidence_event["analysisId"], "branch": branch,
+                 "dimension": breakdown["dimension"] if breakdown else None,
+                 "breakdownAnalysisId": breakdown["analysisId"] if breakdown else None}
+        selected, = [event["data"] for event in records if event["event"] == "analysis.branch.selected"]
+        if (answer_event["finalQuarterAnalysis"] != final or quarter["analysisId"] != final["analysisId"]
+                or selected["analysisId"] != final["analysisId"] or selected["branch"] != branch
+                or selected["dimension"] != final["dimension"]
+                or (breakdown and followup[0]["analysisId"] != final["breakdownAnalysisId"])):
+            raise ValueError("Mismatched quarter evidence")
+        details = {"orderCount": current["orderCount"], "quarter": quarter}
+    elif followup:
+        raise ValueError("Unexpected follow-up evidence")
+    elif "ranking" in evidence:
         if answer_event["finalRegionRanking"] != ranking_summary(evidence_event["analysisId"], evidence["ranking"]["regions"]):
             raise ValueError("Mismatched final ranking evidence")
         details = {"ranking": evidence["ranking"]}
@@ -95,7 +119,7 @@ def _project_result(result: dict, trace_dir: Path) -> dict:
         {"sequence": event["sequence"], "kind": _STEPS[event["event"]], "latencyMs": event["data"]["latencyMs"]}
         for event in records if event["event"] in _STEPS and event["data"].get("outcome") == "succeeded"
     ]
-    if [step["kind"] for step in steps] != ["model", "tool", "model"]:
+    if [step["kind"] for step in steps] != expected_steps:
         raise ValueError("Missing execution steps")
     return {
         "status": "completed",

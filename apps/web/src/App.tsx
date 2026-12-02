@@ -21,10 +21,11 @@ const currentExample = '本月销售额是多少？';
 const previousExample = '上月有多少订单？';
 const comparisonExample = '本月销售额比上月增长多少？';
 const rankingExamples = v1Daily && import.meta.env.VITE_ANALYSIS_S03 === '1' ? ['本月哪个区域销售额最低？'] : [];
+const quarterExamples = v1Daily && import.meta.env.VITE_ANALYSIS_S05 === '1' ? ['分析华东地区本季度销售额下降的原因'] : [];
 const fixedExample = '2026年10月的销售额是多少，有多少订单？';
 const examples = acceptance
   ? [acceptanceMode === '1' ? fixedExample : currentExample]
-  : [currentExample, v1Demo || v1Daily ? comparisonExample : previousExample, ...rankingExamples];
+  : [currentExample, v1Demo || v1Daily ? comparisonExample : previousExample, ...rankingExamples, ...quarterExamples];
 type Success = Extract<AnalysisResponse, { status: 'completed' }>;
 type Turn = { question: string; response: AnalysisResponse };
 
@@ -48,19 +49,47 @@ function formatAmount(amount: string) {
 function resultBlocks(response: Success): AnalysisBlockInput[] {
   const { result, runId } = response;
   const comparison = result.comparison;
+  const quarter = result.quarter;
+  const baseline = comparison ?? quarter?.comparison;
   const evidence: AnalysisBlockInput = {
     id: `${runId}-evidence`, type: 'evidence', items: [
       { label: '统计期间', value: `${formatDateTime(result.period.start)} 至 ${formatDateTime(result.period.endExclusive)}（不含结束时刻）` },
-      ...(comparison ? [{
-        label: '上月同期',
-        value: `${formatDateTime(comparison.baselinePeriod.start)} 至 ${formatDateTime(comparison.baselinePeriod.endExclusive)}（不含结束时刻）`,
+      ...(baseline ? [{
+        label: quarter ? '上季度同期' : '上月同期',
+        value: `${formatDateTime(baseline.baselinePeriod.start)} 至 ${formatDateTime(baseline.baselinePeriod.endExclusive)}（不含结束时刻）`,
       }] : []),
       ...(result.analysisAsOf ? [{ label: '数据截至', value: `${formatDateTime(result.analysisAsOf)} 北京时间` }] : []),
       { label: '口径', value: '上海时间 · 已支付订单 · CNY' },
       { label: '分析编号', value: result.analysisId },
+      ...(quarter?.breakdown ? [{ label: '拆解分析编号', value: quarter.breakdown.analysisId }] : []),
       { label: 'Run ID', value: runId },
     ],
   };
+  if (quarter) {
+    const { comparison, breakdown } = quarter;
+    const blocks: AnalysisBlockInput[] = [{
+      id: `${runId}-quarter`, type: 'metric', title: '华东季度同期对比',
+      sourceLabel: response.mode === 'mock' ? '模拟季度聚合结果' : '已核对的季度销售聚合',
+      items: [
+        { label: '本季度已支付销售额', value: formatAmount(result.salesAmount), detail: `${result.orderCount} 笔订单` },
+        { label: '上季度同期销售额', value: formatAmount(comparison.baselineSalesAmount), detail: `${quarter.baselineOrderCount} 笔订单` },
+        { label: '销售额变化', value: formatAmount(comparison.salesAmountDelta),
+          detail: comparison.salesRatePercent === null ? '对比期销售额为零，变化率不适用' : `${comparison.salesRatePercent}%` },
+      ],
+    }];
+    if (breakdown) {
+      const dimension = breakdown.dimension === 'customer' ? '客户' : '商品';
+      blocks.push({
+        id: `${runId}-contributors`, type: 'table', title: `${dimension}负向金额贡献`,
+        sourceLabel: '展示该维度最多五项主要负向贡献，实际原因仍需业务核实',
+        columns: [{ key: 'name', label: dimension }, { key: 'current', label: '本期', align: 'right' },
+          { key: 'baseline', label: '上季度同期', align: 'right' }, { key: 'change', label: '变化额', align: 'right' }],
+        rows: breakdown.contributors.map(row => ({ name: row.entityName, current: formatAmount(row.currentAmount),
+          baseline: formatAmount(row.baselineAmount), change: formatAmount(row.changeAmount) })),
+      });
+    }
+    return [...blocks, evidence];
+  }
   if (result.ranking) {
     const regions = result.ranking.regions;
     if (!regions.length) return [
@@ -112,9 +141,13 @@ function resultBlocks(response: Success): AnalysisBlockInput[] {
 }
 
 function resultEvents(response: Success): ExecutionEvent[] {
+  const { quarter, ranking } = response.result;
   return response.steps.map((step, index) => ({
     id: `${response.runId}-${step.sequence}`,
-    label: step.kind === 'tool' ? (response.result.ranking ? '查询区域销售排名' : '查询销售数据') : index === 0 ? '理解问题并选择工具' : '生成并校验回答',
+    label: step.kind === 'tool'
+      ? (quarter ? (index === 1 ? '核实华东季度销售变化' : '查询负向金额贡献') : ranking ? '查询区域销售排名' : '查询销售数据')
+      : index === 0 ? '理解问题并选择工具'
+        : quarter?.breakdown && index === 2 ? '依据比较结果选择拆解维度' : '生成并校验回答',
     status: 'succeeded', durationMs: step.latencyMs,
   }));
 }

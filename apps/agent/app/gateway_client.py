@@ -4,9 +4,11 @@ from typing import Any
 
 import httpx
 
-from .contracts import ContractError, Period, RegionRankingEvidence, RegionRankingIntent, SalesEvidence, strict_json_loads
+from .contracts import ContractError, RegionRankingEvidence, RegionRankingIntent, SalesEvidence, strict_json_loads
+from .decline import DeclineBreakdown, build_breakdown
 from .ranking import build_ranking_evidence
-from .tools import MonthIntent, RANKING_GATEWAY_TOOL, RANKING_ROUTE, TOOL_NAME, build_sales_evidence, sales_request
+from .tools import (BREAKDOWN_ROUTE, QUARTER_ROUTE, BreakdownIntent, QuarterIntent, RANKING_GATEWAY_TOOL,
+                    RANKING_ROUTE, SalesSelection, TOOL_NAME, build_sales_evidence, sales_request)
 
 
 class GatewayRequestError(RuntimeError):
@@ -27,12 +29,11 @@ class GatewayClient:
             headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
         )
 
-    def execute(self, period: Period | MonthIntent | RegionRankingIntent,
-                tool_call_id: str) -> SalesEvidence | RegionRankingEvidence:
+    def execute(self, period: SalesSelection, tool_call_id: str) -> SalesEvidence | RegionRankingEvidence | DeclineBreakdown:
         self.last_http_status = None
         self.last_response = None
-        ranking = isinstance(period, RegionRankingIntent)
-        url = httpx.URL(self._url).copy_with(path=RANKING_ROUTE) if ranking else self._url
+        route = {RegionRankingIntent: RANKING_ROUTE, QuarterIntent: QUARTER_ROUTE, BreakdownIntent: BREAKDOWN_ROUTE}.get(type(period))
+        url = httpx.URL(self._url).copy_with(path=route) if route else self._url
         try:
             response = self._client.post(url, json=sales_request(period))
         except httpx.TimeoutException as error:
@@ -44,11 +45,16 @@ class GatewayClient:
             raise GatewayRequestError("GATEWAY_ERROR", "业务工具拒绝重定向，本次查询未完成。")
         self.last_http_status = response.status_code
         if response.status_code != 200:
-            raise _gateway_error(response, tool=RANKING_GATEWAY_TOOL if ranking else TOOL_NAME)
+            tool = RANKING_GATEWAY_TOOL if isinstance(period, (RegionRankingIntent, BreakdownIntent)) else TOOL_NAME
+            raise _gateway_error(response, tool=tool)
         try:
             value = strict_json_loads(response.text)
-            evidence = (build_ranking_evidence(value) if isinstance(period, RegionRankingIntent)
-                        else build_sales_evidence(response.text, response.status_code, period, tool_call_id))
+            if isinstance(period, RegionRankingIntent):
+                evidence = build_ranking_evidence(value)
+            elif isinstance(period, BreakdownIntent):
+                evidence = build_breakdown(value, period.comparison, period.dimension)
+            else:
+                evidence = build_sales_evidence(response.text, response.status_code, period, tool_call_id)
             self.last_response = value if isinstance(value, dict) else None
             return evidence
         except ContractError as error:

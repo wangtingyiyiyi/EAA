@@ -3,13 +3,27 @@ export const SALES_DEMO_COVERAGE_START = '2024-11-01T00:00:00+08:00';
 
 export const V1_DEMO_ACTOR = 'local-sales-director';
 
-export type MonthlySalesComparison = {
-  basis: 'previous_month_same_progress';
+type SalesComparison<Basis extends string> = {
+  basis: Basis;
   baselinePeriod: { start: string; endExclusive: string };
   baselineSalesAmount: string;
   salesAmountDelta: string;
   salesRatePercent: string | null;
   baselineTruncated: boolean;
+};
+
+export type MonthlySalesComparison = SalesComparison<'previous_month_same_progress'>;
+export type EastChinaQuarterAnalysis = {
+  region: '华东';
+  branch: 'increased' | 'unchanged' | 'no_orders' | 'declined';
+  analysisId: string;
+  comparison: SalesComparison<'previous_quarter_same_progress'>;
+  baselineOrderCount: string;
+  breakdown: {
+    analysisId: string;
+    dimension: 'customer' | 'product';
+    contributors: Array<{ entityId: string; entityName: string; currentAmount: string; baselineAmount: string; changeAmount: string }>;
+  } | null;
 };
 
 export type RegionalSalesRanking = {
@@ -30,8 +44,9 @@ export type AnalysisResponse = {
     period: { start: string; endExclusive: string };
     analysisAsOf?: string;
     salesAmount: string;
-  } & ({ orderCount: string; comparison?: MonthlySalesComparison; ranking?: never } |
-       { ranking: RegionalSalesRanking; orderCount?: never; comparison?: never });
+  } & ({ orderCount: string; comparison?: MonthlySalesComparison; ranking?: never; quarter?: never } |
+       { ranking: RegionalSalesRanking; orderCount?: never; comparison?: never; quarter?: never } |
+       { orderCount: string; quarter: EastChinaQuarterAnalysis; comparison?: never; ranking?: never });
   steps: AnalysisStep[];
 } | {
   status: 'error';
@@ -76,8 +91,8 @@ export function parseConversationHistory(value: unknown): ConversationHistory | 
   return { turns };
 }
 
-function parseComparison(value: unknown, periodStart: string): MonthlySalesComparison | null {
-  if (!record(value) || value.basis !== 'previous_month_same_progress' ||
+function parseComparison<Basis extends string>(value: unknown, periodStart: string, basis: Basis): SalesComparison<Basis> | null {
+  if (!record(value) || value.basis !== basis ||
       !record(value.baselinePeriod) || !timestamp(value.baselinePeriod.start) ||
       !timestamp(value.baselinePeriod.endExclusive) ||
       Date.parse(value.baselinePeriod.start) >= Date.parse(value.baselinePeriod.endExclusive) ||
@@ -88,10 +103,51 @@ function parseComparison(value: unknown, periodStart: string): MonthlySalesCompa
       (value.baselineSalesAmount === '0.00') !== (value.salesRatePercent === null) ||
       typeof value.baselineTruncated !== 'boolean') return null;
   return {
-    basis: value.basis, baselinePeriod: { start: value.baselinePeriod.start, endExclusive: value.baselinePeriod.endExclusive },
+    basis, baselinePeriod: { start: value.baselinePeriod.start, endExclusive: value.baselinePeriod.endExclusive },
     baselineSalesAmount: value.baselineSalesAmount, salesAmountDelta: value.salesAmountDelta,
     salesRatePercent: value.salesRatePercent, baselineTruncated: value.baselineTruncated,
   };
+}
+
+const cents = (value: string) => BigInt(value.replace('.', ''));
+
+function parseQuarter(value: unknown, analysisId: string, periodStart: string, salesAmount: string, orderCount: string): EastChinaQuarterAnalysis | null {
+  if (!record(value) || value.region !== '华东' || value.analysisId !== analysisId ||
+      typeof value.baselineOrderCount !== 'string' || !countPattern.test(value.baselineOrderCount)) return null;
+  const comparison = parseComparison(value.comparison, periodStart, 'previous_quarter_same_progress');
+  if (!comparison || comparison.baselineTruncated) return null;
+  const delta = cents(salesAmount) - cents(comparison.baselineSalesAmount);
+  if (cents(comparison.salesAmountDelta) !== delta) return null;
+  const branch = delta < 0n ? 'declined' : delta > 0n ? 'increased'
+    : orderCount === '0' && value.baselineOrderCount === '0' ? 'no_orders' : 'unchanged';
+  if (value.branch !== branch) return null;
+  let breakdown: EastChinaQuarterAnalysis['breakdown'] = null;
+  if (branch === 'declined') {
+    const raw = value.breakdown;
+    if (!record(raw) || typeof raw.analysisId !== 'string' || !uuidPattern.test(raw.analysisId) ||
+        raw.analysisId === analysisId || (raw.dimension !== 'customer' && raw.dimension !== 'product') ||
+        !Array.isArray(raw.contributors) || raw.contributors.length < 1 || raw.contributors.length > 5) return null;
+    const contributors: NonNullable<EastChinaQuarterAnalysis['breakdown']>['contributors'] = [];
+    const ids = new Set<string>();
+    let previousChange: bigint | undefined;
+    for (const row of raw.contributors) {
+      if (!record(row) || typeof row.entityId !== 'string' || !/^[1-9][0-9]{0,18}$/.test(row.entityId) ||
+          ids.has(row.entityId) || typeof row.entityName !== 'string' || row.entityName.trim() !== row.entityName ||
+          !row.entityName || [...row.entityName].length > 160 || /[\x00-\x1f\x7f]/.test(row.entityName) ||
+          typeof row.currentAmount !== 'string' || !amountPattern.test(row.currentAmount) ||
+          typeof row.baselineAmount !== 'string' || !amountPattern.test(row.baselineAmount) ||
+          typeof row.changeAmount !== 'string' || !signedAmountPattern.test(row.changeAmount)) return null;
+      const change = cents(row.changeAmount);
+      if (change >= 0n || change !== cents(row.currentAmount) - cents(row.baselineAmount) ||
+          (previousChange !== undefined && change < previousChange)) return null;
+      previousChange = change;
+      ids.add(row.entityId);
+      contributors.push({ entityId: row.entityId, entityName: row.entityName, currentAmount: row.currentAmount,
+        baselineAmount: row.baselineAmount, changeAmount: row.changeAmount });
+    }
+    breakdown = { analysisId: raw.analysisId, dimension: raw.dimension, contributors };
+  } else if (value.breakdown !== null) return null;
+  return { region: '华东', branch, analysisId, comparison, baselineOrderCount: value.baselineOrderCount, breakdown };
 }
 
 function parseRanking(value: unknown, salesAmount: string): RegionalSalesRanking | null {
@@ -132,27 +188,37 @@ export function parseAnalysisResponse(value: unknown): AnalysisResponse | null {
   }
   if (value.status !== 'completed' || runId === null || (value.mode !== 'mock' && value.mode !== 'real') ||
       typeof value.answer !== 'string' || !value.answer || value.answer.length > 500 ||
-      !record(value.result) || !Array.isArray(value.steps) || value.steps.length !== 3) return null;
+      !record(value.result) || !Array.isArray(value.steps)) return null;
   const { analysisId, currency, timezone, period, analysisAsOf, salesAmount, orderCount } = value.result;
   if (typeof analysisId !== 'string' || !uuidPattern.test(analysisId) || currency !== 'CNY' ||
       timezone !== 'Asia/Shanghai' || !record(period) || !timestamp(period.start) ||
       !timestamp(period.endExclusive) || Date.parse(period.start) >= Date.parse(period.endExclusive) ||
       (analysisAsOf !== undefined && (!timestamp(analysisAsOf) || Date.parse(period.endExclusive) > Date.parse(analysisAsOf))) ||
       typeof salesAmount !== 'string' || !amountPattern.test(salesAmount)) return null;
-  let details: { ranking: RegionalSalesRanking } | { orderCount: string; comparison?: MonthlySalesComparison };
-  if (value.result.ranking !== undefined) {
+  let details: { ranking: RegionalSalesRanking; quarter?: never } |
+    { orderCount: string; comparison?: MonthlySalesComparison; quarter?: never } |
+    { orderCount: string; quarter: EastChinaQuarterAnalysis };
+  if (value.result.quarter !== undefined) {
+    if (!analysisAsOf || value.result.ranking !== undefined || value.result.comparison !== undefined ||
+        typeof orderCount !== 'string' || !countPattern.test(orderCount)) return null;
+    const quarter = parseQuarter(value.result.quarter, analysisId, period.start, salesAmount, orderCount);
+    if (!quarter) return null;
+    details = { orderCount, quarter };
+  } else if (value.result.ranking !== undefined) {
     const ranking = parseRanking(value.result.ranking, salesAmount);
     if (!ranking || !analysisAsOf || orderCount !== undefined || value.result.comparison !== undefined) return null;
     details = { ranking };
   } else {
     if (typeof orderCount !== 'string' || !countPattern.test(orderCount)) return null;
-    const comparison = value.result.comparison === undefined ? undefined : parseComparison(value.result.comparison, period.start);
+    const comparison = value.result.comparison === undefined ? undefined
+      : parseComparison(value.result.comparison, period.start, 'previous_month_same_progress');
     if (comparison === null || comparison && !analysisAsOf) return null;
     details = { orderCount, ...(comparison === undefined ? {} : { comparison }) };
   }
+  if (value.steps.length !== (details.quarter?.branch === 'declined' ? 5 : 3)) return null;
   const steps: AnalysisStep[] = [];
   for (const [index, step] of value.steps.entries()) {
-    const kind = index === 1 ? 'tool' : 'model';
+    const kind = index % 2 === 1 ? 'tool' : 'model';
     if (!record(step) || step.kind !== kind ||
         typeof step.sequence !== 'number' || !Number.isSafeInteger(step.sequence) ||
         step.sequence <= (steps.at(-1)?.sequence ?? 0) ||

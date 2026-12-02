@@ -72,10 +72,12 @@ class SalesComparison:
     sales_amount_delta: str
     sales_rate_percent: str | None
     baseline_truncated: bool
+    basis: str = "previous_month_same_progress"
+    baseline_order_count: str | None = None
 
     def as_wire(self) -> dict[str, Any]:
         return {
-            "basis": "previous_month_same_progress",
+            "basis": self.basis,
             "baselinePeriod": self.baseline_period.as_wire(),
             "baselineSalesAmount": self.baseline_sales_amount,
             "salesAmountDelta": self.sales_amount_delta,
@@ -103,6 +105,8 @@ class SalesEvidence:
     warnings: tuple[str, ...]
     tool_call_id: str
     comparison: SalesComparison | None = None
+    east_china_region_id: str | None = None
+    decline_dimension: str | None = None
 
 
 @dataclass(frozen=True)

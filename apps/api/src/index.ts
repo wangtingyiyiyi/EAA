@@ -3,7 +3,7 @@ import { createServer, type Server } from 'node:http';
 import type { PrismaClient } from '@prisma/client';
 import { createApp } from './app.js';
 import { createDatabaseClient } from './database.js';
-import { createRegionRankingGateway, createSalesMetricsGateway } from './sales/gateway.js';
+import { createEastChinaSalesGateway, createRegionRankingGateway, createSalesMetricsGateway } from './sales/gateway.js';
 import { createSalesRepository } from './sales/repository.js';
 import { readWebAnalysisOptions } from './web-analysis.js';
 
@@ -73,17 +73,20 @@ export function startApiRuntime(
   let database: PrismaClient | undefined;
   let getSalesMetrics;
   let rankRegions;
+  let eastChina;
   if (config.bearerToken) {
     if (!config.databaseUrl) throw new Error('DATABASE_URL is required when the internal tool gateway is enabled');
     database = makeDatabase(config.databaseUrl);
     const repository = createSalesRepository(database);
     getSalesMetrics = createSalesMetricsGateway(repository);
     if (env.ANALYSIS_S03 === '1') rankRegions = createRegionRankingGateway(repository);
+    if (env.ANALYSIS_S05 === '1') eastChina = createEastChinaSalesGateway(repository);
   }
   const server = createServer(createApp(config.agentUrl, config.agentTimeoutMs, {
     bearerToken: config.bearerToken,
     requestTimeoutMs: config.toolHttpTimeoutMs,
     getSalesMetrics, rankRegions,
+    compareEastChina: eastChina?.compare, breakdownEastChina: eastChina?.breakdown,
   }, webAnalysis));
   server.requestTimeout = config.toolHttpTimeoutMs;
   const ready = new Promise<void>((resolve, reject) => {

@@ -2,10 +2,10 @@ from __future__ import annotations
 
 import uuid
 
-from .budget import BudgetLedger, V1_WEB_ALLOCATIONS, WEB_ACCEPTANCE_POLICIES
+from .budget import BudgetLedger, V1_WEB_ALLOCATIONS, WEB_ACCEPTANCE_POLICIES, WEB_V1_DAILY_ALLOCATION
 from .config import TrustedConfig
 from .observability import TraceError, TraceWriter
-from .supervisor import Supervisor
+from .supervisor import DECLINE_PHASES, RUN_PHASES, Supervisor
 
 
 def run_controlled(command: str, question: str, config: TrustedConfig, ledger: BudgetLedger, *,
@@ -20,8 +20,10 @@ def run_controlled(command: str, question: str, config: TrustedConfig, ledger: B
     except TraceError:
         return {"status": "failed", "run_id": run_id, "error": {"category": "trace",
                 "code": "TRACE_FAILED", "safe_message": "证据记录不可用，本次查询未执行。"}}, 1
-    phase_order = ["model"] if command in {"hello-llm", "hello-tool-calling"} else ["model", "tool", "model"]
-    payload = {"command": command, "question": question, "phases": phase_order,
+    decline_enabled = web_entrypoint and config.allocation_id == WEB_V1_DAILY_ALLOCATION and config.enable_decline_analysis
+    phase_order = (("model",) if command in {"hello-llm", "hello-tool-calling"}
+                   else DECLINE_PHASES if decline_enabled else RUN_PHASES)
+    payload = {"command": command, "question": question, "phases": list(phase_order),
                "answerValidation": command == "run", "entrypoint": "web" if web_entrypoint else "cli"}
     try:
         try:

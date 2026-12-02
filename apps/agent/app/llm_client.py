@@ -3,7 +3,8 @@ from __future__ import annotations
 from typing import Any
 
 from .contracts import ContractError, ModelReply, ModelUsage, ToolCall
-from .tools import MONTH_TOOL_DEFINITION, RANKING_TOOL_DEFINITION, TOOL_DEFINITION, V1_SALES_TOOL_DEFINITION
+from .tools import (BREAKDOWN_TOOL_DEFINITION, MONTH_TOOL_DEFINITION, QUARTER_TOOL_DEFINITION,
+                    RANKING_TOOL_DEFINITION, TOOL_DEFINITION, V1_SALES_TOOL_DEFINITION)
 
 
 MONTH_CONTROL_REPLIES = {"CLARIFY_MONTH", "UNSUPPORTED_QUERY"}
@@ -16,12 +17,15 @@ class ModelRequestError(RuntimeError):
 class DeepSeekClient:
     def __init__(self, *, api_key: str, base_url: str, model: str, timeout: float = 20.0,
                  client: Any | None = None, relative_months: bool = False, allow_comparison: bool = False,
-                 allow_ranking: bool = False):
+                 allow_ranking: bool = False, allow_decline: bool = False):
         self.model = model
         self.relative_months = relative_months or allow_comparison
         self.tool_definition = (V1_SALES_TOOL_DEFINITION if allow_comparison
                                 else MONTH_TOOL_DEFINITION if relative_months else TOOL_DEFINITION)
         self.tools = [self.tool_definition, RANKING_TOOL_DEFINITION] if allow_ranking else [self.tool_definition]
+        if allow_decline:
+            self.tools.append(QUARTER_TOOL_DEFINITION)
+        self.allow_decline = allow_decline
         self._owned_http_client = None
         if client is None:
             try:
@@ -49,11 +53,15 @@ class DeepSeekClient:
     def __exit__(self, *_: object) -> None:
         self.close()
 
-    def _request(self, *, messages: list[dict[str, Any]], second_round: bool) -> ModelReply:
+    def _request(self, *, messages: list[dict[str, Any]], second_round: bool,
+                 followup: bool = False) -> ModelReply:
+        tools = [BREAKDOWN_TOOL_DEFINITION] if followup else self.tools
+        if second_round and self.allow_decline and len(messages) == 6:
+            tools = [*tools, BREAKDOWN_TOOL_DEFINITION]
         request: dict[str, Any] = {
             "model": self.model,
             "messages": messages,
-            "tools": self.tools,
+            "tools": tools,
             "tool_choice": "none" if second_round else "auto",
             "stream": False,
             "max_tokens": 1024,
@@ -72,6 +80,9 @@ class DeepSeekClient:
 
     def second_round(self, messages: list[dict[str, Any]]) -> ModelReply:
         return self._request(messages=messages, second_round=True)
+
+    def choose_breakdown(self, messages: list[dict[str, Any]]) -> ModelReply:
+        return self._request(messages=messages, second_round=False, followup=True)
 
     def hello(self, messages: list[dict[str, Any]]) -> ModelReply:
         try:

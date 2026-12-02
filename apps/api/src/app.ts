@@ -2,7 +2,7 @@ import express from 'express';
 import { timingSafeEqual } from 'node:crypto';
 import { registerWebAnalysis, type WebAnalysisOptions } from './web-analysis.js';
 import type {
-  ApiHealth, RegionRankingToolResult, SalesMetricsResult, SalesToolError, SystemHealth,
+  ApiHealth, DimensionResult, RegionRankingToolResult, SalesMetricsResult, SalesToolError, SystemHealth,
 } from '@eaa/shared';
 
 export type SalesHttpGatewayOptions = {
@@ -10,6 +10,8 @@ export type SalesHttpGatewayOptions = {
   requestTimeoutMs: number;
   getSalesMetrics?: (value: unknown) => Promise<SalesMetricsResult | SalesToolError>;
   rankRegions?: (value: unknown) => Promise<RegionRankingToolResult | SalesToolError>;
+  compareEastChina?: (value: unknown) => Promise<SalesMetricsResult | SalesToolError>;
+  breakdownEastChina?: (value: unknown) => Promise<DimensionResult | SalesToolError>;
 };
 
 function validBearer(header: string | undefined, expected: string): boolean {
@@ -76,6 +78,8 @@ export function createApp(
   for (const [path, execute] of [
     ['/internal/tools/get_sales_metrics', salesGateway.getSalesMetrics],
     ['/internal/tools/rank_regions', salesGateway.rankRegions],
+    ['/internal/tools/compare_east_china_sales', salesGateway.compareEastChina],
+    ['/internal/tools/breakdown_east_china_sales', salesGateway.breakdownEastChina],
   ] as const) {
     app.post(path, (req, res, next) => {
       if (!salesGateway.bearerToken?.trim() || !execute) {

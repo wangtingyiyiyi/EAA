@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { RegionRankingToolResult, SalesMetricsResult, SalesToolError } from '@eaa/shared';
+import type { DimensionResult, RegionRankingToolResult, SalesMetricsResult, SalesToolError } from '@eaa/shared';
 import type { SalesRepository } from './repository.js';
 import { createSalesTools } from './tools.js';
 
@@ -91,5 +91,51 @@ export function createRegionRankingGateway(repository: SalesRepository, createAn
     } catch (error) {
       return toSalesToolError(error, 'analyze_sales_by_dimension', analysisId);
     }
+  };
+}
+
+export const EAST_CHINA_BREAKDOWN_LIMIT = 5;
+
+export function createEastChinaSalesGateway(
+  repository: SalesRepository & { findEastChinaRegionId(): Promise<string> },
+  createAnalysisId = randomUUID,
+) {
+  async function quarterQuery(analysisId: string) {
+    const dependencies = salesDependencies(repository, analysisId);
+    const { currentPeriod, baselinePeriod, baselineTruncated } = calendarComparison('quarter', SALES_ANALYSIS_AS_OF);
+    if (baselineTruncated) throw new SalesAnalysisError('INCOMPARABLE_PERIODS');
+    const query = { scope: { regionId: await repository.findEastChinaRegionId() }, currentPeriod, baselinePeriod };
+    const tools = createSalesTools({
+      ...dependencies, policy: { ...dependencies.policy, calendar: { kind: 'quarter' } },
+    });
+    return { query, tools };
+  }
+
+  return {
+    async compare(value: unknown): Promise<SalesMetricsResult | SalesToolError> {
+      const analysisId = createAnalysisId();
+      try {
+        onlyKeys(record(value), []);
+        const { tools, query } = await quarterQuery(analysisId);
+        return tools.get_sales_metrics(query);
+      } catch (error) {
+        return toSalesToolError(error, 'get_sales_metrics', analysisId);
+      }
+    },
+    async breakdown(value: unknown): Promise<DimensionResult | SalesToolError> {
+      const analysisId = createAnalysisId();
+      try {
+        const request = record(value);
+        onlyKeys(request, ['dimension']);
+        const dimension = request.dimension;
+        if (dimension !== 'customer' && dimension !== 'product') throw new SalesAnalysisError('INVALID_ARGUMENT');
+        const { tools, query } = await quarterQuery(analysisId);
+        return tools.analyze_sales_by_dimension({
+          ...query, dimension, sortBy: 'change_asc', limit: EAST_CHINA_BREAKDOWN_LIMIT,
+        });
+      } catch (error) {
+        return toSalesToolError(error, 'analyze_sales_by_dimension', analysisId);
+      }
+    },
   };
 }
