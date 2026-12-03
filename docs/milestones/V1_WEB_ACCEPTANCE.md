@@ -1,6 +1,6 @@
 # V1 必做场景 Web 交付与验收
 
-更新日期 2026-12-02（Asia/Shanghai）。S01、S02、S03、S05 均已实现并推送至 `origin/main`。下表登记各场景已通过的真实 Web 用例。产品范围见 [V1 MVP](../product/MVP_SCOPE.md)。
+更新日期 2026-12-03（Asia/Shanghai）。S01、S02、S03、S05 均已实现并推送至 `origin/main`。下表登记各场景已通过的真实 Web 用例。产品范围见 [V1 MVP](../product/MVP_SCOPE.md)。
 
 ## 四个必做场景
 
@@ -62,6 +62,20 @@ Run `run_931105449ad448d0b9f5db14026de9aa` 的 Trace 记录两轮模型和一次
 | `budget/s05-web.json`（r7） | `3fe5cfcb4f2833205f7a5e309680c2e5decc2921325b9b05bd8b54854e26bbf5` |
 
 Main 确认后已关闭本次 Web、Node 和 Agent 验收服务。PostgreSQL 55432 继续运行。
+
+<a id="v1-web-examples-and-scroll"></a>
+## 问题示例与应用滚动
+
+两项 Web 改动均已由 Main 验收并推送至 `origin/main`。
+
+| 交付项 | 工程提交 | 验收范围 |
+| --- | --- | --- |
+| `/example` 问题清单 | `93d8b6f116735e45f12dedffc1961b48021eb12d` | 共 **52 道题**。默认日常问答已支持 **9 道**，其余 **43 道**以红色圆点、灰色文字标记为待支持。 |
+| 应用滚动修复 | `84d3d6add56187e1ab085dbe0670e9b32925a219` | 应用外壳固定在视口内。`/example` 的导航、标题和「返回问答」保持可见，题目清单整体滚动。`/` 的对话区和分析结果区独立滚动，输入框与发送按钮保持可见。`/preview` 的组件内容在各自区域内滚动。 |
+
+43 道待支持题按主题记录未来的 Agent 能力需求，未列入下一步实施计划。完整题目以 [Web 示例清单源文件](../../apps/web/src/questionExamples.ts)为准。
+
+9 道已支持题在同一个浏览器模拟会话中逐题验证通过，使用 Mock 和临时 Ledger。应用滚动通过桌面、手机竖屏、横屏及短视口回归，问答页使用已有结果。两项交付的类型检查和构建均通过，这些 Web 验证未发起真实模型或业务工具调用。
 
 ## 验收边界
 

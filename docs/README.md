@@ -1,6 +1,6 @@
 # Enterprise Analytics Agent 文档索引
 
-更新日期：2026-12-02（Asia/Shanghai）。当前里程碑状态见 [Roadmap](ROADMAP.md)。M1.3 为 Data Ready（22/22），整体关闭尚未确认。M1.4-02（`da78e78`）与 M1.4-03（`74d5c4c`）已由 Main 验收并提交，标准 API 与全项目类型检查 PASS，R-02 已解决。[真实 Agent S01-A](milestones/AGENT_S01_A_01_ACCEPTANCE.md) 已验收并提交（`fbdb336`，Task **DONE**），EV-01～18 全部 PASS。AT-17/18 保持 NOT VERIFIED，M1.4 整体关闭仍待 Goal QA。[V1 四个必做场景](milestones/V1_WEB_ACCEPTANCE.md)均已交付，最新工程提交 `25aa10b` 已推送至 `origin/main`。
+更新日期：2026-12-03（Asia/Shanghai）。当前里程碑状态见 [Roadmap](ROADMAP.md)。M1.3 为 Data Ready（22/22），整体关闭尚未确认。M1.4-02（`da78e78`）与 M1.4-03（`74d5c4c`）已由 Main 验收并提交，标准 API 与全项目类型检查 PASS，R-02 已解决。[真实 Agent S01-A](milestones/AGENT_S01_A_01_ACCEPTANCE.md) 已验收并提交（`fbdb336`，Task **DONE**），EV-01～18 全部 PASS。AT-17/18 保持 NOT VERIFIED，M1.4 整体关闭仍待 Goal QA。[V1 四个必做场景](milestones/V1_WEB_ACCEPTANCE.md)均已交付。S05 工程提交 `25aa10b` 已推送至 `origin/main`。
 
 跨 Thread 项目入口：[PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md)。详细冻结参数与冲突核对见 [M1.3 Seed 设计](architecture/M1.3_SEED_DESIGN.md)，其中第 8 节保留运行版本、随机数消费等实施阶段事项，不再将 D01～D11 列为待决策。
 
@@ -10,6 +10,7 @@
 - [真实 Agent S01-A 验收归档](milestones/AGENT_S01_A_01_ACCEPTANCE.md)：工程提交、阶段 A～D、独立 QA、正式预算及证据索引。
 - [S01 Web 验收归档](milestones/S01_WEB_ACCEPTANCE.md)记录固定十月的页面结果、同一 Run 的 Trace 与 Ledger V5 r57 扣账。
 - [V1 Web 交付与验收](milestones/V1_WEB_ACCEPTANCE.md)汇总 S01、S02、S03、S05 的已交付功能、真实用例和覆盖边界，登记 S05 的页面结果、Trace 和独立 Ledger r7。
+- [问题示例与应用滚动验收](milestones/V1_WEB_ACCEPTANCE.md#v1-web-examples-and-scroll)记录 `/example` 的 52 道题（9 道已支持、43 道待支持）、业务内容区滚动和已推送提交 `93d8b6f`、`84d3d6a`。
 - [真实 Agent S01-A 实施规范 V1.0](milestones/AGENT_S01_IMPLEMENTATION_SPEC.md)：DESIGN FROZEN，118+6 决策及完整工程契约。规范内的实施授权状态保留冻结时点语境。
 - [项目上下文](../PROJECT_CONTEXT.md)：当前任务、暂停项和开始工作所需上下文。
 - [AI 协作协议 V3](engineering/AI_COLLABORATION_PROTOCOL.md)：协作与 QA 流程；[Git 工作流](engineering/GIT_WORKFLOW.md)仅维护 Git 专属规则。

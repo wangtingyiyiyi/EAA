@@ -10,6 +10,8 @@ M1.4-02 两项 Node 销售工具已验收并提交（`da78e78`）；M1.4-03 内�
 
 **V1 四个必做场景已交付。** 包括 S01 销售查询、S02 同进度环比、S03 区域排名和 S05 华东季度分析。S05 已验收并推送至 `origin/main`（`25aa10b`）。真实数据确认华东季度销售增长 **+7.27%**，页面纠正下降前提并跳过拆解。[V1 Web 交付与验收](docs/milestones/V1_WEB_ACCEPTANCE.md)
 
+`/example` 收录 **52 道题**（9 道已支持、43 道待支持）。示例清单和应用滚动修复均已验收并推送至 `origin/main`（`93d8b6f`、`84d3d6a`）。待支持题作为未来能力参考。[Web 验收记录](docs/milestones/V1_WEB_ACCEPTANCE.md#v1-web-examples-and-scroll)
+
 - [Product Dictionary V2.0](docs/architecture/PRODUCT_DICTIONARY_V2.md)：50 行商品、固定模拟人民币价格、稳定编码与仅用于 Seed 配置的销售单位；已按冻结字典完成初始化，见 M1.3 交付报告。
 - [M1.3 精简交付清单 V1.0](docs/milestones/M1.3_DELIVERY_CHECKLIST.md)：22/22 项完成，E04 已获 Main 确认；REQ / ENG 复核后均 Deferred。
 - [M1.3 执行说明](docs/development/M1.3_SEED.md) / [交付报告](docs/testing/M1.3_DELIVERY_REPORT.md)：正式 Seed、独立验证与统计诊断。
