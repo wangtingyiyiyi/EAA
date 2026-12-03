@@ -8,11 +8,12 @@
 - M1.3 整个里程碑暂未认定关闭；Data Ready 不自动等于里程碑关闭或授权下一阶段。
 - 协作流程以 [AI 协作协议 V3](engineering/AI_COLLABORATION_PROTOCOL.md)为唯一权威来源。
 - M1.4-02 两项 Node 只读销售工具及测试已由 Main 验收并提交 `da78e78`，Task **DONE**；[验收与提交记录](#m14-02-accepted)保存完整 hash、QA 结论及保留项。M1.4 整体尚未宣告关闭，后续 Task 须单独批准。
-- M1.4-03 已由 Main 验收并提交 `74d5c4c`，Task **DONE**；[当前验收记录](#m14-03-accepted)登记内部 HTTP 入口、测试目录和标准类型检查。R-02 已解决，AT-17/18 继续 NOT VERIFIED。
+- M1.4-03 已由 Main 验收并提交 `74d5c4c`，Task **DONE**；[工程验收记录](#m14-03-accepted)登记内部 HTTP 入口、测试目录和标准类型检查。R-02 已解决。
 - [AGENT-S01-A-01 已验收](#s01-a-01-accepted)，Task **DONE**，工程提交 `fbdb336`。固定十月真实 Agent E2E 的独立 QA 与正式 Evaluator 均通过 EV-01～18。下方 M1.4-02/03 的验收限制与后续计划保留各自时点含义。
 - [S01 Web 问答入口已验收](#s01-web-accepted)。Main 已验收固定十月真实浏览器查询，代码已推送至 `origin/main`（`e86458c`）。
 - [S01-B 相对时间的固定本月用例已验收](milestones/S01_WEB_ACCEPTANCE.md#s01-b-web-accepted)，工程提交 `073beb5` 已推送至 `origin/main`。真实查询为 **¥1,557,228.00、257 笔**，Ledger **V6 r66**，实际扣账 **2M/1T**。
-- [V1 四个必做场景的 Web 交付与验收](milestones/V1_WEB_ACCEPTANCE.md)汇总 S01、S02、S03、S05 的已交付功能和固定真实用例。S05 已由 Main 验收，`25aa10b` 已推送至 `origin/main`。真实用例确认 **+7.27%**，跳过拆解。
+- [V1 四个必做场景的 Web 交付与验收](milestones/V1_WEB_ACCEPTANCE.md)汇总 S01、S02、S03、S05 的已交付功能和真实用例。S05 原增长纠偏用例为 **+7.27%**，工程提交 `25aa10b` 已推送至 `origin/main`。用历史基准验证的[真实下降分支](milestones/V1_WEB_ACCEPTANCE.md#s05-real-decline-accepted)也已验收，降幅 **−15.63%**，同一 Run 执行季度比较和客户拆解，独立 Ledger **r12** 实扣 **3M/2T**。
+- [AT-17 和 AT-18 正式库只读验收](#m14-at17-at18-accepted)均为 **PASS**。M1.4 Goal QA 仍待单独验收。
 - [Web 示例与滚动修复](milestones/V1_WEB_ACCEPTANCE.md#v1-web-examples-and-scroll)均已验收并推送至 `origin/main`。`/example` 共 52 道题，9 道已支持，43 道待支持（`93d8b6f`）。应用外壳固定，滚动限于各页业务内容区（`84d3d6a`）。待支持清单仅供未来能力参考，未列入下一步实施计划。
 
 | 里程碑 | 状态 | 归档及边界 |
@@ -23,7 +24,7 @@
 | M1.1 Monorepo 与本地开发环境 | **已验收、已归档（工程范围）** | [阶段归档](milestones/M1.1_ARCHIVE.md)； pnpm workspace、三应用/共享包、实际依赖安装与锁文件、build/typecheck、Node 5 项测试、pytest 2 项、真实健康链路与浏览器检查均通过；见 [验证记录](testing/M1.1_VERIFICATION.md)。该阶段当时仅预留PostgreSQL/Prisma/DeepSeek；数据库后续交付见M1.2 |
 | M1.2 PostgreSQL / Prisma 数据库基线 V1.0 | **工程阶段已关闭；Engineering READY / Learning Pending** | [阶段归档](milestones/M1.2_ARCHIVE.md)、[实测记录](testing/M1.2_VERIFICATION.md)、[首轮独立审计](testing/M1.2_INDEPENDENT_AUDIT.md)、[最新整改复审](testing/M1.2_REAUDIT.md)；五表Schema、初始Migration、CHECK/部分索引、两库真实迁移/连接、40项数据库检查及完整build/typecheck通过；设计差异与跨行约束责任保留 |
 | M1.3 Seed 数据初始化 | **数据交付已验收 / Data Ready（22/22）** | [验收归档](milestones/M1.3_ARCHIVE.md)、[清单](milestones/M1.3_DELIVERY_CHECKLIST.md)、[复盘](retrospectives/M1.3_RETROSPECTIVE.md)；Main 已接受独立审计与非阻塞风险，E04 已确认；两个 Backlog 已逐项复核，REQ / ENG 仍全 Deferred。个人学习待自评、未验证；M1.4-02 已验收并提交，后续任务未自动授权 |
-| M1.4 销售分析基础与只读工具 | **M1.4-02、M1.4-03、S01-A 已验收，V1 四个必做场景已交付；整体关闭待 Goal QA** | 基础 `ef9b520`；两项 Node 工具 `da78e78`；内部销售 HTTP、独立销售测试目录和类型构建链 `74d5c4c`；真实 Agent S01-A `fbdb336`。见 [M1.4-03 验收](#m14-03-accepted)和 [S01-A 验收](#s01-a-01-accepted)。R-02 已解决。固定 Web 用例、已推送提交和剩余验收范围见 [V1 Web 验收](milestones/V1_WEB_ACCEPTANCE.md)。AT-17/18 保持 NOT VERIFIED。 |
+| M1.4 销售分析基础与只读工具 | **M1.4-02、M1.4-03、S01-A 已验收，V1 四个必做场景已交付；整体关闭待 Goal QA** | 基础 `ef9b520`；两项 Node 工具 `da78e78`；内部销售 HTTP、独立销售测试目录和类型构建链 `74d5c4c`；真实 Agent S01-A `fbdb336`。见 [M1.4-03 验收](#m14-03-accepted)和 [S01-A 验收](#s01-a-01-accepted)。R-02 已解决。真实 Web 用例及 S05 两个已验收分支见 [V1 Web 验收](milestones/V1_WEB_ACCEPTANCE.md)。[AT-17/18 正式库只读验收](#m14-at17-at18-accepted)均 PASS。 |
 
 以下保留M0.3归档时的历史状态；M1.1/M1.2的新增授权与实际运行结果见后文，当前状态以上表为准。
 不推测 M0.3 以外的正式排期或交付日期。M0.2 的规模数字为目标，不是硬性条数验收条件。当前没有数据库、生成数据或产品测试执行记录。
@@ -276,3 +277,15 @@ S01 销售查询、S02 同进度环比、S03 区域销售排名与 S05 华东季
 S05 工程提交 `25aa10b030527b1eca107e6188a21999f71880e2` 已推送至 `origin/main`。华东本季度 **¥987,110.00**，上季度同期 **¥920,195.00**，增加 **¥66,915.00（+7.27%）**，因此跳过拆解。页面、Trace 与独立 Ledger 对应 Run `run_6221132b345944d3b2f20cf50e04a8a9`。Ledger **r7**，本次实际扣账 **2M/1T**，余额 **0M/0T**。[S05 验收证据](milestones/V1_WEB_ACCEPTANCE.md#s05-web-accepted)
 
 S05 下降后的客户及商品拆解已离线验证，真实双工具执行仍待验证。**AT-17/18 保持 NOT VERIFIED。** M1.4 整体关闭仍待 Goal QA。
+
+<a id="m14-at17-at18-accepted"></a>
+## AT-17 和 AT-18 正式库只读验收（2026-12-03）
+
+按 V3 在 `main` 的 `3895c732a8f1602e91104ef173e7442f6513cb83` 执行，用户已确认两项通过。目标为项目本机正式验收库 `127.0.0.1:55432/enterprise_analytics`、`public` schema。非超级用户 `eaa` 在强制只读的 `REPEATABLE READ` 事务中执行核验，单条语句超时 5 秒，事务超时 10 秒。实际消耗 **0M/0T**。
+
+- **AT-17 PASS**。独立 SQL 核算北京时间 `[2024-11-01 00:00, 2026-11-15 20:00)` 内的已支付订单。全局、五区、200 个客户和 50 个商品按各自口径汇总均为 **¥66,785,233.00**。**10,588 单、28,169 条明细**逐单对账无差异，无缺明细订单。[M1.3 独立验证摘要](testing/M1.3_VALIDATION.json)
+- **AT-18 PASS**。实际 Repository 调用覆盖固定十月全局、演示本月五区、全覆盖期客户及华东十月对九月商品四个样本，业务 SELECT 数依次为 **1、2、2、2**。对相同 SQL 和绑定参数分别采集 **7 条** `EXPLAIN (ANALYZE, BUFFERS)`，与业务返回行数逐条一致。另有 12 条事务控制 SQL。执行阶段耗时 **0.212–26.610 ms**，各计划均无共享块读取、脏化、写入或临时块读写。全覆盖客户分组的规划阶段读取了 3 个共享块。窄时间窗使用支付时间索引，全覆盖查询选择顺序扫描和哈希连接，区域限定样本使用区域和订单明细索引。[固定 SELECT 源码](../apps/api/src/sales/repository.ts) · [验收口径](architecture/M1.4_02_SALES_TOOLS_DESIGN_V1.md)
+
+M1.4-02、M1.4-03、S01-A 及原 Web 验收中记录的 `NOT VERIFIED` 保留各自时点原义。S05 历史基准的真实下降分支已另行通过验收。[S05 双工具证据](milestones/V1_WEB_ACCEPTANCE.md#s05-real-decline-accepted) · [V1 产品验收标准](testing/ACCEPTANCE_CRITERIA.md)
+
+M1.4 Goal QA 待单独验收，里程碑仍开放。

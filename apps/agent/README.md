@@ -27,7 +27,7 @@ reservation 转为 uncertain，不自动恢复。
 ## 当前验证边界
 
 [S01-A 冻结规范 V1.0](../../docs/milestones/AGENT_S01_IMPLEMENTATION_SPEC.md)是唯一实现契约。
-阶段 A 的验证使用本地假配置与 Mock。后续阶段完成正式 Ledger 初始化、真实供应商与 Gateway 调用及独立 QA。见 [AGENT-S01-A-01 最终验收](../../docs/milestones/AGENT_S01_A_01_ACCEPTANCE.md)，Task **DONE**，工程提交 `fbdb336`，EV-01～18 全部 PASS。该次工程验收的正式 Ledger 为 V3 r39，可用余额为 0M/0T。AT-17/18 保持 NOT VERIFIED。
+阶段 A 的验证使用本地假配置与 Mock。后续阶段完成正式 Ledger 初始化、真实供应商与 Gateway 调用及独立 QA。见 [AGENT-S01-A-01 最终验收](../../docs/milestones/AGENT_S01_A_01_ACCEPTANCE.md)，Task **DONE**，工程提交 `fbdb336`，EV-01～18 全部 PASS。该次工程验收的正式 Ledger 为 V3 r39，可用余额为 0M/0T。[AT-17/18 正式库只读验收](../../docs/ROADMAP.md#m14-at17-at18-accepted)已于 2026-12-03 通过。
 
 独立 Golden Case 只在 `evaluation/` 下供验收核对，生产 Runtime、Prompt 和 Tool Schema 均不加载预期结果。
 
@@ -77,4 +77,6 @@ Agent 先查比较结果。增长、持平或两期均无已支付订单时，�
 
 日常问答默认启用 S05，使用现有日常问答账本。隔离季度分析时，在 Node、Agent 与 Web 分别设置 `ANALYSIS_S05=0` 和 `VITE_ANALYSIS_S05=0`。固定验收继续使用独立账本。成功的增长、持平或无订单分支用 **2M/1T**，下降分支最多 **3M/2T**。续查前 Agent 检查余额并预留后续模型调用，已执行阶段按实际次数计入。
 
-S05 已通过真实 Web 验收，`25aa10b` 已推送至 `origin/main`。真实页面显示华东本季度 **¥987,110.00**、上季度同期 **¥920,195.00**、增长 **+7.27%**，跳过拆解。同一 Run 对应独立 Ledger **r7**，实扣 **2M/1T**。客户和商品拆解的验证使用离线夹具。[S05 验收与四场景交付状态](../../docs/milestones/V1_WEB_ACCEPTANCE.md#s05-web-accepted)
+S05 已通过真实 Web 验收，`25aa10b` 已推送至 `origin/main`。真实页面显示华东本季度 **¥987,110.00**、上季度同期 **¥920,195.00**、增长 **+7.27%**，跳过拆解。同一 Run 对应独立 Ledger **r7**，实扣 **2M/1T**。[S05 增长纠偏验收](../../docs/milestones/V1_WEB_ACCEPTANCE.md#s05-web-accepted)
+
+S05 真实下降分支也已通过验收。隔离历史基准为北京时间 **2026-02-15 20:00**，真实销售额 **¥849,143.00** 对 **¥1,006,444.00**，下降 **−15.63%**。同一 Run 完成季度比较和客户拆解，独立 Ledger **r12** 实扣 **3M/2T**。商品拆解已有离线验证。[真实下降分支验收](../../docs/milestones/V1_WEB_ACCEPTANCE.md#s05-real-decline-accepted)
