@@ -18,6 +18,8 @@ EVENT_FIELDS = {
     "budget.reserved": {"reservationId", "reservationIds", "kind", "units", "allocationId", "revision"},
     "budget.consumed": {"attemptId", "kind", "allocationId", "revision", "reservationId"},
     "budget.released": {"reservationId", "kind", "reason", "revision"},
+    "budget.outcome": {"attemptId", "kind", "outcome", "revision"},
+    "phase.admitted": {"attemptId"},
     "model.request.started": {"attemptId", "round", "toolChoice", "responseFormat", "tool", "tools", "messages"},
     "model.request.completed": {"attemptId", "responseId", "model", "finishReason", "latencyMs", "usage", "outcome", "ledgerRevision"},
     "model.response.validated": {"attemptId", "responseId", "toolCall", "toolCalls", "finalSalesAnswer", "finalRegionRanking", "finalQuarterAnalysis", "rawFinalContent"},
@@ -32,6 +34,7 @@ EVENT_FIELDS = {
     "answer.validation.completed": {"attemptId", "finalSalesAnswer", "finalRegionRanking", "finalQuarterAnalysis", "checks", "answer"},
     "run.error": {"category", "code", "message"},
     "run.timeout": {"phase", "attemptId", "deadline", "termination", "cleanupMs"},
+    "run.cancelled": {"cleanupMs"},
     "run.completed": {"status", "durationMs", "modelAttempts", "toolAttempts", "requestEvidence", "answerValidation", "evidenceCompleteness"},
 }
 

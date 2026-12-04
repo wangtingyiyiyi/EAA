@@ -1,6 +1,7 @@
 import express from 'express';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { isConversationRequestId, parseAnalysisResponse, parseConversationHistory, V1_DEMO_ACTOR, type AnalysisResponse } from '@eaa/shared';
+import { isConversationRequestId, parseAnalysisResponse, parseConversationHistory, parseStopReceipt,
+  V1_DEMO_ACTOR, type AnalysisResponse } from '@eaa/shared';
 
 export type WebAnalysisOptions = { token: string; origin: string; v1Demo?: boolean; v1Daily?: boolean };
 const demoCookie = 'eaa_v1_demo';
@@ -179,6 +180,34 @@ function registerDailyConversation(app: express.Express, agent: URL, options: We
   }
 
   app.get(path, authorize, (req, res) => relay(req, res));
+  app.post(path + '/turns/:requestId/stop', authorize, async (req, res) => {
+    const { requestId } = req.params;
+    if (!isConversationRequestId(requestId)) {
+      fail(res, 404, 'TURN_NOT_FOUND', '未找到要停止的分析。');
+      return;
+    }
+    console.info(JSON.stringify({ event: 'analysis.stop.received', requestId }));
+    try {
+      const upstream = await fetch(new URL('/internal/analysis/conversation/turns/' + requestId + '/stop', agent), {
+        method: 'POST', redirect: 'error', signal: AbortSignal.timeout(3000),
+        headers: { Authorization: `Bearer ${options.token}`, 'X-EAA-Demo-Actor': V1_DEMO_ACTOR },
+      });
+      const body: unknown = await upstream.json();
+      const receipt = parseStopReceipt(body);
+      if (receipt?.requestId === requestId && upstream.status === (receipt.status === 'stopping' ? 202 : 200)) {
+        res.status(upstream.status).json(receipt);
+        return;
+      }
+      const error = parseAnalysisResponse(body);
+      if (error?.status === 'error' && upstream.status >= 400) {
+        res.status(upstream.status).json(error);
+        return;
+      }
+    } catch {
+      // An acknowledgement may have been lost. The browser can still read the run state.
+    }
+    fail(res, 503, 'CONVERSATION_UNAVAILABLE', '暂时无法确认停止请求，请查看分析状态。');
+  });
   app.post(path + '/turns', authorize, (req, res, next) => {
     if (!req.is('application/json')) {
       fail(res, 415, 'INVALID_QUESTION', '请使用 JSON 提交问题。');

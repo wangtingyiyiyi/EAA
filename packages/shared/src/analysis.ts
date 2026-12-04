@@ -69,11 +69,57 @@ function timestamp(value: unknown): value is string {
     && Number.isFinite(Date.parse(value));
 }
 
-export type ConversationTurn = { requestId: string; question: string; response: AnalysisResponse | null };
+const executionPhases = ['understand', 'query_sales', 'rank_regions', 'compare_quarter',
+  'decide_breakdown', 'breakdown', 'answer'] as const;
+const executionStates = ['running', 'stopping', 'completed', 'cancelled', 'failed'] as const;
+const executionStepStates = ['running', 'succeeded', 'failed', 'cancelled'] as const;
+export type ExecutionPhase = (typeof executionPhases)[number];
+export type ConversationExecution = {
+  runId: string;
+  state: (typeof executionStates)[number];
+  steps: { sequence: number; phase: ExecutionPhase; state: (typeof executionStepStates)[number]; durationMs?: number }[];
+};
+export type ConversationTurn = {
+  requestId: string; question: string; response: AnalysisResponse | null; execution?: ConversationExecution;
+};
 export type ConversationHistory = { turns: ConversationTurn[] };
+export type StopReceipt = { status: 'stopping' | 'settled'; requestId: string };
 
 export function isConversationRequestId(value: unknown): value is string {
   return typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value);
+}
+
+export function parseStopReceipt(value: unknown): StopReceipt | null {
+  if (!record(value) || (value.status !== 'stopping' && value.status !== 'settled') ||
+      !isConversationRequestId(value.requestId)) return null;
+  return { status: value.status, requestId: value.requestId };
+}
+
+function parseExecution(value: unknown, response: AnalysisResponse | null): ConversationExecution | null {
+  if (!record(value) || typeof value.runId !== 'string' || !runIdPattern.test(value.runId) ||
+      !Array.isArray(value.steps) || value.steps.length > 5) return null;
+  const state = executionStates.find(candidate => candidate === value.state);
+  if (!state) return null;
+  if (response) {
+    const terminal = response.status === 'completed' ? 'completed'
+      : response.error.code === 'ANALYSIS_CANCELLED' ? 'cancelled' : 'failed';
+    if (state !== terminal || value.runId !== response.runId) return null;
+  } else if (state !== 'running' && state !== 'stopping') {
+    return null;
+  }
+  const steps: ConversationExecution['steps'] = [];
+  for (const step of value.steps) {
+    if (!record(step) || typeof step.sequence !== 'number' || !Number.isSafeInteger(step.sequence) ||
+        step.sequence <= (steps.at(-1)?.sequence ?? 0)) return null;
+    const phase = executionPhases.find(candidate => candidate === step.phase);
+    const stepState = executionStepStates.find(candidate => candidate === step.state);
+    const duration = step.durationMs;
+    if (!phase || !stepState || (response && stepState === 'running') ||
+        (duration !== undefined && (typeof duration !== 'number' || !Number.isSafeInteger(duration) || duration < 0))) return null;
+    steps.push({ sequence: step.sequence, phase, state: stepState,
+      ...(duration === undefined ? {} : { durationMs: duration }) });
+  }
+  return { runId: value.runId, state, steps };
 }
 
 export function parseConversationHistory(value: unknown): ConversationHistory | null {
@@ -85,8 +131,11 @@ export function parseConversationHistory(value: unknown): ConversationHistory | 
         typeof turn.question !== 'string' || !turn.question.trim() || [...turn.question].length > 1000) return null;
     const response = turn.response === null ? null : parseAnalysisResponse(turn.response);
     if (turn.response !== null && !response) return null;
+    const execution = turn.execution === undefined ? undefined : parseExecution(turn.execution, response);
+    if (execution === null) return null;
     ids.add(turn.requestId);
-    turns.push({ requestId: turn.requestId, question: turn.question, response });
+    turns.push({ requestId: turn.requestId, question: turn.question, response,
+      ...(execution === undefined ? {} : { execution }) });
   }
   return { turns };
 }

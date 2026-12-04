@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { parseAnalysisResponse, SALES_DEMO_AS_OF, type AnalysisResponse } from '@eaa/shared';
+import { parseAnalysisResponse, SALES_DEMO_AS_OF, type AnalysisResponse, type ConversationExecution } from '@eaa/shared';
 import type { TextAreaRef } from 'antd/es/input/TextArea';
 import { HealthCheck } from './HealthCheck';
 import { questionExamples, showQuarterExamples, showRegionRankingExamples } from './questionExamples';
@@ -26,7 +26,7 @@ const examples = acceptance
   ? [acceptanceMode === '1' ? fixedExample : currentExample]
   : [currentExample, v1Demo || v1Daily ? comparisonExample : previousExample, ...rankingExamples, ...quarterExamples];
 type Success = Extract<AnalysisResponse, { status: 'completed' }>;
-type Turn = { question: string; response: AnalysisResponse };
+type Turn = { question: string; response: AnalysisResponse; execution?: ConversationExecution };
 
 const dateTime = new Intl.DateTimeFormat('zh-CN', {
   timeZone: 'Asia/Shanghai', dateStyle: 'short', timeStyle: 'short', hourCycle: 'h23',
@@ -151,6 +151,23 @@ function resultEvents(response: Success): ExecutionEvent[] {
   }));
 }
 
+const executionLabels: Record<ConversationExecution['steps'][number]['phase'], string> = {
+  understand: '理解问题并选择工具',
+  query_sales: '查询销售数据',
+  rank_regions: '查询区域销售排名',
+  compare_quarter: '核实华东季度销售变化',
+  decide_breakdown: '依据比较结果选择拆解维度',
+  breakdown: '查询负向金额贡献',
+  answer: '生成并校验回答',
+};
+
+function liveEvents(execution: ConversationExecution): ExecutionEvent[] {
+  return execution.steps.map(step => ({
+    id: `${execution.runId}-${step.sequence}`,
+    label: executionLabels[step.phase], status: step.state, durationMs: step.durationMs,
+  }));
+}
+
 export function App() {
   const [question, setQuestion] = useState('');
   const [legacyPending, setPending] = useState<string | null>(null);
@@ -160,7 +177,9 @@ export function App() {
   const requestInFlight = useRef(false);
   const demoSession = useRef(false);
   const daily = useDailyConversation(v1Daily);
-  const turns = v1Daily ? daily.turns.flatMap(turn => turn.response ? [{ question: turn.question, response: turn.response }] : []) : legacyTurns;
+  const turns: Turn[] = v1Daily ? daily.turns.flatMap(turn => turn.response
+    ? [{ question: turn.question, response: turn.response, ...(turn.execution ? { execution: turn.execution } : {}) }]
+    : []) : legacyTurns;
   const pending = v1Daily ? daily.pending : legacyPending;
   useEffect(() => {
     if (v1Daily && daily.loaded) setSelected(daily.latestRunId);
@@ -203,16 +222,21 @@ export function App() {
     }
   }
 
-  const messages: ConversationMessage[] = turns.flatMap(({ question: prompt, response }, index) => [
+  const messages: ConversationMessage[] = turns.flatMap(({ question: prompt, response, execution }, index) => [
     { id: `question-${index}`, role: 'user' as const, content: prompt },
     response.status === 'completed'
-      ? { id: `answer-${response.runId}`, role: 'assistant' as const, content: response.answer, resultId: response.runId }
+      ? { id: `answer-${response.runId}`, role: 'assistant' as const, content: response.answer, resultId: response.runId,
+        events: v1Daily ? execution ? liveEvents(execution) : resultEvents(response) : undefined }
       : { id: `feedback-${index}`, role: 'assistant' as const, content: response.error.message,
-        tone: response.error.code === 'CLARIFY_MONTH' ? 'default' as const : 'error' as const },
+        events: execution ? liveEvents(execution) : undefined,
+        tone: ['CLARIFY_MONTH', 'ANALYSIS_CANCELLED'].includes(response.error.code) ? 'default' as const : 'error' as const },
   ]);
   if (pending) messages.push(
     { id: 'pending-question', role: 'user', content: pending },
-    { id: 'pending-answer', role: 'assistant', content: v1Daily ? '正在分析，刷新页面可恢复进度…' : '正在等待 Agent 返回真实分析结果…', tone: 'waiting' },
+    { id: 'pending-answer', role: 'assistant',
+      content: v1Daily ? (daily.stopping ? '正在停止分析…' : '正在分析，刷新页面可恢复进度…') : '正在等待 Agent 返回真实分析结果…',
+      tone: 'waiting', events: daily.execution ? liveEvents(daily.execution) : undefined,
+      onStop: daily.execution ? () => void daily.stop() : undefined, stopping: daily.stopping },
   );
 
   return <AppShell analysisOpen={Boolean(current)} mode={current?.response.status === 'completed' ? current.response.mode : null}>
@@ -226,14 +250,23 @@ export function App() {
           {v1Daily && daily.notice && <p className="context-banner" role="alert">{daily.notice}</p>}
           {v1Daily && !daily.loaded ? (daily.notice ? null : <p role="status">正在恢复当前会话…</p>) : turns.length === 0 && !pending
             ? <WelcomeScreen prompts={examples} onSelect={prompt => { setQuestion(prompt); input.current?.focus(); }} />
-            : <MessageList messages={messages} selectedResultId={selected} onSelectResult={setSelected} />}
-          <details className="diagnostics"><summary>服务诊断</summary><HealthCheck /></details>
+          : <MessageList messages={messages} selectedResultId={selected} onSelectResult={setSelected}
+            eventSummaryLabel={demo ? '个模拟运行事件' : undefined} />}
+          <details className="diagnostics">
+            <summary>服务诊断</summary>
+            {v1Daily && daily.stopClick && <p>
+              停止按钮点击 · <time dateTime={daily.stopClick.clickedAt}>{daily.stopClick.clickedAt}</time>
+              {' · Run ID '}<code>{daily.stopClick.runId}</code>
+            </p>}
+            <HealthCheck />
+          </details>
         </div>
         <MessageComposer inputRef={input} value={question} busy={pending !== null || (v1Daily && (!daily.loaded || daily.needsRecovery))} onChange={setQuestion} onSubmit={() => void submit()} />
       </section>
       {current?.response.status === 'completed' && <AnalysisPanel title="经营分析结果" question={current.question}
         badge={current.response.mode === 'mock' ? '模拟数据' : '可信结果'} blocks={resultBlocks(current.response)}
-        events={resultEvents(current.response)} eventSummaryLabel={current.response.mode === 'mock' ? '个模拟运行事件' : undefined}
+        events={v1Daily ? [] : resultEvents(current.response)}
+        eventSummaryLabel={current.response.mode === 'mock' ? '个模拟运行事件' : undefined}
         onClose={() => setSelected(null)} />}
     </div>
   </AppShell>;

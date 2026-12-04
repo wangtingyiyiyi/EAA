@@ -17,7 +17,7 @@ def test_claim_is_exclusive_and_replay_preserves_stored_result(tmp_path):
     started, release = Event(), Event()
     result = analysis_error("BUDGET_EXHAUSTED")
 
-    def run(_):
+    def run(_, _execution):
         started.set()
         assert release.wait(3)
         return result

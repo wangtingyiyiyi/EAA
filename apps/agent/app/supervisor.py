@@ -13,6 +13,7 @@ from typing import Any
 from .budget import (BudgetError, BudgetLedger, QA_EV18_ALLOCATION, RERUN_ALLOCATION,
                      V1_WEB_ALLOCATIONS, WEB_ACCEPTANCE_CASES, WEB_ACCEPTANCE_POLICIES, WEB_V1_DAILY_ALLOCATION,
                      WEB_V1_DEMO_ACTOR)
+from .live_execution import LiveExecution, StopRequested
 from .observability import TraceError, TraceWriter
 
 
@@ -103,7 +104,8 @@ class Supervisor:
         self.cleanup_timeout = cleanup_timeout
         self.clock = clock
 
-    def _bounded_call(self, function, *args, deadline: float, **kwargs):
+    def _bounded_call(self, function, *args, deadline: float, stop=None,
+                      unsettled_control: bool = False, **kwargs):
         """Bound a potentially blocking local control operation.
 
         The helper is deliberately a daemon thread, not a new worker process. If a
@@ -119,9 +121,17 @@ class Supervisor:
             except BaseException as error:  # hand the safe control error to parent
                 failure.append(error)
 
+        if stop is not None and stop.is_set():
+            raise StopRequested()
         thread = threading.Thread(target=invoke, name="agent-control-op", daemon=True)
         thread.start()
-        thread.join(max(0.0, deadline - self.clock()))
+        if stop is None:
+            thread.join(max(0.0, deadline - self.clock()))
+        else:
+            while thread.is_alive() and self.clock() < deadline:
+                if stop.is_set():
+                    raise StopRequested(unsettled_control=unsettled_control)
+                thread.join(min(0.02, max(0.0, deadline - self.clock())))
         if thread.is_alive():
             raise ControlTimeout("Control operation deadline exceeded")
         if failure:
@@ -214,7 +224,8 @@ class Supervisor:
                                  int((self.clock() - started) * 1000), cleanup_ms)
 
     def execute_controlled(self, entry: str, payload: dict[str, Any], *, ledger: BudgetLedger,
-                           trace: TraceWriter, allocation_id: str, run_id: str | None = None) -> SupervisedOutcome:
+                           trace: TraceWriter, allocation_id: str, run_id: str | None = None,
+                           execution: LiveExecution | None = None) -> SupervisedOutcome:
         """Run the local Worker protocol with parent-owned budget and Trace evidence.
 
         This is the Stage-A fake-boundary seam. The Worker never receives Ledger/Trace paths.
@@ -283,22 +294,34 @@ class Supervisor:
         error_code: str | None = None
         active_deadline: float | None = None
         requires_breakdown = False
+        admitted: dict[str, str] = {}
+        settled: set[str] = set()
+        unsettled_control = False
+        cleanup_ms = 0
 
         def safe_trace(event: str, phase: str, data: dict[str, Any]) -> None:
-            self._bounded_call(trace.write, event, phase, data, deadline=min(deadline, self.clock() + 1.0))
+            sequence = self._bounded_call(trace.write, event, phase, data,
+                                          deadline=min(deadline, self.clock() + 1.0))
+            attempt = data.get("attemptId")
+            if (execution is not None and isinstance(attempt, str)
+                    and admitted.get(attempt) == phase):
+                execution.record(sequence, event, data)
 
-        def control_call(function, *args, **kwargs):
+        def control_call(function, *args, interruptible: bool = True, **kwargs):
             operation_deadline = kwargs.pop("deadline", None)
-            control_deadline = min(deadline, active_deadline or operation_deadline or deadline)
+            control_deadline = min(deadline, active_deadline or deadline, operation_deadline or deadline)
             def operation():
                 return function(*args, **({"deadline": operation_deadline} if operation_deadline is not None else {}), **kwargs)
-            return self._bounded_call(operation, deadline=control_deadline)
+            return self._bounded_call(operation, deadline=control_deadline,
+                                      stop=execution.stopping if execution and interruptible else None,
+                                      unsettled_control=True)
 
         def send_control(message: dict[str, Any], phase_deadline: float) -> None:
             self._bounded_call(parent.send, message, deadline=min(deadline, phase_deadline))
 
         def recv_control(phase_deadline: float) -> dict[str, Any]:
-            return self._bounded_call(parent.recv, deadline=min(deadline, phase_deadline))
+            return self._bounded_call(parent.recv, deadline=min(deadline, phase_deadline),
+                                      stop=execution.stopping if execution else None)
 
         try:
             safe_trace("run.started", "initialized", {
@@ -307,6 +330,8 @@ class Supervisor:
                 **({"actorId": WEB_V1_DEMO_ACTOR} if is_v1_web else {}),
             })
             while self.clock() < deadline:
+                if execution is not None:
+                    execution.check_stop()
                 effective = min(deadline, active_deadline or deadline)
                 if self.clock() >= effective:
                     error_code = "DEADLINE_EXCEEDED"; break
@@ -316,6 +341,8 @@ class Supervisor:
                     continue
                 try:
                     message = recv_control(effective)
+                    if execution is not None:
+                        execution.check_stop()
                     if self.clock() >= effective:
                         error_code = "DEADLINE_EXCEEDED"; break
                 except EOFError:
@@ -393,8 +420,20 @@ class Supervisor:
                     # before issuing the one-shot phase grant.
                     if self.clock() >= deadline or self.clock() >= active_deadline:
                         error_code = "DEADLINE_EXCEEDED"; break
-                    send_control({"type": "phase.granted", "runId": run_id, "attemptId": attempt_id,
-                                  "phaseDeadline": active_deadline, "runDeadline": deadline}, active_deadline)
+                    grant = {"type": "phase.granted", "runId": run_id, "attemptId": attempt_id,
+                             "phaseDeadline": active_deadline, "runDeadline": deadline}
+                    if execution is None:
+                        send_control(grant, active_deadline)
+                    else:
+                        def dispatch_grant():
+                            # This is the admission boundary shared with request_stop.
+                            execution.check_stop()
+                            if self.clock() >= active_deadline:
+                                raise ControlTimeout("Phase grant deadline exceeded")
+                            parent.send(grant)
+                        self._bounded_call(dispatch_grant, deadline=active_deadline, stop=execution.stopping)
+                        admitted[attempt_id] = phase
+                        safe_trace("phase.admitted", phase, {"attemptId": attempt_id})
                 elif message["type"] == "phase.result":
                     attempt_id = message.get("attemptId")
                     if attempt_id not in consumed:
@@ -402,6 +441,7 @@ class Supervisor:
                     outcome = message.get("outcome", "succeeded")
                     try:
                         revision = control_call(ledger.update_outcome, attempt_id, outcome, effective)
+                        settled.add(attempt_id)
                         event_name = f"{consumed[attempt_id]}.request.completed" if consumed[attempt_id] == "model" else "tool.execution.completed"
                         pending = pending_completed.pop(attempt_id, None)
                         data = dict(pending[2]) if pending else {"attemptId": attempt_id}
@@ -449,25 +489,59 @@ class Supervisor:
                     break
             else:
                 error_code = "DEADLINE_EXCEEDED"
+        except StopRequested as stop:
+            unsettled_control = stop.unsettled_control
+            error_code = "CONTROL_FAILED" if unsettled_control else "ANALYSIS_CANCELLED"
         except (BudgetError, TraceError, ControlTimeout, OSError):
             error_code = "CONTROL_FAILED"
         finally:
+            cleanup_started = self.clock()
             if process.is_alive(): process.terminate()
             process.join(timeout=self.cleanup_timeout)
             if process.is_alive(): process.kill(); process.join(timeout=self.cleanup_timeout)
             parent.close()
-            if reservations:
+            cleanup_ms = int((self.clock() - cleanup_started) * 1000)
+            if execution is not None:
+                stopped = execution.seal()
+                if process.is_alive() or unsettled_control:
+                    execution.blocked = True
+                    error_code = "CONTROL_FAILED"
+                elif stopped and error_code is None:
+                    error_code = "ANALYSIS_CANCELLED"
+            if error_code == "ANALYSIS_CANCELLED":
+                result = None
+                try:
+                    cleanup_deadline = min(deadline, self.clock() + self.cleanup_timeout)
+                    for attempt_id, kind in consumed.items():
+                        if attempt_id in settled:
+                            continue
+                        revision = self._bounded_call(ledger.update_outcome, attempt_id, "unknown",
+                                                      cleanup_deadline, deadline=cleanup_deadline)
+                        safe_trace("budget.outcome", "finished", {"attemptId": attempt_id, "kind": kind,
+                                   "outcome": "unknown", "revision": revision})
+                    if reservations:
+                        revision = self._bounded_call(ledger.release, set(reservations), cleanup_deadline,
+                                                      deadline=cleanup_deadline)
+                        for reservation_id, kind in reservations.items():
+                            safe_trace("budget.released", "finished", {"reservationId": reservation_id,
+                                       "kind": kind, "reason": "cancelled_before_admission", "revision": revision})
+                        reservations.clear()
+                    safe_trace("run.cancelled", "finished", {"cleanupMs": cleanup_ms})
+                except (BudgetError, TraceError, ControlTimeout, OSError):
+                    error_code = "CONTROL_FAILED"
+                    execution.blocked = True
+            if reservations and not (execution and execution.blocked):
                 try:
                     cleanup_deadline = min(deadline, self.clock() + self.cleanup_timeout)
                     revision = control_call(ledger.mark_uncertain, run_id, "worker_or_control_failure",
-                                            deadline=cleanup_deadline)
+                                            deadline=cleanup_deadline, interruptible=False)
                     for reservation_id, kind in reservations.items():
                         safe_trace("budget.released", "finished", {"reservationId": reservation_id,
                                                                       "kind": kind,
                                                                       "reason": "uncertain", "revision": revision})
                 except Exception:
                     error_code = error_code or "LEDGER_FAILED"
-        if error_code:
+        if error_code and error_code != "ANALYSIS_CANCELLED":
             try:
                 if error_code == "DEADLINE_EXCEEDED":
                     safe_trace("run.timeout", "finished", {"phase": "control", "attemptId": None,
@@ -502,7 +576,7 @@ class Supervisor:
         if result is not None and self.clock() >= deadline:
             result, error_code = None, "DEADLINE_EXCEEDED"
         return SupervisedOutcome(run_id, result, error_code,
-                                 int((self.clock()-started)*1000), 0)
+                                 int((self.clock()-started)*1000), cleanup_ms)
 
 
 class WorkerAdmission:

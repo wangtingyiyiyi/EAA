@@ -57,6 +57,8 @@ S01-B 固定「本月」用例已通过真实 Web 验收并提交（`073beb5`）
 
 `node scripts/demo-web-analysis.mjs --verify-daily` 验证浏览器刷新、重复递交、续问、耗尽、两种入口的隔离及各 Run 的扣账。日常真实启用需另行授权，配置 `ANALYSIS_V1_DAILY=1`、`VITE_ANALYSIS_V1_DAILY=1` 和独立的 `web_v1_daily` 账本。日常会话存放在该账本对应的受限任务目录。一次性真实验收继续使用原来的专用启动门禁和账本。
 
+日常问答在对话中按 Run 显示已落盘的执行阶段。点击「停止分析」后，Node 通过原会话鉴权将停止请求转给 Agent，Supervisor 停止后续准入并回收本地 Worker。已消费额度保留，可确认从未准入的未消费预留会释放。刷新可恢复已保存的终态。用 `node scripts/demo-web-analysis.mjs --verify-live` 在临时账本中验证运行阶段、主动停止、刷新与扣账。
+
 运行 `node scripts/demo-web-analysis.mjs --verify-examples` 可逐题验证 `/example` 中已支持的 9 道题，浏览器通过日常问答入口使用 Mock 和临时 Ledger。其余 43 道题标为待支持，供未来能力规划参考。[Web 验收记录](../../docs/milestones/V1_WEB_ACCEPTANCE.md#v1-web-examples-and-scroll)
 
 ## S03 区域销售排名

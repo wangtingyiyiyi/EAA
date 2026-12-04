@@ -8,13 +8,14 @@ import { browserCache, ready, root, start, stopAll } from './lib.mjs';
 
 const action = process.argv[2];
 const v1 = action === '--v1' || action === '--verify-v1';
+const verifyLiveMode = action === '--verify-live';
 const verifyExamples = action === '--verify-examples';
-const s05 = verifyExamples || action === '--s05' || action === '--verify-s05';
+const s05 = verifyLiveMode || verifyExamples || action === '--s05' || action === '--verify-s05';
 const s03 = s05 || action === '--s03' || action === '--verify-s03';
 const daily = s03 || action === '--daily' || action === '--verify-daily';
-const verify = verifyExamples || action === '--verify' || action === '--verify-v1' || action === '--verify-daily' || action === '--verify-s03' || action === '--verify-s05';
+const verify = verifyLiveMode || verifyExamples || action === '--verify' || action === '--verify-v1' || action === '--verify-daily' || action === '--verify-s03' || action === '--verify-s05';
 if (process.argv.length > 3 || (action && !v1 && !daily && !verify)) {
-  throw new Error('Usage: node scripts/demo-web-analysis.mjs [--verify | --v1 | --verify-v1 | --daily | --verify-daily | --s03 | --verify-s03 | --s05 | --verify-s05 | --verify-examples]');
+  throw new Error('Usage: node scripts/demo-web-analysis.mjs [--verify | --v1 | --verify-v1 | --daily | --verify-daily | --s03 | --verify-s03 | --s05 | --verify-s05 | --verify-examples | --verify-live]');
 }
 const webPort = process.env.EAA_DEMO_WEB_PORT ?? '5174';
 const apiPort = process.env.EAA_DEMO_API_PORT ?? '3011';
@@ -53,7 +54,7 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
   });
 }
 
-async function launch(scenario, rankingCase = 'ties', quarterCase = 'increased') {
+async function launch(scenario, rankingCase = 'ties', quarterCase = 'increased', pauseStage = '') {
   const ranking = daily ? execFileSync(path.join(root, 'apps/api/node_modules/.bin/tsx'),
     ['tests/sales/s03-fixture.ts', rankingCase], { cwd: path.join(root, 'apps/api'), env: childEnv, encoding: 'utf8' }) : '';
   const quarter = s05 ? execFileSync(path.join(root, 'apps/api/node_modules/.bin/tsx'),
@@ -63,7 +64,8 @@ async function launch(scenario, rankingCase = 'ties', quarterCase = 'increased')
     ['-m', 'tests.web_demo', '--port', agentPort, '--runtime', directory, '--scenario', scenario,
       ...(daily ? ['--daily', '--delay', verify && !s03 ? '2' : '0'] : v1 ? ['--v1'] : verify ? [] : ['--interactive']),
       ...(verifyExamples ? ['--examples'] : [])],
-    { ...childEnv, AGENT_WEB_RUN_TOKEN: token, EAA_WEB_FIXTURE_RANKING: ranking, EAA_WEB_FIXTURE_S05: quarter }, path.join(root, 'apps/agent'));
+    { ...childEnv, AGENT_WEB_RUN_TOKEN: token, EAA_WEB_FIXTURE_RANKING: ranking, EAA_WEB_FIXTURE_S05: quarter,
+      EAA_WEB_FIXTURE_PAUSE_STAGE: pauseStage }, path.join(root, 'apps/agent'));
   const api = start('pnpm', ['--filter', '@eaa/api', 'exec', 'tsx', 'src/index.ts'], {
     ...childEnv, API_PORT: apiPort, AGENT_BASE_URL: agentUrl, AGENT_WEB_RUN_TOKEN: token, ANALYSIS_WEB_ORIGIN: origin, ANALYSIS_V1_DEMO: v1 ? '1' : '0', ANALYSIS_V1_DAILY: daily ? '1' : '0',
   });
@@ -520,6 +522,142 @@ async function verifyDaily() {
   }
 }
 
+
+async function verifyLive() {
+  const endpoint = origin + '/api/v1/conversation';
+  const s01 = '这个月卖了多少？';
+  const s05Question = '分析华东地区本季度销售额下降的原因';
+  const screenshot = async (page, name) => {
+    if (process.env.EAA_LIVE_SCREENSHOTS) {
+      await page.screenshot({ path: path.join(process.env.EAA_LIVE_SCREENSHOTS, name + '.png') });
+    }
+  };
+  async function submit(page, question) {
+    await page.getByLabel('输入问题').fill(question);
+    const sent = page.waitForRequest(request => request.url() === endpoint + '/turns' && request.method() === 'POST');
+    await page.getByRole('button', { name: '发送', exact: true }).click();
+    return (await sent).postDataJSON();
+  }
+  async function turnFor(page, requestId) {
+    const response = await page.request.get(endpoint);
+    assert.equal(response.status(), 200);
+    const turn = (await response.json()).turns.find(item => item.requestId === requestId);
+    assert.ok(turn);
+    return turn;
+  }
+  const runTrace = runId => readFileSync(path.join(directory, 'traces', runId + '.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+  for (const fixture of [
+    { pause: 'model', phase: 'understand', label: '理解问题并选择工具', kinds: ['model'] },
+    { pause: 'tool', phase: 'query_sales', label: '查询销售数据', kinds: ['model', 'tool'] },
+  ]) {
+    await launch('success', 'ties', 'increased', fixture.pause);
+    const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
+    try {
+      await page.goto(origin);
+      const { requestId } = await submit(page, s01);
+      const dialogue = page.getByRole('region', { name: '问题与对话记录' });
+      const stop = page.getByRole('button', { name: '停止分析' });
+      const liveStep = dialogue.locator('.execution-step--running').filter({ hasText: fixture.label });
+      await liveStep.waitFor();
+      const running = await turnFor(page, requestId);
+      assert.equal(running.response, null);
+      assert.equal(running.execution.steps.at(-1).phase, fixture.phase);
+      assert.ok(running.execution.steps.every(step =>
+        Object.keys(step).every(key => ['phase', 'sequence', 'state', 'durationMs'].includes(key))));
+      const url = endpoint + '/turns/' + requestId + '/stop';
+      if (fixture.pause === 'tool') {
+        assert.equal((await fetch(url, { method: 'POST', headers: { Origin: origin } })).status, 403);
+        const unknown = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+        const missing = await page.request.post(endpoint + '/turns/' + unknown + '/stop', { headers: { Origin: origin } });
+        assert.equal(missing.status(), 404);
+        const restored = page.waitForResponse(r => r.url() === endpoint && r.request().method() === 'GET');
+        await page.reload();
+        assert.equal((await restored).status(), 200);
+        await liveStep.waitFor();
+        assert.equal((await turnFor(page, requestId)).execution.runId, running.execution.runId);
+        await screenshot(page, 'v1-running-tool');
+      }
+      const receipt = page.waitForResponse(response => response.url() === url);
+      const clickLog = page.waitForEvent('console', {
+        predicate: message => message.type() === 'info' && message.text().startsWith('analysis.stop.clicked'),
+      });
+      await stop.click();
+      assert.equal((await receipt).status(), 202);
+      const browserClick = await (await clickLog).args()[1].jsonValue();
+      assert.equal(browserClick.runId, running.execution.runId);
+      assert.equal(browserClick.requestId, requestId);
+      assert.ok(Number.isFinite(Date.parse(browserClick.clickedAt)));
+      await dialogue.getByText('分析已停止。', { exact: true }).waitFor();
+      const stopped = await turnFor(page, requestId);
+      assert.equal(stopped.response.error.code, 'ANALYSIS_CANCELLED');
+      assert.equal(stopped.execution.state, 'cancelled');
+      assert.equal(stopped.execution.runId, running.execution.runId);
+      assert.equal(stopped.execution.steps.at(-1).state, 'cancelled');
+      const ledger = readLedger();
+      assert.deepEqual(ledger.consumedAttempts.map(a => a.kind), fixture.kinds);
+      assert.ok(ledger.consumedAttempts.every(a => a.runId === stopped.execution.runId));
+      assert.deepEqual(ledger.reservations, []);
+      assert.deepEqual(ledger.uncertainReservations, []);
+      const trace = runTrace(stopped.execution.runId);
+      assert.equal(trace.at(-1).event, 'run.cancelled');
+      assert.ok(trace.at(-1).data.cleanupMs < 1000);
+      assert.equal(trace.filter(r => r.event === 'phase.admitted').length, fixture.kinds.length);
+      assert.equal(trace.filter(r => r.event === 'tool.execution.started').length, fixture.pause === 'tool' ? 1 : 0);
+      assert.ok(!trace.some(r => r.event === 'run.completed'));
+      const repeated = await page.request.post(url, { headers: { Origin: origin } });
+      assert.deepEqual(await repeated.json(), { status: 'settled', requestId });
+      await page.reload();
+      await dialogue.getByText('分析已停止。', { exact: true }).waitFor();
+      const diagnostics = dialogue.locator('details.diagnostics');
+      await diagnostics.getByText('服务诊断', { exact: true }).click();
+      await diagnostics.getByText('停止按钮点击', { exact: false }).waitFor();
+      await diagnostics.getByText(running.execution.runId, { exact: true }).waitFor();
+      await diagnostics.getByText('服务诊断', { exact: true }).click();
+      assert.deepEqual((await turnFor(page, requestId)).execution, stopped.execution);
+      assert.deepEqual(readLedger(), ledger);
+      if (fixture.pause === 'tool') {
+        await screenshot(page, 'v1-stopped-tool');
+        const next = await submit(page, s01);
+        await page.getByRole('region', { name: '分析结果' }).getByText('¥1,557,228.00', { exact: true }).waitFor();
+        const restoredRun = await turnFor(page, next.requestId);
+        assert.notEqual(restoredRun.response.runId, stopped.execution.runId);
+        assert.deepEqual(readLedger().consumedAttempts.filter(a => a.runId === restoredRun.response.runId).map(a => a.kind),
+          ['model', 'tool', 'model']);
+      }
+      console.log('PASS live stop in ' + fixture.pause + ', phase projection, terminal, charge, refresh and repeat stop');
+    } finally {
+      await page.close();
+      await stopAll();
+      clearFixture();
+    }
+  }
+
+  await launch('success', 'ties', 'customer', 'breakdown');
+  const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
+  try {
+    await page.goto(origin);
+    const { requestId } = await submit(page, s05Question);
+    const dialogue = page.getByRole('region', { name: '问题与对话记录' });
+    await dialogue.locator('.execution-step--running').filter({ hasText: '查询负向金额贡献' }).waitFor();
+    assert.deepEqual((await turnFor(page, requestId)).execution.steps.map(step => step.phase),
+      ['understand', 'compare_quarter', 'decide_breakdown', 'breakdown']);
+    const panel = page.getByRole('region', { name: '分析结果' });
+    await panel.getByText('客户负向金额贡献', { exact: true }).waitFor();
+    const completed = await turnFor(page, requestId);
+    assert.deepEqual(completed.execution.steps.map(step => step.phase),
+      ['understand', 'compare_quarter', 'decide_breakdown', 'breakdown', 'answer']);
+    assert.equal(completed.execution.state, 'completed');
+    assert.deepEqual(readLedger().consumedAttempts.map(a => a.kind), ['model', 'tool', 'model', 'tool', 'model']);
+    await dialogue.getByText('执行记录', { exact: true }).click();
+    await screenshot(page, 'v1-s05-stages');
+    console.log('PASS live S05 shows the observed second tool and consumes exactly 3M/2T');
+  } finally {
+    await page.close();
+    await stopAll();
+    clearFixture();
+  }
+}
+
 async function verifyS03() {
   const question = '本月哪个区域销售额最低？';
   const cases = [
@@ -714,14 +852,15 @@ try {
       executablePath: process.env.EAA_CHROMIUM_PATH || undefined,
       env: childEnv,
     });
-    if (verifyExamples) await verifyQuestionExamples();
+    if (verifyLiveMode) await verifyLive();
+    else if (verifyExamples) await verifyQuestionExamples();
     else if (s05) await verifyS05();
     else if (s03) await verifyS03();
     else if (daily) await verifyDaily();
     else if (v1) await verifyV1();
     else for (const testCase of acceptanceCases) await verifyScenario(testCase);
   } else {
-    const { exited } = await launch('success', 'ties', process.env.EAA_S05_DEMO_CASE ?? 'increased');
+    const { exited } = await launch('success', 'ties', process.env.EAA_S05_DEMO_CASE ?? 'increased', process.env.EAA_DEMO_PAUSE_STAGE ?? '');
     const description = s05 ? 'East China quarter analysis and 9M/5T of mock budget' :
       s03 ? 'regional ranking and 6M/3T of mock budget' :
       daily ? 'daily conversation and 6M/3T of mock budget' :

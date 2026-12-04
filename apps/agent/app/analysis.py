@@ -11,6 +11,7 @@ from .budget import (
 from .config import ConfigError, TrustedConfig, load_config
 from .contracts import ContractError, strict_json_loads
 from .execution import run_controlled
+from .live_execution import LiveExecution
 from .ranking import ranking_summary
 from .tools import parse_timestamp
 
@@ -24,6 +25,9 @@ _ERRORS = {
     "WEB_CASE_NOT_AUTHORIZED": (403, "请提交本次获批的固定验收问题。"),
     "INVALID_QUESTION": (400, "请输入 1 到 1000 字符的问题。"),
     "ANALYSIS_BUSY": (409, "已有分析正在执行，请等待完成。"),
+    "ANALYSIS_CANCELLED": (409, "分析已停止。"),
+    "TURN_NOT_FOUND": (404, "未找到要停止的分析。"),
+    "ANALYSIS_STOP_UNCONFIRMED": (503, "无法确认分析已安全停止，请检查服务状态。"),
     "REQUEST_ID_CONFLICT": (409, "该请求已关联到另一道问题。"),
     "ANALYSIS_INTERRUPTED": (503, "上次分析因服务重启中断，请查看已有结果。"),
     "CONVERSATION_UNAVAILABLE": (503, "暂时无法读取或保存当前会话。"),
@@ -139,7 +143,8 @@ def _project_result(result: dict, trace_dir: Path) -> dict:
     }
 
 
-def run_analysis(question: str, config: TrustedConfig, *, worker_entry: str = "app.runtime:production_worker") -> tuple[int, dict]:
+def run_analysis(question: str, config: TrustedConfig, *, worker_entry: str = "app.runtime:production_worker",
+                 execution: LiveExecution | None = None) -> tuple[int, dict]:
     ledger = BudgetLedger(config.ledger_path, config.lock_path, config.authorization_id)
     try:
         if config.allocation_id in WEB_ACCEPTANCE_POLICIES:
@@ -153,7 +158,7 @@ def run_analysis(question: str, config: TrustedConfig, *, worker_entry: str = "a
         return analysis_error("BUDGET_EXHAUSTED")
     try:
         value, exit_code = run_controlled(
-            "run", question, config, ledger, worker_entry=worker_entry, web_entrypoint=True
+            "run", question, config, ledger, worker_entry=worker_entry, web_entrypoint=True, execution=execution
         )
     except (OSError, RuntimeError):
         return analysis_error("ANALYSIS_FAILED")
@@ -165,13 +170,14 @@ def run_analysis(question: str, config: TrustedConfig, *, worker_entry: str = "a
         return analysis_error("EVIDENCE_INCOMPLETE", value.get("run_id"))
 
 
-def run_configured_analysis(question: str, env: dict[str, str]) -> tuple[int, dict]:
+def run_configured_analysis(question: str, env: dict[str, str],
+                            execution: LiveExecution | None = None) -> tuple[int, dict]:
     try:
         config = load_config(env)
     except (ConfigError, ValueError):
         return analysis_error("CONFIG_INVALID")
     if config.allocation_id in V1_WEB_ALLOCATIONS:
-        return run_analysis(question, config)
+        return run_analysis(question, config, execution=execution)
     if config.allocation_id not in WEB_ACCEPTANCE_POLICIES:
         return analysis_error("ANALYSIS_DISABLED")
     if question != WEB_ACCEPTANCE_QUESTIONS[config.allocation_id]:

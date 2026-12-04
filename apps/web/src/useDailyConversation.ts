@@ -1,13 +1,28 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  isConversationRequestId, parseAnalysisResponse, parseConversationHistory,
+  isConversationRequestId, parseAnalysisResponse, parseConversationHistory, parseStopReceipt,
   type ConversationHistory,
 } from '@eaa/shared';
 
 const endpoint = '/api/v1/conversation';
 const pendingKey = 'eaa-v1-daily-pending';
+const stopClickKey = 'eaa-v1-stop-click';
 type Submission = { requestId: string; question: string };
 type Work = Submission & { deliver: boolean };
+type StopClick = { requestId: string; runId: string; clickedAt: string };
+
+function readStopClick(): StopClick | null {
+  try {
+    const value = JSON.parse(sessionStorage.getItem(stopClickKey) ?? 'null');
+    if (value && isConversationRequestId(value.requestId) && typeof value.runId === 'string' &&
+        typeof value.clickedAt === 'string' && Number.isFinite(Date.parse(value.clickedAt))) {
+      return { requestId: value.requestId, runId: value.runId, clickedAt: value.clickedAt };
+    }
+  } catch {
+    // Storage may be unavailable or contain an invalid entry.
+  }
+  return null;
+}
 
 function remember(value: Submission | null) {
   try {
@@ -44,7 +59,10 @@ export function useDailyConversation(enabled: boolean) {
   const [work, setWork] = useState<Work | null>(null);
   const [notice, setNotice] = useState('');
   const [needsRecovery, setNeedsRecovery] = useState(false);
+  const [stoppingId, setStoppingId] = useState<string | null>(null);
+  const [lastStopClick, setLastStopClick] = useState(readStopClick);
   const active = useRef(false);
+  const stopInFlight = useRef<string | null>(null);
 
   useEffect(() => {
     if (!enabled) return;
@@ -84,21 +102,25 @@ export function useDailyConversation(enabled: boolean) {
     const signal = controller.signal;
     async function follow() {
       let terminalRejection = '';
-      try {
-        if (target.deliver) {
-          try {
-            const response = await fetch(endpoint + '/turns', {
-              method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
-              body: JSON.stringify({ requestId: target.requestId, question: target.question }),
-            });
-            if ([400, 409, 415].includes(response.status)) {
-              const parsed = parseAnalysisResponse(await response.json());
-              if (parsed?.status === 'error') terminalRejection = parsed.error.message;
-            }
-          } catch {
-            // The request may still have been accepted. Resolve it by its original ID.
+      let deliveryDone = !target.deliver;
+      async function deliver() {
+        try {
+          const response = await fetch(endpoint + '/turns', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
+            body: JSON.stringify({ requestId: target.requestId, question: target.question }),
+          });
+          if ([400, 409, 415].includes(response.status)) {
+            const parsed = parseAnalysisResponse(await response.json());
+            if (parsed?.status === 'error') terminalRejection = parsed.error.message;
           }
+        } catch {
+          // The request may still have been accepted. Resolve it by its original ID.
+        } finally {
+          deliveryDone = true;
         }
+      }
+      if (target.deliver) void deliver();
+      try {
         while (!signal.aborted) {
           const conversation = await history(signal);
           if (signal.aborted) return;
@@ -108,7 +130,7 @@ export function useDailyConversation(enabled: boolean) {
             remember(null);
             return;
           }
-          if (!turn) {
+          if (!turn && deliveryDone) {
             setNotice(terminalRejection || '暂时无法确认提交结果，请刷新以恢复原请求。');
             if (terminalRejection) remember(null);
             else setNeedsRecovery(true);
@@ -124,6 +146,7 @@ export function useDailyConversation(enabled: boolean) {
       } finally {
         if (!signal.aborted) {
           active.current = false;
+          setStoppingId(previous => previous === target.requestId ? null : previous);
           setWork(null);
         }
       }
@@ -142,8 +165,39 @@ export function useDailyConversation(enabled: boolean) {
     return true;
   }
 
-  const pending = work?.question ?? current.turns.find(turn => turn.response === null)?.question ?? null;
+  const pendingTurn = current.turns.find(turn => turn.response === null);
+  const pending = work?.question ?? pendingTurn?.question ?? null;
+  const execution = pendingTurn?.execution;
+  const pendingId = pendingTurn?.requestId;
+  const stopping = execution?.state === 'stopping' || (pendingId !== undefined && stoppingId === pendingId);
+  async function stop() {
+    if (!pendingId || !execution) return;
+    const click = { requestId: pendingId, runId: execution.runId, clickedAt: new Date().toISOString() };
+    setLastStopClick(click);
+    console.info('analysis.stop.clicked', click);
+    try {
+      sessionStorage.setItem(stopClickKey, JSON.stringify(click));
+    } catch {
+      // The in-page and console entries still record this click.
+    }
+    if (stopping || stopInFlight.current) return;
+    stopInFlight.current = pendingId;
+    setStoppingId(pendingId);
+    try {
+      const response = await fetch(endpoint + '/turns/' + pendingId + '/stop', { method: 'POST' });
+      const receipt = parseStopReceipt(await response.json());
+      if (!response.ok || receipt?.requestId !== pendingId) throw new Error('Stop acknowledgement unavailable');
+    } catch {
+      setStoppingId(previous => previous === pendingId ? null : previous);
+      setNotice('暂时无法确认停止请求，请查看分析状态。');
+    } finally {
+      stopInFlight.current = null;
+    }
+  }
   const latestRunId = current.turns.reduce<string | null>((latest, turn) =>
     turn.response?.status === 'completed' ? turn.response.runId : latest, null);
-  return { turns: current.turns, loaded, pending, notice, needsRecovery, latestRunId, submit };
+  const stopClick = lastStopClick && current.turns.some(turn =>
+    turn.requestId === lastStopClick.requestId &&
+    (turn.execution?.runId ?? turn.response?.runId) === lastStopClick.runId) ? lastStopClick : null;
+  return { turns: current.turns, loaded, pending, execution, stopping, stop, stopClick, notice, needsRecovery, latestRunId, submit };
 }

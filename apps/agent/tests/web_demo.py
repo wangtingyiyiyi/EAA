@@ -40,6 +40,8 @@ class MockCompletions:
 
     def create(self, **request):
         messages = request["messages"]
+        if len(messages) == 2 and os.environ.get("EAA_WEB_FIXTURE_PAUSE_STAGE") == "model":
+            time.sleep(3)
         content, calls = None, []
         tools = [tool["function"]["name"] for tool in request["tools"]]
         default_tools = ["get_sales_metrics", *(["rank_regions"] if self.ranking else []),
@@ -142,6 +144,9 @@ def comparison_body(*, prior_count: int = 180, prior_amount: str | None = None) 
 
 
 def mock_gateway(request: httpx.Request, scenario: str) -> httpx.Response:
+    pause = os.environ.get("EAA_WEB_FIXTURE_PAUSE_STAGE")
+    if pause == "tool" or (pause == "breakdown" and request.url.path == BREAKDOWN_ROUTE):
+        time.sleep(3)
     body = json.loads(request.content)
     if request.url.path == "/internal/tools/rank_regions":
         assert body == {"periodIntent": {"kind": "current_month"}}
@@ -264,7 +269,7 @@ def main() -> None:
                        experimentAllocations={WEB_V1_DAILY_ALLOCATION: {"limits": daily_limits}})
             config.ledger_path.write_text(json.dumps(validate_ledger(doc, config.authorization_id)) + "\n")
 
-    def execute(question: str) -> tuple[int, dict]:
+    def execute(question: str, execution=None) -> tuple[int, dict]:
         active = config
         if args.interactive:
             case_dir = Path(tempfile.mkdtemp(prefix="run-", dir=directory))
@@ -272,10 +277,11 @@ def main() -> None:
             active = replace(config, ledger_path=ledger_path, lock_path=ledger_path.with_suffix(".lock"),
                              trace_dir=case_dir / "traces")
             BudgetLedger.initialize_for_test(active.ledger_path, active.lock_path, active.authorization_id)
-        return run_analysis(question, active, worker_entry="tests.web_demo:worker")
+        return run_analysis(question, active, worker_entry="tests.web_demo:worker", execution=execution)
 
     conversation = DailyConversation(directory / "conversation.sqlite3") if args.daily else None
-    uvicorn.run(create_app(os.environ["AGENT_WEB_RUN_TOKEN"], execute, v1_demo=args.v1, daily=conversation),
+    uvicorn.run(create_app(os.environ["AGENT_WEB_RUN_TOKEN"], execute, v1_demo=args.v1, daily=conversation,
+                           execute_daily=execute),
                 host="127.0.0.1", port=args.port,
                 access_log=False, log_level="warning")
 
