@@ -1,19 +1,20 @@
 # Enterprise Analytics Agent 里程碑状态
 
-更新日期：2026-12-03（Asia/Shanghai）。本表分别记录设计冻结与工程验证；M0 阶段的设计通过不代表产品开发或测试通过。
+更新日期：2026-12-04（Asia/Shanghai）。本表分别记录设计冻结与工程验证；M0 阶段的设计通过不代表产品开发或测试通过。
 
 ## 当前状态
 
 - M1.3 数据交付已获 Main 批准为 **Data Ready（22/22）**；批准证据与已接受风险见对应验收归档。下方历史章节保留各时点原义。
 - M1.3 整个里程碑暂未认定关闭；Data Ready 不自动等于里程碑关闭或授权下一阶段。
 - 协作流程以 [AI 协作协议 V3](engineering/AI_COLLABORATION_PROTOCOL.md)为唯一权威来源。
-- M1.4-02 两项 Node 只读销售工具及测试已由 Main 验收并提交 `da78e78`，Task **DONE**；[验收与提交记录](#m14-02-accepted)保存完整 hash、QA 结论及保留项。M1.4 整体尚未宣告关闭，后续 Task 须单独批准。
+- M1.4-02 两项 Node 只读销售工具及测试已由 Main 验收并提交 `da78e78`，Task **DONE**；[验收与提交记录](#m14-02-accepted)保存完整 hash、QA 结论及当时的保留项。
 - M1.4-03 已由 Main 验收并提交 `74d5c4c`，Task **DONE**；[工程验收记录](#m14-03-accepted)登记内部 HTTP 入口、测试目录和标准类型检查。R-02 已解决。
 - [AGENT-S01-A-01 已验收](#s01-a-01-accepted)，Task **DONE**，工程提交 `fbdb336`。固定十月真实 Agent E2E 的独立 QA 与正式 Evaluator 均通过 EV-01～18。下方 M1.4-02/03 的验收限制与后续计划保留各自时点含义。
 - [S01 Web 问答入口已验收](#s01-web-accepted)。Main 已验收固定十月真实浏览器查询，代码已推送至 `origin/main`（`e86458c`）。
 - [S01-B 相对时间的固定本月用例已验收](milestones/S01_WEB_ACCEPTANCE.md#s01-b-web-accepted)，工程提交 `073beb5` 已推送至 `origin/main`。真实查询为 **¥1,557,228.00、257 笔**，Ledger **V6 r66**，实际扣账 **2M/1T**。
 - [V1 四个必做场景的 Web 交付与验收](milestones/V1_WEB_ACCEPTANCE.md)汇总 S01、S02、S03、S05 的已交付功能和真实用例。S05 原增长纠偏用例为 **+7.27%**，工程提交 `25aa10b` 已推送至 `origin/main`。用历史基准验证的[真实下降分支](milestones/V1_WEB_ACCEPTANCE.md#s05-real-decline-accepted)也已验收，降幅 **−15.63%**，同一 Run 执行季度比较和客户拆解，独立 Ledger **r12** 实扣 **3M/2T**。
-- [AT-17 和 AT-18 正式库只读验收](#m14-at17-at18-accepted)均为 **PASS**。M1.4 Goal QA 仍待单独验收。
+- [AT-17 和 AT-18 正式库只读验收](#m14-at17-at18-accepted)均为 **PASS**。
+- [M1.4 Goal QA](#m14-goal-qa-closed)通过，用户确认按销售分析主链路关闭 M1.4。AC-08/09 剩余交互与语义追问列为[独立 V1 收尾项](#v1-interaction-closeout)。
 - [Web 示例与滚动修复](milestones/V1_WEB_ACCEPTANCE.md#v1-web-examples-and-scroll)均已验收并推送至 `origin/main`。`/example` 共 52 道题，9 道已支持，43 道待支持（`93d8b6f`）。应用外壳固定，滚动限于各页业务内容区（`84d3d6a`）。待支持清单仅供未来能力参考，未列入下一步实施计划。
 
 | 里程碑 | 状态 | 归档及边界 |
@@ -24,7 +25,7 @@
 | M1.1 Monorepo 与本地开发环境 | **已验收、已归档（工程范围）** | [阶段归档](milestones/M1.1_ARCHIVE.md)； pnpm workspace、三应用/共享包、实际依赖安装与锁文件、build/typecheck、Node 5 项测试、pytest 2 项、真实健康链路与浏览器检查均通过；见 [验证记录](testing/M1.1_VERIFICATION.md)。该阶段当时仅预留PostgreSQL/Prisma/DeepSeek；数据库后续交付见M1.2 |
 | M1.2 PostgreSQL / Prisma 数据库基线 V1.0 | **工程阶段已关闭；Engineering READY / Learning Pending** | [阶段归档](milestones/M1.2_ARCHIVE.md)、[实测记录](testing/M1.2_VERIFICATION.md)、[首轮独立审计](testing/M1.2_INDEPENDENT_AUDIT.md)、[最新整改复审](testing/M1.2_REAUDIT.md)；五表Schema、初始Migration、CHECK/部分索引、两库真实迁移/连接、40项数据库检查及完整build/typecheck通过；设计差异与跨行约束责任保留 |
 | M1.3 Seed 数据初始化 | **数据交付已验收 / Data Ready（22/22）** | [验收归档](milestones/M1.3_ARCHIVE.md)、[清单](milestones/M1.3_DELIVERY_CHECKLIST.md)、[复盘](retrospectives/M1.3_RETROSPECTIVE.md)；Main 已接受独立审计与非阻塞风险，E04 已确认；两个 Backlog 已逐项复核，REQ / ENG 仍全 Deferred。个人学习待自评、未验证；M1.4-02 已验收并提交，后续任务未自动授权 |
-| M1.4 销售分析基础与只读工具 | **M1.4-02、M1.4-03、S01-A 已验收，V1 四个必做场景已交付；整体关闭待 Goal QA** | 基础 `ef9b520`；两项 Node 工具 `da78e78`；内部销售 HTTP、独立销售测试目录和类型构建链 `74d5c4c`；真实 Agent S01-A `fbdb336`。见 [M1.4-03 验收](#m14-03-accepted)和 [S01-A 验收](#s01-a-01-accepted)。R-02 已解决。真实 Web 用例及 S05 两个已验收分支见 [V1 Web 验收](milestones/V1_WEB_ACCEPTANCE.md)。[AT-17/18 正式库只读验收](#m14-at17-at18-accepted)均 PASS。 |
+| M1.4 销售分析基础与只读工具 | **已按销售分析主链路关闭，Goal QA PASS** | 基础 `ef9b520`；两项 Node 工具 `da78e78`；内部销售 HTTP、独立销售测试目录和类型构建链 `74d5c4c`；真实 Agent S01-A `fbdb336`。见 [M1.4-03 验收](#m14-03-accepted)和 [S01-A 验收](#s01-a-01-accepted)。R-02 已解决。真实 Web 用例及 S05 两个已验收分支见 [V1 Web 验收](milestones/V1_WEB_ACCEPTANCE.md)。[AT-17/18 正式库只读验收](#m14-at17-at18-accepted)均 PASS。[关闭裁决](#m14-goal-qa-closed) · [独立 V1 收尾项](#v1-interaction-closeout)。 |
 
 以下保留M0.3归档时的历史状态；M1.1/M1.2的新增授权与实际运行结果见后文，当前状态以上表为准。
 不推测 M0.3 以外的正式排期或交付日期。M0.2 的规模数字为目标，不是硬性条数验收条件。当前没有数据库、生成数据或产品测试执行记录。
@@ -289,3 +290,32 @@ S05 下降后的客户及商品拆解已离线验证，真实双工具执行仍�
 M1.4-02、M1.4-03、S01-A 及原 Web 验收中记录的 `NOT VERIFIED` 保留各自时点原义。S05 历史基准的真实下降分支已另行通过验收。[S05 双工具证据](milestones/V1_WEB_ACCEPTANCE.md#s05-real-decline-accepted) · [V1 产品验收标准](testing/ACCEPTANCE_CRITERIA.md)
 
 M1.4 Goal QA 待单独验收，里程碑仍开放。
+
+<a id="m14-goal-qa-closed"></a>
+## M1.4 Goal QA 关闭裁决（2026-12-04）
+
+**PASS，M1.4 按销售分析主链路关闭。** 用户按 V3 接受以 `157805d4124dbcf002460f137d33959cf500a2d1` 为基线的只读复核。关闭范围覆盖真实 Web 问答、Node 只读工具、Python Agent、四个必做场景与正式库只读核验。各轮工程验收、历史冻结正文及原时点状态继续保留。
+
+| 验收项 | 结果与证据 |
+| --- | --- |
+| S01 · AC-01 | **PASS**。固定十月 **¥2,483,540.00、369 单**，演示本月 **¥1,557,228.00、257 单**。S01-A 独立工程验收 EV-01～18 全部通过。[Web 验收](milestones/S01_WEB_ACCEPTANCE.md) · [工程验收](#s01-a-01-accepted) |
+| S02 · AC-02 | **PASS**。演示本月 **¥1,557,228.00** 对上月同期 **¥1,103,185.00**，增加 **¥454,043.00（+41.16%）**。[同进度环比证据](milestones/V1_WEB_ACCEPTANCE.md#s02-web-evidence) |
+| S03 · AC-03 | **PASS**。五区完整榜单与独立预期一致，华北最低 **¥189,204.00**，五区合计 **¥1,557,228.00**。零销售和并列最低已有离线验收。[五区排名证据](milestones/V1_WEB_ACCEPTANCE.md#s03-web-evidence) |
+| S05 · AC-04～07 | **PASS**。原演示基准增长 **+7.27%**，停止拆解。历史基准为 **¥849,143.00** 对 **¥1,006,444.00**，变化 **−¥157,301.00（−15.63%）**。同一 Run `run_276d4e2819e54d629b2feab57abf3e9f` 先比较再拆解客户，两工具均返回 HTTP 200，五项客户贡献与余项守恒。独立 Ledger **r12** 实扣 **3M/2T**。商品拆解、持平、无订单和工具失败由离线证据覆盖。[增长分支](milestones/V1_WEB_ACCEPTANCE.md#s05-web-accepted) · [真实双工具证据](milestones/V1_WEB_ACCEPTANCE.md#s05-real-decline-accepted) |
+| AT-17 | **PASS**。全局、区域、客户、商品独立汇总均为 **¥66,785,233.00**，**10,588 单、28,169 条明细**对账无差异。[正式库验收](#m14-at17-at18-accepted) |
+| AT-18 | **PASS**。四个固定样本，**7 条业务 SELECT、7 条 EXPLAIN**，执行耗时 **0.212–26.610 ms**。[执行计划与 BUFFERS](#m14-at17-at18-accepted) |
+
+Goal QA 复核引用已有真实执行和离线证据，未重跑业务用例。AC-08、AC-09 剩余交互和语义追问转入独立 V1 收尾，完整 V1 产品验收仍待这些事项的验收。日常问答真实验收仍按其独立会话和账本归档。
+
+<a id="v1-interaction-closeout"></a>
+## V1 工作台与语义追问收尾
+
+下列事项待单独授权实施和验收。现有 V1 验收标准继续适用。[验收标准](testing/ACCEPTANCE_CRITERIA.md) · [产品范围](product/PRD.md)
+
+| 独立收尾项 | 已有能力 | 待补齐和验证 |
+| --- | --- | --- |
+| AC-08 双栏工作台 | 对话可回看同一 Run 的结果，右侧展示指标、图表、口径、证据及完成后的执行摘要 | 补齐左侧对话中的执行过程展示，并验证切换分析时步骤与当前结果正确关联 |
+| AC-09 执行状态与主动停止 | 运行中有等待提示，完成后可查看真实步骤，无数据、超时和工具失败有既有证据 | 接入运行中的真实业务阶段和用户主动停止，验证服务端停止终态、页面反馈及停止后的调用和扣账 |
+| AC-P02 语义追问承接 | 会话可保存与恢复，Agent 每轮处理当轮问题 | 明确业务上下文继承、澄清和重置规则，验证语义追问承接已确认范围并由工具重新取数 |
+
+S04、S06 和 `/example` 待支持题沿用既有安排。Product Backlog 与 Engineering Backlog 的 Deferred 条目保持各自状态。

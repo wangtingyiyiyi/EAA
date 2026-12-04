@@ -21,7 +21,7 @@ M0.1/M0.2/M0.3 已冻结文档保留，当前范围与状态见 docs/ROADMAP.md�
 
 工程修改和验证在正式 Git 仓库或其关联工作树中进行。开工先核对工作树、基线与已有改动，保护其他人的工作。ChatGPT 项目镜像仅供只读参考。
 
-M1.4-02（`da78e78`）与 M1.4-03（`74d5c4c`）已验收并提交，标准 API 与全项目类型检查 PASS，R-02 已解决。[AT-17/18 正式库只读验收](docs/ROADMAP.md#m14-at17-at18-accepted)均已通过，M1.4 Goal QA 待单独验收。[AGENT-S01-A-01](docs/milestones/AGENT_S01_A_01_ACCEPTANCE.md) 已由 Main 验收并提交（`fbdb336`，Task **DONE**），独立 QA 的 EV-01～18 全部 PASS。[S01-A V1.0](docs/milestones/AGENT_S01_IMPLEMENTATION_SPEC.md)保留冻结版本。
+M1.4-02（`da78e78`）与 M1.4-03（`74d5c4c`）已验收并提交，标准 API 与全项目类型检查 PASS，R-02 已解决。[AT-17/18 正式库只读验收](docs/ROADMAP.md#m14-at17-at18-accepted)均已通过。[M1.4 Goal QA](docs/ROADMAP.md#m14-goal-qa-closed)通过，里程碑按销售分析主链路关闭。工作台交互和语义追问见[独立 V1 收尾项](docs/ROADMAP.md#v1-interaction-closeout)。[AGENT-S01-A-01](docs/milestones/AGENT_S01_A_01_ACCEPTANCE.md) 已由 Main 验收并提交（`fbdb336`，Task **DONE**），独立 QA 的 EV-01～18 全部 PASS。[S01-A V1.0](docs/milestones/AGENT_S01_IMPLEMENTATION_SPEC.md)保留冻结版本。
 
 ## 验证与交付
 

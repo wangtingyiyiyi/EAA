@@ -1,12 +1,13 @@
 # Enterprise Analytics Agent — 跨 Thread 项目入口
 
-更新日期：2026-12-03（Asia/Shanghai）。本文件为项目交接入口；历史冻结设计、已实施功能、实施级确认项及 Deferred 长期待办分别记录。
+更新日期：2026-12-04（Asia/Shanghai）。本文件为项目交接入口；历史冻结设计、已实施功能、实施级确认项及 Deferred 长期待办分别记录。
 
 ## 当前状态与本次授权
 
 - M1.2 数据库工程已正式关闭：Engineering READY / Learning Pending，见 [M1.2 归档](docs/milestones/M1.2_ARCHIVE.md#8-正式工程关闭2026-11-15)。学习状态不等于工程状态。
 - M1.3 数据交付已由 Main 正式接受并确认 **Data Ready**，交付清单 **22/22**（含 E04）。批准、证据、已接受风险与复盘见 [验收归档](docs/milestones/M1.3_ARCHIVE.md)及[九章复盘](docs/retrospectives/M1.3_RETROSPECTIVE.md)；个人学习状态与工程状态分开记录。
 - M1.3 整个里程碑暂未认定关闭；Data Ready 不授权下一阶段，也不得据此重新生成或调整正式数据。
+- [M1.4 Goal QA](docs/ROADMAP.md#m14-goal-qa-closed)已通过，用户确认按销售分析主链路关闭。四个必做场景、AT-17/18 与 S05 真实双工具均已通过。
 - M1.4-02 的 Node Repository、`get_sales_metrics`、`analyze_sales_by_dimension` 及测试已由 Main 验收并提交，Task 状态 **DONE**；正式提交 `da78e7804a63997ca6f88f9197de574c76fe7836`。证据、历史冻结记录与保留项见 [Roadmap 验收记录](docs/ROADMAP.md#m14-02-accepted)。
 - M1.4-03 内部销售 HTTP 入口、销售测试独立目录和 TypeScript 构建链修复已由 Main 验收并提交，Task **DONE**；正式提交 `74d5c4ca10c0531243af589d7bddb77f86b7ba62`，见 [验收记录](docs/ROADMAP.md#m14-03-accepted)。
 - [AGENT-S01-A-01 最终验收](docs/milestones/AGENT_S01_A_01_ACCEPTANCE.md)已由 Main 接受，Task **DONE**，工程提交 `fbdb336f3c989059b6a7c0f4f36d01889c21455a`。最终固定十月真实 E2E 的 EV-01～18 全部 PASS，该次验收的正式 Ledger 为 V3 r39。
@@ -36,7 +37,7 @@
 - **R-02 已解决。** API 标准 build/typecheck 显式先构建 shared；标准 API 与根 `pnpm typecheck` 实际 PASS，缺失及陈旧声明恢复也经独立验证。M1.4-02 冻结时的 R-02=A 和独立 API FAIL 保留为历史事实，不再代表当前检查结果。
 - **AT-17、AT-18 正式库只读验收均已通过。** 分别完成全覆盖独立核算与固定 SELECT 执行计划审计，历史记录保留原时点状态。[验收证据](docs/ROADMAP.md#m14-at17-at18-accepted)
 - 七个销售单测已统一到 `apps/api/tests/sales/`；业务模块保留在 `apps/api/src/sales/`，生产编译不包含测试，类型检查覆盖业务与测试。
-- Node 内部 HTTP 入口与真实 Agent 已交付。M1.4 Goal QA 待单独验收，日常问答真实验收按独立任务收尾。
+- AC-08/09 剩余交互与语义追问列为[独立 V1 收尾项](docs/ROADMAP.md#v1-interaction-closeout)，待另行授权实施与验收。日常问答真实验收按独立任务收尾。
 - S01-A 的阶段 A～D、REV-02/05/08 证据、Ledger V3 r39 及历史 Trace 索引见[最终验收归档](docs/milestones/AGENT_S01_A_01_ACCEPTANCE.md)。Web 验收的后续账本与证据见[S01 Web 验收归档](docs/milestones/S01_WEB_ACCEPTANCE.md)。
 
 ## 管理与跨 Thread 协作

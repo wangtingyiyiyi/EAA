@@ -1,12 +1,12 @@
 # Enterprise Analytics Agent 文档索引
 
-更新日期：2026-12-03（Asia/Shanghai）。当前里程碑状态见 [Roadmap](ROADMAP.md)。M1.3 为 Data Ready（22/22），整体关闭尚未确认。M1.4-02（`da78e78`）与 M1.4-03（`74d5c4c`）已由 Main 验收并提交，标准 API 与全项目类型检查 PASS，R-02 已解决。[真实 Agent S01-A](milestones/AGENT_S01_A_01_ACCEPTANCE.md) 已验收并提交（`fbdb336`，Task **DONE**），EV-01～18 全部 PASS。[AT-17/18 正式库只读验收](ROADMAP.md#m14-at17-at18-accepted)均已通过，M1.4 Goal QA 待单独验收。[V1 四个必做场景](milestones/V1_WEB_ACCEPTANCE.md)均已交付。S05 工程提交 `25aa10b` 已推送至 `origin/main`，增长纠偏与下降后客户拆解均已通过真实 Web 验收。
+更新日期：2026-12-04（Asia/Shanghai）。当前里程碑状态见 [Roadmap](ROADMAP.md)。M1.3 为 Data Ready（22/22），整体关闭尚未确认。M1.4-02（`da78e78`）与 M1.4-03（`74d5c4c`）已由 Main 验收并提交，标准 API 与全项目类型检查 PASS，R-02 已解决。[真实 Agent S01-A](milestones/AGENT_S01_A_01_ACCEPTANCE.md) 已验收并提交（`fbdb336`，Task **DONE**），EV-01～18 全部 PASS。[AT-17/18 正式库只读验收](ROADMAP.md#m14-at17-at18-accepted)均已通过。[M1.4 Goal QA](ROADMAP.md#m14-goal-qa-closed)通过，里程碑按销售分析主链路关闭。[V1 四个必做场景](milestones/V1_WEB_ACCEPTANCE.md)均已交付。S05 工程提交 `25aa10b` 已推送至 `origin/main`，增长纠偏与下降后客户拆解均已通过真实 Web 验收。
 
 跨 Thread 项目入口：[PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md)。详细冻结参数与冲突核对见 [M1.3 Seed 设计](architecture/M1.3_SEED_DESIGN.md)，其中第 8 节保留运行版本、随机数消费等实施阶段事项，不再将 D01～D11 列为待决策。
 
 ## 当前入口与职责
 
-- [Roadmap](ROADMAP.md)：当前里程碑与交付状态。
+- [Roadmap](ROADMAP.md)记录当前里程碑与交付状态。[M1.4 关闭裁决](ROADMAP.md#m14-goal-qa-closed)和[独立 V1 收尾项](ROADMAP.md#v1-interaction-closeout)记录各自验收范围。
 - [真实 Agent S01-A 验收归档](milestones/AGENT_S01_A_01_ACCEPTANCE.md)：工程提交、阶段 A～D、独立 QA、正式预算及证据索引。
 - [S01 Web 验收归档](milestones/S01_WEB_ACCEPTANCE.md)记录固定十月的页面结果、同一 Run 的 Trace 与 Ledger V5 r57 扣账。
 - [V1 Web 交付与验收](milestones/V1_WEB_ACCEPTANCE.md)汇总 S01、S02、S03、S05 的真实用例和覆盖范围，登记 S05 增长纠偏的 Ledger r7 与[真实下降分支](milestones/V1_WEB_ACCEPTANCE.md#s05-real-decline-accepted)的双工具 Trace、独立 Ledger r12。
@@ -46,7 +46,7 @@
 | [AGENT-S01-A-01 最终验收](milestones/AGENT_S01_A_01_ACCEPTANCE.md) | Task DONE，工程提交 `fbdb336`，EV-01～18 全 PASS，Ledger V3 r39，保留当时的 AT-17/18 状态 |
 | [Product Backlog](product/PRODUCT_BACKLOG.md) | REQ-001～007，全部 Deferred |
 | [Engineering Backlog](engineering/ENGINEERING_BACKLOG.md) | ENG-001～008，全部 Deferred；保留 M1.3 基本正确性要求 |
-| [项目里程碑](ROADMAP.md) | M1.3 Data Ready，M1.4-02/03 与 S01-A Task DONE，V1 四个必做场景已交付，M1.4 整体关闭待 Goal QA |
+| [项目里程碑](ROADMAP.md) | M1.3 Data Ready，M1.4-02/03 与 S01-A Task DONE，M1.4 已按销售分析主链路关闭，V1 剩余交互待独立收尾 |
 | [M1.1 工程验证记录](testing/M1.1_VERIFICATION.md) | Monorepo 交付、依赖版本、运行证据、环境限制及变更清单 |
 | [M1.1 V1.0 阶段归档](milestones/M1.1_ARCHIVE.md) | 已验收、已归档的统一入口；基线、证据、范围和限制 |
 | [M1.2 V1.0 阶段归档](milestones/M1.2_ARCHIVE.md) | 工程阶段已关闭，Engineering READY / Learning Pending：实现、审计、复盘、原始证据与固定提交入口 |

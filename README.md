@@ -4,7 +4,7 @@
 
 M1.4-02 两项 Node 销售工具已验收并提交（`da78e78`）；M1.4-03 内部销售 HTTP 入口、独立销售测试目录及 TypeScript 构建链修复也已由 Main 验收并提交（`74d5c4c`，Task DONE）。[M1.4-03 验收记录](docs/ROADMAP.md#m14-03-accepted)保存完整 commit 与 QA 证据：标准 API 和全项目类型检查均 PASS，R-02 已解决。[AT-17/18 正式库只读验收](docs/ROADMAP.md#m14-at17-at18-accepted)均已通过。[M1.4-02 冻结设计](docs/architecture/M1.4_02_SALES_TOOLS_DESIGN_V1.md)与[历史实施合同](docs/milestones/TC-M1.4-02-IMPLEMENT-01.md)保留原时点记录。
 
-真实 Agent S01-A 已获 Main 工程验收并提交（`fbdb336`，Task **DONE**）。独立 QA 的固定十月真实 E2E 通过 EV-01～18，详见[验收归档](docs/milestones/AGENT_S01_A_01_ACCEPTANCE.md)和[冻结实施规范 V1.0](docs/milestones/AGENT_S01_IMPLEMENTATION_SPEC.md)。M1.4 整体关闭仍待 Goal QA。
+真实 Agent S01-A 已获 Main 工程验收并提交（`fbdb336`，Task **DONE**）。独立 QA 的固定十月真实 E2E 通过 EV-01～18，详见[验收归档](docs/milestones/AGENT_S01_A_01_ACCEPTANCE.md)和[冻结实施规范 V1.0](docs/milestones/AGENT_S01_IMPLEMENTATION_SPEC.md)。[M1.4 Goal QA](docs/ROADMAP.md#m14-goal-qa-closed)已通过，里程碑按销售分析主链路关闭。AC-08/09 剩余交互和语义追问见[独立 V1 收尾项](docs/ROADMAP.md#v1-interaction-closeout)。
 
 **S01 Web 问答入口已验收。** Main 在页面提交固定十月问题，核对结果为已支付销售额 **¥2,483,540.00**、**369 笔订单**。工程提交 `e86458c` 已推送至 `origin/main`。同一 Run 的 Trace 和 Ledger V5 r57 扣账见[S01 Web 验收归档](docs/milestones/S01_WEB_ACCEPTANCE.md)。
 

@@ -1,6 +1,6 @@
 # V1 必做场景 Web 交付与验收
 
-更新日期 2026-12-03（Asia/Shanghai）。S01、S02、S03、S05 均已实现并推送至 `origin/main`。下表登记各场景已通过的真实 Web 用例。产品范围见 [V1 MVP](../product/MVP_SCOPE.md)。
+更新日期 2026-12-04（Asia/Shanghai）。S01、S02、S03、S05 均已实现并推送至 `origin/main`。下表登记各场景已通过的真实 Web 用例。产品范围见 [V1 MVP](../product/MVP_SCOPE.md)。
 
 ## 四个必做场景
 
@@ -122,5 +122,6 @@ Main 确认后已关闭本次 Web、Node 和 Agent 验收服务。PostgreSQL 554
 
 ## 验收边界
 
-- S05 已通过增长纠偏与客户拆解两个真实分支。商品拆解、持平、无订单和工具失败的证据为离线验证。完整产品验收继续依据 [V1 产品验收标准](../testing/ACCEPTANCE_CRITERIA.md)，M1.4 Goal QA 待单独验收。
+- S05 已通过增长纠偏与客户拆解两个真实分支。商品拆解、持平、无订单和工具失败的证据为离线验证。
 - **AT-17、AT-18 正式库只读验收均已通过。** 冻结规范及各轮验收保留原时点记录。[AT-17/18 验收证据](../ROADMAP.md#m14-at17-at18-accepted) · [S01-A 冻结规范 V1.0](AGENT_S01_IMPLEMENTATION_SPEC.md)
+- [M1.4 Goal QA](../ROADMAP.md#m14-goal-qa-closed)经用户确认通过，M1.4 按销售分析主链路关闭。[独立 V1 收尾项](../ROADMAP.md#v1-interaction-closeout)保留 AC-08/09 剩余交互和语义追问，继续依据 [V1 产品验收标准](../testing/ACCEPTANCE_CRITERIA.md)验收。
