@@ -1,6 +1,6 @@
 # V1 必做场景 Web 交付与验收
 
-更新日期 2026-12-04（Asia/Shanghai）。S01、S02、S03、S05 均已实现并推送至 `origin/main`。下表登记各场景已通过的真实 Web 用例。产品范围见 [V1 MVP](../product/MVP_SCOPE.md)。
+更新日期 2026-12-07（Asia/Shanghai）。S01、S02、S03、S05 均已实现并推送至 `origin/main`。下表登记各场景已通过的真实 Web 用例。产品范围见 [V1 MVP](../product/MVP_SCOPE.md)。
 
 ## 四个必做场景
 
@@ -109,19 +109,40 @@ Main 确认后已关闭本次 Web、Node 和 Agent 验收服务。PostgreSQL 554
 <a id="v1-web-examples-and-scroll"></a>
 ## 问题示例与应用滚动
 
-两项 Web 改动均已由 Main 验收并推送至 `origin/main`。
+以下 Web 改动均已验收并推送至 `origin/main`。
 
 | 交付项 | 工程提交 | 验收范围 |
 | --- | --- | --- |
 | `/example` 问题清单 | `93d8b6f116735e45f12dedffc1961b48021eb12d` | 共 **52 道题**。默认日常问答已支持 **9 道**，其余 **43 道**以红色圆点、灰色文字标记为待支持。 |
 | 应用滚动修复 | `84d3d6add56187e1ab085dbe0670e9b32925a219` | 应用外壳固定在视口内。`/example` 的导航、标题和「返回问答」保持可见，题目清单整体滚动。`/` 的对话区和分析结果区独立滚动，输入框与发送按钮保持可见。`/preview` 的组件内容在各自区域内滚动。 |
+| 服务诊断迁移 | `a2cb459ae7ee7b7a2577fdcdfaced02f8069b5be` | `/sys` 集中展示健康检查、连线图和当前标签页最近一次停止点击记录。桌面侧栏和手机顶部可进入。 |
+| 工作台页头 | `5485c9c112ee76b5ef9e02ec514862c8cd03ec45` | 演示数据说明通过提醒图标展开，销售总监以头像和名称呈现。验证了 Chromium 的悬停、键盘和触控，以及 Safari 的点击展开。 |
+| `/example` 左右布局 | `ced268e4cb6dc3f8977e4e1bed707f3676ed73ec` | 左栏显示 **EXAMPLE QUESTIONS**、说明和返回入口，右栏整份清单独立滚动。窄屏改用上下排列，题目及支持状态保持原样。 |
 
 43 道待支持题按主题记录未来的 Agent 能力需求，未列入下一步实施计划。完整题目以 [Web 示例清单源文件](../../apps/web/src/questionExamples.ts)为准。
 
-9 道已支持题在同一个浏览器模拟会话中逐题验证通过，使用 Mock 和临时 Ledger。应用滚动通过桌面、手机竖屏、横屏及短视口回归，问答页使用已有结果。两项交付的类型检查和构建均通过，这些 Web 验证未发起真实模型或业务工具调用。
+9 道已支持题在同一个浏览器模拟会话中逐题验证通过，使用 Mock 和临时 Ledger。应用滚动通过桌面、手机竖屏、横屏及短视口回归，问答页使用已有结果。问题清单与应用滚动修复的类型检查和构建均通过，这些 Web 验证未发起真实模型或业务工具调用。
+
+<a id="ac-08-09-accepted"></a>
+## AC-08/09 工作台与主动停止验收
+
+2026-12-04，用户在 5173 的隔离真实 Web 验收页提交「这个月卖了多少？」并完成主动停止，确认 **AC-08/09 PASS**。含停止点击日志的 19 文件快照为 `526b6c03a15fbe4f7e44f4645df3fced91dbbf897f671f1f3c98ef003dffb53a`，工程提交 `3eec47f76166542d25d3a3506a1901007fee6481` 已推送至 `origin/main`。
+
+- **页面与服务端**。同一 Run `run_eb3756a774014d4c96b06ee092a33bbc` 先完成「理解问题并选择工具」（799 ms）和「查询销售数据」（65 ms），再在「生成并校验回答」阶段停止。浏览器记录点击时间 **16:33:25.967（北京时间）**，Node 收到停止请求，Agent 返回 **HTTP 202**。刷新后仍显示「分析已停止」和同一 Run 的阶段记录。
+- **Trace 与实际扣账**。唯一终态为 `run.cancelled`，本地 Worker 清理耗时 4 ms。独立账本 **r7** 实扣 **2M/1T**，余额 **0M/0T**，无挂起预留。第二轮模型调用在停止前已发出，已扣额度保留，结果记为 `unknown`。
+
+三轮各自使用独立账本，原始文件保留在仓库外的本机受限目录。每个目录下的证据为 `traces/<Run ID>.jsonl` 和 `budget/ac0809-web.json`。通过轮的服务端接收和处理记录见同目录的 `logs/node.log` 与 `logs/agent.log`。
+
+| 轮次（北京时间） | Run ID | Trace 终态与验收结果 | 独立账本 | 本机证据目录 |
+| --- | --- | --- | --- | --- |
+| 16:20 首轮 | `run_b3b9e2ef909a40428df06146a0fd2f31` | `run.completed`，未取得停止终态 | r7，2M/1T | `/private/tmp/eaa-ac0809-real.lXPrhX/` |
+| 16:27 重验 | `run_cbc6eee63716410a995f2e358dce9265` | `run.completed`，未取得停止终态 | r7，2M/1T | `/private/tmp/eaa-ac0809-stop-recheck.00vsryj7/` |
+| 16:33 含点击日志重验 | `run_eb3756a774014d4c96b06ee092a33bbc` | `run.cancelled`，停止与刷新恢复通过 | r7，2M/1T | `/private/tmp/eaa-ac0809-stop-log.smg14ijh/` |
+
+通过轮 Trace 的 SHA-256 为 `ae6e54e786ab8cd3815a3e2dc6e28dcf5238c8b32cb0e2391b5367027153d37d`，独立账本为 `553f8eda633de50ccc644d1b67f3edcce6b6d9070411423c3223d1fe8d19bc0a`。验收服务已在用户确认后关闭，日常问答沿用原账本和会话。
 
 ## 验收边界
 
 - S05 已通过增长纠偏与客户拆解两个真实分支。商品拆解、持平、无订单和工具失败的证据为离线验证。
 - **AT-17、AT-18 正式库只读验收均已通过。** 冻结规范及各轮验收保留原时点记录。[AT-17/18 验收证据](../ROADMAP.md#m14-at17-at18-accepted) · [S01-A 冻结规范 V1.0](AGENT_S01_IMPLEMENTATION_SPEC.md)
-- [M1.4 Goal QA](../ROADMAP.md#m14-goal-qa-closed)经用户确认通过，M1.4 按销售分析主链路关闭。[独立 V1 收尾项](../ROADMAP.md#v1-interaction-closeout)保留 AC-08/09 剩余交互和语义追问，继续依据 [V1 产品验收标准](../testing/ACCEPTANCE_CRITERIA.md)验收。
+- [M1.4 Goal QA](../ROADMAP.md#m14-goal-qa-closed)经用户确认通过，M1.4 按销售分析主链路关闭。AC-08/09 已另行验收通过，AC-P02 语义追问依照 [V1 产品验收标准](../testing/ACCEPTANCE_CRITERIA.md)和[独立收尾安排](../ROADMAP.md#v1-interaction-closeout)另行实施及验收。

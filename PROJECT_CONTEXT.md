@@ -1,6 +1,6 @@
 # Enterprise Analytics Agent — 跨 Thread 项目入口
 
-更新日期：2026-12-04（Asia/Shanghai）。本文件为项目交接入口；历史冻结设计、已实施功能、实施级确认项及 Deferred 长期待办分别记录。
+更新日期：2026-12-07（Asia/Shanghai）。本文件为项目交接入口；历史冻结设计、已实施功能、实施级确认项及 Deferred 长期待办分别记录。
 
 ## 当前状态与本次授权
 
@@ -15,6 +15,8 @@
 - V1 的 S01、S02、S03、S05 均已交付。Main 已验收 S05 增长纠偏用例，`25aa10b` 已推送至 `origin/main`。真实结果为 **¥987,110.00** 对 **¥920,195.00**，增长 **+7.27%**，跳过拆解，独立 Ledger **r7** 实扣 **2M/1T**。[V1 Web 验收归档](docs/milestones/V1_WEB_ACCEPTANCE.md)
 - [S05 真实下降分支](docs/milestones/V1_WEB_ACCEPTANCE.md#s05-real-decline-accepted)已验收。历史基准下华东 **¥849,143.00** 对 **¥1,006,444.00**，下降 **−15.63%**，同一 Run 执行季度比较和客户拆解，独立 Ledger **r12** 实扣 **3M/2T**。
 - `/example` 共 52 道题（9 道已支持、43 道待支持）。应用外壳固定，示例清单、问答双栏及组件预览在业务内容区内滚动。`93d8b6f` 和 `84d3d6a` 均已验收并推送至 `origin/main`。待支持题仅供未来能力参考，未列入下一步实施计划。[Web 验收记录](docs/milestones/V1_WEB_ACCEPTANCE.md#v1-web-examples-and-scroll)
+- AC-08/09 已通过真实 Web 验收并推送 `3eec47f`。通过轮的 Trace 终态为 `run.cancelled`，独立账本 **r7** 实扣 **2M/1T**，三轮历史证据均保留。[主动停止验收](docs/milestones/V1_WEB_ACCEPTANCE.md#ac-08-09-accepted)
+- 近期 Web 更新均已验收并推送。服务诊断集中到 `/sys`（`a2cb459`），演示数据提醒和销售总监头像移至工作台页头（`5485c9c`），`/example` 改为左右布局并补充 **EXAMPLE QUESTIONS** 标题（`ced268e`）。[Web 交付记录](docs/milestones/V1_WEB_ACCEPTANCE.md#v1-web-examples-and-scroll)
 - 前次 M1.3 Data Ready Acceptance（APPROVED）仅授权当时的最小验收归档、本地文档提交及复盘 / Backlog 检查，不构成后续任务的提交授权；当前正式数据不得据此重新生成、修改或调整。
 
 ## 四类记录及阅读顺序
@@ -37,7 +39,7 @@
 - **R-02 已解决。** API 标准 build/typecheck 显式先构建 shared；标准 API 与根 `pnpm typecheck` 实际 PASS，缺失及陈旧声明恢复也经独立验证。M1.4-02 冻结时的 R-02=A 和独立 API FAIL 保留为历史事实，不再代表当前检查结果。
 - **AT-17、AT-18 正式库只读验收均已通过。** 分别完成全覆盖独立核算与固定 SELECT 执行计划审计，历史记录保留原时点状态。[验收证据](docs/ROADMAP.md#m14-at17-at18-accepted)
 - 七个销售单测已统一到 `apps/api/tests/sales/`；业务模块保留在 `apps/api/src/sales/`，生产编译不包含测试，类型检查覆盖业务与测试。
-- AC-08/09 剩余交互与语义追问列为[独立 V1 收尾项](docs/ROADMAP.md#v1-interaction-closeout)，待另行授权实施与验收。日常问答真实验收按独立任务收尾。
+- AC-P02 语义追问承接列为[独立 V1 收尾项](docs/ROADMAP.md#v1-interaction-closeout)，另行安排实施与验收。日常问答真实验收按独立任务收尾。
 - S01-A 的阶段 A～D、REV-02/05/08 证据、Ledger V3 r39 及历史 Trace 索引见[最终验收归档](docs/milestones/AGENT_S01_A_01_ACCEPTANCE.md)。Web 验收的后续账本与证据见[S01 Web 验收归档](docs/milestones/S01_WEB_ACCEPTANCE.md)。
 
 ## 管理与跨 Thread 协作

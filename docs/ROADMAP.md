@@ -1,6 +1,6 @@
 # Enterprise Analytics Agent 里程碑状态
 
-更新日期：2026-12-04（Asia/Shanghai）。本表分别记录设计冻结与工程验证；M0 阶段的设计通过不代表产品开发或测试通过。
+更新日期：2026-12-07（Asia/Shanghai）。本表分别记录设计冻结与工程验证；M0 阶段的设计通过不代表产品开发或测试通过。
 
 ## 当前状态
 
@@ -14,8 +14,9 @@
 - [S01-B 相对时间的固定本月用例已验收](milestones/S01_WEB_ACCEPTANCE.md#s01-b-web-accepted)，工程提交 `073beb5` 已推送至 `origin/main`。真实查询为 **¥1,557,228.00、257 笔**，Ledger **V6 r66**，实际扣账 **2M/1T**。
 - [V1 四个必做场景的 Web 交付与验收](milestones/V1_WEB_ACCEPTANCE.md)汇总 S01、S02、S03、S05 的已交付功能和真实用例。S05 原增长纠偏用例为 **+7.27%**，工程提交 `25aa10b` 已推送至 `origin/main`。用历史基准验证的[真实下降分支](milestones/V1_WEB_ACCEPTANCE.md#s05-real-decline-accepted)也已验收，降幅 **−15.63%**，同一 Run 执行季度比较和客户拆解，独立 Ledger **r12** 实扣 **3M/2T**。
 - [AT-17 和 AT-18 正式库只读验收](#m14-at17-at18-accepted)均为 **PASS**。
-- [M1.4 Goal QA](#m14-goal-qa-closed)通过，用户确认按销售分析主链路关闭 M1.4。AC-08/09 剩余交互与语义追问列为[独立 V1 收尾项](#v1-interaction-closeout)。
+- [M1.4 Goal QA](#m14-goal-qa-closed)通过，用户确认按销售分析主链路关闭 M1.4。[AC-08/09](milestones/V1_WEB_ACCEPTANCE.md#ac-08-09-accepted)已另行验收通过。AC-P02 语义追问承接继续作为[独立 V1 收尾项](#v1-interaction-closeout)。
 - [Web 示例与滚动修复](milestones/V1_WEB_ACCEPTANCE.md#v1-web-examples-and-scroll)均已验收并推送至 `origin/main`。`/example` 共 52 道题，9 道已支持，43 道待支持（`93d8b6f`）。应用外壳固定，滚动限于各页业务内容区（`84d3d6a`）。待支持清单仅供未来能力参考，未列入下一步实施计划。
+- 近期 Web 交付已验收并推送至 `origin/main`。主动停止与阶段记录（`3eec47f`）、`/sys` 服务诊断（`a2cb459`）、工作台页头（`5485c9c`）和 `/example` 左右布局及英文标题（`ced268e`）见 [Web 验收归档](milestones/V1_WEB_ACCEPTANCE.md)。
 
 | 里程碑 | 状态 | 归档及边界 |
 | --- | --- | --- |
@@ -310,12 +311,12 @@ Goal QA 复核引用已有真实执行和离线证据，未重跑业务用例。
 <a id="v1-interaction-closeout"></a>
 ## V1 工作台与语义追问收尾
 
-下列事项待单独授权实施和验收。现有 V1 验收标准继续适用。[验收标准](testing/ACCEPTANCE_CRITERIA.md) · [产品范围](product/PRD.md)
+[验收标准](testing/ACCEPTANCE_CRITERIA.md)与[产品范围](product/PRD.md)继续适用。
 
-| 独立收尾项 | 已有能力 | 待补齐和验证 |
+| 独立收尾项 | 当前状态 | 验收证据或后续安排 |
 | --- | --- | --- |
-| AC-08 双栏工作台 | 对话可回看同一 Run 的结果，右侧展示指标、图表、口径、证据及完成后的执行摘要 | 补齐左侧对话中的执行过程展示，并验证切换分析时步骤与当前结果正确关联 |
-| AC-09 执行状态与主动停止 | 运行中有等待提示，完成后可查看真实步骤，无数据、超时和工具失败有既有证据 | 接入运行中的真实业务阶段和用户主动停止，验证服务端停止终态、页面反馈及停止后的调用和扣账 |
-| AC-P02 语义追问承接 | 会话可保存与恢复，Agent 每轮处理当轮问题 | 明确业务上下文继承、澄清和重置规则，验证语义追问承接已确认范围并由工具重新取数 |
+| AC-08 双栏工作台 | **PASS**，已推送 `3eec47f` | 左栏真实执行阶段、对话和右栏结果按 Run 关联。[真实 Web 验收](milestones/V1_WEB_ACCEPTANCE.md#ac-08-09-accepted) |
+| AC-09 执行状态与主动停止 | **PASS**，已推送 `3eec47f` | 通过轮恢复了同一 Run 的停止终态，Trace 为 `run.cancelled`。独立账本 **r7** 实扣 **2M/1T**。[停止与扣账证据](milestones/V1_WEB_ACCEPTANCE.md#ac-08-09-accepted) |
+| AC-P02 语义追问承接 | 另行安排 | 会话可保存与恢复，Agent 仍逐题处理。后续明确业务上下文继承、澄清和重置规则，并验证追问由工具重新取数。 |
 
 S04、S06 和 `/example` 待支持题沿用既有安排。Product Backlog 与 Engineering Backlog 的 Deferred 条目保持各自状态。
