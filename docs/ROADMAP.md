@@ -14,7 +14,8 @@
 - [S01-B 相对时间的固定本月用例已验收](milestones/S01_WEB_ACCEPTANCE.md#s01-b-web-accepted)，工程提交 `073beb5` 已推送至 `origin/main`。真实查询为 **¥1,557,228.00、257 笔**，Ledger **V6 r66**，实际扣账 **2M/1T**。
 - [V1 四个必做场景的 Web 交付与验收](milestones/V1_WEB_ACCEPTANCE.md)汇总 S01、S02、S03、S05 的已交付功能和真实用例。S05 原增长纠偏用例为 **+7.27%**，工程提交 `25aa10b` 已推送至 `origin/main`。用历史基准验证的[真实下降分支](milestones/V1_WEB_ACCEPTANCE.md#s05-real-decline-accepted)也已验收，降幅 **−15.63%**，同一 Run 执行季度比较和客户拆解，独立 Ledger **r12** 实扣 **3M/2T**。
 - [AT-17 和 AT-18 正式库只读验收](#m14-at17-at18-accepted)均为 **PASS**。
-- [M1.4 Goal QA](#m14-goal-qa-closed)通过，用户确认按销售分析主链路关闭 M1.4。[AC-08/09](milestones/V1_WEB_ACCEPTANCE.md#ac-08-09-accepted)已另行验收通过。AC-P02 语义追问承接继续作为[独立 V1 收尾项](#v1-interaction-closeout)。
+- [M1.4 Goal QA](#m14-goal-qa-closed)通过，用户确认按销售分析主链路关闭 M1.4。[AC-08/09](milestones/V1_WEB_ACCEPTANCE.md#ac-08-09-accepted)已另行验收通过。
+- [AC-P02 基础语义追问](milestones/V1_WEB_ACCEPTANCE.md#ac-p02-accepted)已通过真实 Web 验收，工程提交 `0d16e4c` 已推送至 `origin/main`。同一对话刷新恢复后，追问重新查询完整上月，独立验收账本 **r14** 合计实扣 **4M/2T**。
 - [Web 示例与滚动修复](milestones/V1_WEB_ACCEPTANCE.md#v1-web-examples-and-scroll)均已验收并推送至 `origin/main`。`/example` 共 52 道题，9 道已支持，43 道待支持（`93d8b6f`）。应用外壳固定，滚动限于各页业务内容区（`84d3d6a`）。待支持清单仅供未来能力参考，未列入下一步实施计划。
 - 近期 Web 交付已验收并推送至 `origin/main`。主动停止与阶段记录（`3eec47f`）、`/sys` 服务诊断（`a2cb459`）、工作台页头（`5485c9c`）和 `/example` 左右布局及英文标题（`ced268e`）见 [Web 验收归档](milestones/V1_WEB_ACCEPTANCE.md)。
 
@@ -317,6 +318,6 @@ Goal QA 复核引用已有真实执行和离线证据，未重跑业务用例。
 | --- | --- | --- |
 | AC-08 双栏工作台 | **PASS**，已推送 `3eec47f` | 左栏真实执行阶段、对话和右栏结果按 Run 关联。[真实 Web 验收](milestones/V1_WEB_ACCEPTANCE.md#ac-08-09-accepted) |
 | AC-09 执行状态与主动停止 | **PASS**，已推送 `3eec47f` | 通过轮恢复了同一 Run 的停止终态，Trace 为 `run.cancelled`。独立账本 **r7** 实扣 **2M/1T**。[停止与扣账证据](milestones/V1_WEB_ACCEPTANCE.md#ac-08-09-accepted) |
-| AC-P02 语义追问承接 | 另行安排 | 会话可保存与恢复，Agent 仍逐题处理。后续明确业务上下文继承、澄清和重置规则，并验证追问由工具重新取数。 |
+| AC-P02 基础语义追问 | **PASS**，已推送 `0d16e4c` | 「本月销售额是多少？」刷新恢复后追问「那上月呢？」，继承指标并用新 Run 查询完整上月。[真实 Web 验收与扣账证据](milestones/V1_WEB_ACCEPTANCE.md#ac-p02-accepted) |
 
-S04、S06 和 `/example` 待支持题沿用既有安排。Product Backlog 与 Engineering Backlog 的 Deferred 条目保持各自状态。
+数据看板另行安排。S04、S06 和 `/example` 待支持题沿用既有安排。Product Backlog 与 Engineering Backlog 的 Deferred 条目保持各自状态。

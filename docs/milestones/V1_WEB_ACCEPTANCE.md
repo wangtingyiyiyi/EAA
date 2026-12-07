@@ -141,8 +141,32 @@ Main 确认后已关闭本次 Web、Node 和 Agent 验收服务。PostgreSQL 554
 
 通过轮 Trace 的 SHA-256 为 `ae6e54e786ab8cd3815a3e2dc6e28dcf5238c8b32cb0e2391b5367027153d37d`，独立账本为 `553f8eda633de50ccc644d1b67f3edcce6b6d9070411423c3223d1fe8d19bc0a`。验收服务已在用户确认后关闭，日常问答沿用原账本和会话。
 
+<a id="ac-p02-accepted"></a>
+## AC-P02 基础语义追问验收
+
+2026-12-07，用户在 5176 隔离真实 Web 验收页的同一对话中各提交一次「本月销售额是多少？」和「那上月呢？」，确认 **AC-P02 PASS**。验收基线为 `5bdfdbeb647231695ffae79356f4ce697f6c414f`，13 文件快照 SHA-256 为 `098b22af04b1959b05da48e334b16548760143df281a2c2259308e562bd8fcc1`。工程提交 `0d16e4c89b97834f08f1ba77867160e1a6c2c44f` 已推送至 `origin/main`。
+
+首题完成后刷新，同一对话恢复了回答和分析结果。追问继承上一轮的已支付销售额指标，并以 `previous_month` 调用 `get_sales_metrics` 重新查询完整十月，产生独立的 Run 和分析 ID。验收后的只读刷新恢复了两轮结果，Trace 与账本均无新增。
+
+固定演示数据基准为 **2026-11-15 20:00 北京时间**，查询区间包含开始时刻、排除结束时刻。两期金额与订单数均与 [M1.3 独立诊断](../testing/M1.3_DIAGNOSTICS.json) 的 `monthly` 对应记录一致。
+
+| 问题 | 北京时间查询区间 | 已支付销售额 | 订单数 | Run ID | 实扣与完成 revision |
+| --- | --- | ---: | ---: | --- | --- |
+| 本月销售额是多少？ | `[2026-11-01 00:00, 2026-11-15 20:00)` | **¥1,557,228.00** | **257** | `run_d192996d9ab4484b8c6d9a41a78794ed` | **2M/1T · r7** |
+| 那上月呢？ | `[2026-10-01 00:00, 2026-11-01 00:00)` | **¥2,483,540.00** | **369** | `run_d1284b79e5e144f09dab1c2242158aab` | **2M/1T · r14** |
+
+两份 Trace 均记录两次 `deepseek-flash` 模型调用、一次销售工具 HTTP 200 与终态 `run.completed`。追问 Trace 的 `conversation.follow_up.resolved` 指向首轮 Run，工具请求记录 `periodIntent.kind=previous_month`。独立账本从 **r0** 经 **r7** 到 **r14**，合计实扣 **4M/2T**，余额 **0M/0T**，无有效或不确定预留。
+
+仓库外本机受限目录 `/private/tmp/eaa-ac-p02-real.TTPSeWXi/` 保留以下证据。验收服务已在用户确认后关闭，日常问答继续使用原会话和账本。
+
+| 证据文件 | SHA-256 |
+| --- | --- |
+| `traces/run_d192996d9ab4484b8c6d9a41a78794ed.jsonl` | `55580f24bd4b67e359dae321c3910096c62f4a5093b6689a9869a91111820bdf` |
+| `traces/run_d1284b79e5e144f09dab1c2242158aab.jsonl` | `e927471fef0f6608218a95ce8acfac927ed831a0462012746b7b9aec4788f69f` |
+| `budget/ac-p02-web.json` | `aeeaa28d1f8c4e727c1d1646967819ffdba222a005a625a1895ec8995902ffd8` |
+
 ## 验收边界
 
 - S05 已通过增长纠偏与客户拆解两个真实分支。商品拆解、持平、无订单和工具失败的证据为离线验证。
 - **AT-17、AT-18 正式库只读验收均已通过。** 冻结规范及各轮验收保留原时点记录。[AT-17/18 验收证据](../ROADMAP.md#m14-at17-at18-accepted) · [S01-A 冻结规范 V1.0](AGENT_S01_IMPLEMENTATION_SPEC.md)
-- [M1.4 Goal QA](../ROADMAP.md#m14-goal-qa-closed)经用户确认通过，M1.4 按销售分析主链路关闭。AC-08/09 已另行验收通过，AC-P02 语义追问依照 [V1 产品验收标准](../testing/ACCEPTANCE_CRITERIA.md)和[独立收尾安排](../ROADMAP.md#v1-interaction-closeout)另行实施及验收。
+- [M1.4 Goal QA](../ROADMAP.md#m14-goal-qa-closed)经用户确认通过，M1.4 按销售分析主链路关闭。[AC-08/09](#ac-08-09-accepted)和 [AC-P02](#ac-p02-accepted)均已通过独立 Web 验收。AC-P02 的真实验收覆盖上述两题，新旧对话隔离和无上下文澄清使用 Mock 验证。[V1 产品验收标准](../testing/ACCEPTANCE_CRITERIA.md) · [V1 收尾记录](../ROADMAP.md#v1-interaction-closeout)
