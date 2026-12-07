@@ -238,12 +238,12 @@ export function App() {
       onStop: daily.execution ? () => void daily.stop() : undefined, stopping: daily.stopping },
   );
 
-  return <AppShell analysisOpen={Boolean(current)} mode={current?.response.status === 'completed' ? current.response.mode : null}>
+  return <AppShell analysisOpen={Boolean(current)} mode={current?.response.status === 'completed' ? current.response.mode : null}
+    demoDataDescription={`演示数据基准 ${formatDateTime(SALES_DEMO_AS_OF)} 北京时间。「本月」和「上月」按此解释。`}
+    demoSalesDirector={v1Demo || v1Daily}>
     <div className="workspace">
       <section className="conversation-pane" aria-label="分析对话">
         <div className="conversation-scroll" role="region" aria-label="问题与对话记录" tabIndex={0}>
-          <p className="context-banner">演示数据基准 {formatDateTime(SALES_DEMO_AS_OF)} 北京时间。「本月」和「上月」按此解释。</p>
-          {(v1Demo || v1Daily) && <p className="context-banner">演示账号 · 销售总监</p>}
           {demo && <p className="context-banner"><strong>离线演示</strong> · 本页使用模拟模型和销售数据。</p>}
           {acceptance && <p className="context-banner"><strong>真实验收</strong> · 请提交下方验收问题。本次额度仅供一次问答。</p>}
           {v1Daily && daily.notice && <p className="context-banner" role="alert">{daily.notice}</p>}

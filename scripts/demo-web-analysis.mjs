@@ -232,6 +232,7 @@ async function verifyScenario(testCase) {
   try {
     await page.goto(origin);
     await page.getByText('离线演示', { exact: true }).waitFor();
+    await page.getByRole('button', { name: '演示数据说明' }).hover();
     await page.getByText(/演示数据基准.*2026\/11\/15 20:00/).waitFor();
     if (label === '本月') {
       await page.getByRole('link', { name: '服务诊断' }).click();
@@ -332,7 +333,7 @@ async function verifyV1() {
   const authHeaders = { Origin: origin, 'Content-Type': 'application/json' };
   try {
     await page.goto(origin);
-    await page.getByText('演示账号 · 销售总监', { exact: true }).waitFor();
+    await page.getByRole('banner').getByText('销售总监', { exact: true }).waitFor();
     assert.equal((await page.request.post(origin + '/api/analysis', {
       headers: { ...authHeaders, 'X-EAA-Demo-Actor': 'local-sales-director' }, data: { question: s01 },
     })).status(), 403);

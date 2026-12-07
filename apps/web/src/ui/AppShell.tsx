@@ -1,20 +1,39 @@
-import type { ReactNode } from 'react';
-import { ConfigProvider, Tag } from 'antd';
+import { useState, type ReactNode } from 'react';
+import { Avatar, ConfigProvider, Tag, Tooltip } from 'antd';
 import { appTheme } from './theme';
 
-export function AppShell({ children, analysisOpen = false, mode = null, activePage = 'analysis' }: {
+export function AppShell({
+  children, analysisOpen = false, mode = null, activePage = 'analysis', demoDataDescription, demoSalesDirector = false,
+}: {
   children: ReactNode; analysisOpen?: boolean; mode?: 'mock' | 'real' | null; activePage?: 'analysis' | 'preview' | 'examples' | 'system';
+  demoDataDescription?: string; demoSalesDirector?: boolean;
 }) {
+  const [showDemoData, setShowDemoData] = useState(false);
+
   return <ConfigProvider theme={appTheme}><div className="app-shell">
-    <header className="topbar">
+    <header className={demoDataDescription ? 'topbar topbar--demo-context' : 'topbar'}>
       <a className="brand" href="/" aria-label="经营分析工作台首页">
         <span className="brand-mark" aria-hidden="true">EA</span>
         <span><strong>经营分析工作台</strong><small>Enterprise Analytics Agent</small></span>
       </a>
-      <div className="topbar-meta">
+      <nav className="topbar-links" aria-label="页面导航">
         {activePage !== 'examples' && <a className="topbar-link" href="/example">问题示例</a>}
         <a className="topbar-link" href="/sys" aria-current={activePage === 'system' ? 'page' : undefined}>服务诊断</a>
-        <Tag bordered={false} color={mode === 'mock' ? 'gold' : 'green'}>{mode === 'mock' ? '模拟数据' : '本地环境'}</Tag>
+      </nav>
+      <div className="topbar-meta">
+        {demoDataDescription && <Tooltip title={demoDataDescription} placement="bottom" trigger={['hover', 'focus', 'click']}
+          open={showDemoData} onOpenChange={setShowDemoData}>
+          <button className="demo-data-trigger" type="button" aria-label="演示数据说明" aria-expanded={showDemoData}
+            onKeyDown={event => { if (event.key === 'Escape') setShowDemoData(false); }}>
+            <span aria-hidden="true">!</span>
+          </button>
+        </Tooltip>}
+        {demoSalesDirector && <div className="demo-account">
+          <Avatar size={30} aria-hidden="true">销</Avatar>
+          <span className="sr-only">演示账号 · </span>
+          <span>销售总监</span>
+        </div>}
+        <Tag className="topbar-environment" bordered={false} color={mode === 'mock' ? 'gold' : 'green'}>{mode === 'mock' ? '模拟数据' : '本地环境'}</Tag>
       </div>
     </header>
     <div className="shell-body">
