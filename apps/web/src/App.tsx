@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { parseAnalysisResponse, SALES_DEMO_AS_OF, type AnalysisResponse, type ConversationExecution } from '@eaa/shared';
 import type { TextAreaRef } from 'antd/es/input/TextArea';
-import { HealthCheck } from './HealthCheck';
 import { questionExamples, showQuarterExamples, showRegionRankingExamples } from './questionExamples';
 import { AppShell } from './ui/AppShell';
 import { AnalysisPanel } from './ui/AnalysisPanel';
@@ -252,14 +251,6 @@ export function App() {
             ? <WelcomeScreen prompts={examples} onSelect={prompt => { setQuestion(prompt); input.current?.focus(); }} />
           : <MessageList messages={messages} selectedResultId={selected} onSelectResult={setSelected}
             eventSummaryLabel={demo ? '个模拟运行事件' : undefined} />}
-          <details className="diagnostics">
-            <summary>服务诊断</summary>
-            {v1Daily && daily.stopClick && <p>
-              停止按钮点击 · <time dateTime={daily.stopClick.clickedAt}>{daily.stopClick.clickedAt}</time>
-              {' · Run ID '}<code>{daily.stopClick.runId}</code>
-            </p>}
-            <HealthCheck />
-          </details>
         </div>
         <MessageComposer inputRef={input} value={question} busy={pending !== null || (v1Daily && (!daily.loaded || daily.needsRecovery))} onChange={setQuestion} onSubmit={() => void submit()} />
       </section>

@@ -234,9 +234,10 @@ async function verifyScenario(testCase) {
     await page.getByText('离线演示', { exact: true }).waitFor();
     await page.getByText(/演示数据基准.*2026\/11\/15 20:00/).waitFor();
     if (label === '本月') {
-      await page.getByText('服务诊断', { exact: true }).click();
+      await page.getByRole('link', { name: '服务诊断' }).click();
       await page.getByRole('button', { name: '检查连接' }).click();
       await page.getByText('Web → Node API → Python Agent 连接正常').waitFor();
+      await page.getByRole('link', { name: '经营分析工作台首页' }).click();
       await page.getByRole('button', { name: question, exact: true }).click();
       assert.equal(await page.getByLabel('输入问题').inputValue(), question);
     }
@@ -608,11 +609,13 @@ async function verifyLive() {
       assert.deepEqual(await repeated.json(), { status: 'settled', requestId });
       await page.reload();
       await dialogue.getByText('分析已停止。', { exact: true }).waitFor();
-      const diagnostics = dialogue.locator('details.diagnostics');
-      await diagnostics.getByText('服务诊断', { exact: true }).click();
-      await diagnostics.getByText('停止按钮点击', { exact: false }).waitFor();
-      await diagnostics.getByText(running.execution.runId, { exact: true }).waitFor();
-      await diagnostics.getByText('服务诊断', { exact: true }).click();
+      assert.equal(await dialogue.getByText('服务健康检查', { exact: true }).count(), 0);
+      await page.getByRole('link', { name: '服务诊断' }).click();
+      await page.waitForURL('**/sys');
+      await page.getByText(running.execution.runId, { exact: true }).waitFor();
+      assert.equal(await page.locator('time').getAttribute('datetime'), browserClick.clickedAt);
+      await page.getByRole('link', { name: '经营分析工作台首页' }).click();
+      await dialogue.getByText('分析已停止。', { exact: true }).waitFor();
       assert.deepEqual((await turnFor(page, requestId)).execution, stopped.execution);
       assert.deepEqual(readLedger(), ledger);
       if (fixture.pause === 'tool') {

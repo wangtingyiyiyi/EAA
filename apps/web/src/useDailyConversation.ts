@@ -11,7 +11,7 @@ type Submission = { requestId: string; question: string };
 type Work = Submission & { deliver: boolean };
 type StopClick = { requestId: string; runId: string; clickedAt: string };
 
-function readStopClick(): StopClick | null {
+export function readStopClick(): StopClick | null {
   try {
     const value = JSON.parse(sessionStorage.getItem(stopClickKey) ?? 'null');
     if (value && isConversationRequestId(value.requestId) && typeof value.runId === 'string' &&
@@ -60,7 +60,6 @@ export function useDailyConversation(enabled: boolean) {
   const [notice, setNotice] = useState('');
   const [needsRecovery, setNeedsRecovery] = useState(false);
   const [stoppingId, setStoppingId] = useState<string | null>(null);
-  const [lastStopClick, setLastStopClick] = useState(readStopClick);
   const active = useRef(false);
   const stopInFlight = useRef<string | null>(null);
 
@@ -173,12 +172,11 @@ export function useDailyConversation(enabled: boolean) {
   async function stop() {
     if (!pendingId || !execution) return;
     const click = { requestId: pendingId, runId: execution.runId, clickedAt: new Date().toISOString() };
-    setLastStopClick(click);
     console.info('analysis.stop.clicked', click);
     try {
       sessionStorage.setItem(stopClickKey, JSON.stringify(click));
     } catch {
-      // The in-page and console entries still record this click.
+      // The console entry still records this click.
     }
     if (stopping || stopInFlight.current) return;
     stopInFlight.current = pendingId;
@@ -196,8 +194,5 @@ export function useDailyConversation(enabled: boolean) {
   }
   const latestRunId = current.turns.reduce<string | null>((latest, turn) =>
     turn.response?.status === 'completed' ? turn.response.runId : latest, null);
-  const stopClick = lastStopClick && current.turns.some(turn =>
-    turn.requestId === lastStopClick.requestId &&
-    (turn.execution?.runId ?? turn.response?.runId) === lastStopClick.runId) ? lastStopClick : null;
-  return { turns: current.turns, loaded, pending, execution, stopping, stop, stopClick, notice, needsRecovery, latestRunId, submit };
+  return { turns: current.turns, loaded, pending, execution, stopping, stop, notice, needsRecovery, latestRunId, submit };
 }
