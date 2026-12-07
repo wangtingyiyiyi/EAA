@@ -167,7 +167,7 @@ function liveEvents(execution: ConversationExecution): ExecutionEvent[] {
   }));
 }
 
-export function App() {
+export function App({ conversationId }: { conversationId?: string }) {
   const [question, setQuestion] = useState('');
   const [legacyPending, setPending] = useState<string | null>(null);
   const [legacyTurns, setTurns] = useState<Turn[]>([]);
@@ -175,7 +175,7 @@ export function App() {
   const input = useRef<TextAreaRef>(null);
   const requestInFlight = useRef(false);
   const demoSession = useRef(false);
-  const daily = useDailyConversation(v1Daily);
+  const daily = useDailyConversation(v1Daily, conversationId);
   const turns: Turn[] = v1Daily ? daily.turns.flatMap(turn => turn.response
     ? [{ question: turn.question, response: turn.response, ...(turn.execution ? { execution: turn.execution } : {}) }]
     : []) : legacyTurns;
@@ -243,16 +243,31 @@ export function App() {
     demoSalesDirector={v1Demo || v1Daily}>
     <div className="workspace">
       <section className="conversation-pane" aria-label="分析对话">
+        {v1Daily && daily.loaded && <div className="conversation-toolbar">
+          {daily.isCurrent ? <>
+            <button type="button" className="conversation-action" onClick={() => void daily.startNew()}
+              disabled={!daily.canStartNew || pending !== null || daily.needsRecovery || daily.creating}>新建对话</button>
+            {pending ? <span>请先完成或停止当前分析。</span>
+              : !daily.canStartNew && <span>请先确认当前分析已安全停止。</span>}
+          </> : <>
+            {daily.readOnly && <span>旧对话 · 只读</span>}
+            <a href="/chat">返回当前对话</a>
+          </>}
+        </div>}
         <div className="conversation-scroll" role="region" aria-label="问题与对话记录" tabIndex={0}>
           {demo && <p className="context-banner"><strong>离线演示</strong> · 本页使用模拟模型和销售数据。</p>}
           {acceptance && <p className="context-banner"><strong>真实验收</strong> · 请提交下方验收问题。本次额度仅供一次问答。</p>}
           {v1Daily && daily.notice && <p className="context-banner" role="alert">{daily.notice}</p>}
           {v1Daily && !daily.loaded ? (daily.notice ? null : <p role="status">正在恢复当前会话…</p>) : turns.length === 0 && !pending
-            ? <WelcomeScreen prompts={examples} onSelect={prompt => { setQuestion(prompt); input.current?.focus(); }} />
+            ? v1Daily && !daily.isCurrent
+              ? daily.readOnly && <p className="conversation-empty">该对话没有问答记录。</p>
+              : <WelcomeScreen prompts={examples} onSelect={prompt => { setQuestion(prompt); input.current?.focus(); }} />
           : <MessageList messages={messages} selectedResultId={selected} onSelectResult={setSelected}
             eventSummaryLabel={demo ? '个模拟运行事件' : undefined} />}
         </div>
-        <MessageComposer inputRef={input} value={question} busy={pending !== null || (v1Daily && (!daily.loaded || daily.needsRecovery))} onChange={setQuestion} onSubmit={() => void submit()} />
+        {(!v1Daily || daily.isCurrent) && <MessageComposer inputRef={input} value={question}
+          busy={pending !== null || (v1Daily && (!daily.loaded || daily.needsRecovery || daily.creating))}
+          onChange={setQuestion} onSubmit={() => void submit()} />}
       </section>
       {current?.response.status === 'completed' && <AnalysisPanel title="经营分析结果" question={current.question}
         badge={current.response.mode === 'mock' ? '模拟数据' : '可信结果'} blocks={resultBlocks(current.response)}

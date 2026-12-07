@@ -31,7 +31,7 @@ export function QuestionExamples() {
         <h1 id="examples-title">问题示例</h1>
         <p>相对时间按演示数据基准 {demoAsOf} 北京时间解释。</p>
         <p className="examples-legend">红点灰字标记待支持问题，供未来能力规划参考。</p>
-        <a href="/"><span aria-hidden="true">← </span>返回问答</a>
+        <a href="/chat"><span aria-hidden="true">← </span>返回问答</a>
       </header>
       <div className="examples-scroll" role="region" aria-label="示例题目清单" tabIndex={0}>
         <div className="examples-grid">

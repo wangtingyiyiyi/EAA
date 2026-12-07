@@ -10,6 +10,7 @@ from collections.abc import Callable
 from contextlib import closing
 from pathlib import Path
 from threading import Lock
+from uuid import uuid4
 
 from .analysis import analysis_error
 from .live_execution import LiveExecution
@@ -34,7 +35,7 @@ def _private_file(path: Path) -> int:
 
 
 class DailyConversation:
-    """The current conversation for the trusted local sales director."""
+    """One writable conversation and its read-only history for the local sales director."""
 
     def __init__(self, path: Path):
         parent = path.parent.lstat()
@@ -49,10 +50,23 @@ class DailyConversation:
             fcntl.flock(self._owner, fcntl.LOCK_EX | fcntl.LOCK_NB)
             os.close(_private_file(path))
             with closing(self._connect()) as db, db:
+                db.execute("BEGIN IMMEDIATE")
+                db.execute("""CREATE TABLE IF NOT EXISTS conversations (
+                    sequence INTEGER PRIMARY KEY,
+                    id TEXT NOT NULL UNIQUE,
+                    previous_id TEXT UNIQUE REFERENCES conversations(id)
+                )""")
+                if not db.execute("SELECT 1 FROM conversations LIMIT 1").fetchone():
+                    db.execute("INSERT INTO conversations (id) VALUES (?)", (str(uuid4()),))
                 db.execute("""CREATE TABLE IF NOT EXISTS turns (
                     sequence INTEGER PRIMARY KEY, request_id TEXT UNIQUE NOT NULL,
+                    conversation_id TEXT NOT NULL REFERENCES conversations(id),
                     question TEXT NOT NULL, http_status INTEGER, response TEXT
                 )""")
+                if "conversation_id" not in {row[1] for row in db.execute("PRAGMA table_info(turns)")}:
+                    db.execute("ALTER TABLE turns ADD COLUMN conversation_id TEXT REFERENCES conversations(id)")
+                    db.execute("UPDATE turns SET conversation_id = ?", (self._current_id(db),))
+                db.execute("CREATE INDEX IF NOT EXISTS turns_by_conversation ON turns (conversation_id, sequence)")
                 db.execute("""CREATE UNIQUE INDEX IF NOT EXISTS one_pending_turn
                     ON turns ((1)) WHERE response IS NULL""")
                 status, response = analysis_error("ANALYSIS_INTERRUPTED")
@@ -66,11 +80,32 @@ class DailyConversation:
         self._owner.close()
 
     def _connect(self) -> sqlite3.Connection:
-        return sqlite3.connect(self.path, timeout=1)
+        db = sqlite3.connect(self.path, timeout=1)
+        db.execute("PRAGMA foreign_keys = ON")
+        return db
 
-    def history(self) -> dict:
+    @staticmethod
+    def _current_id(db: sqlite3.Connection) -> str:
+        return db.execute("SELECT id FROM conversations ORDER BY sequence DESC LIMIT 1").fetchone()[0]
+
+    def _busy_error(self, db: sqlite3.Connection) -> str | None:
+        if db.execute("SELECT 1 FROM turns WHERE response IS NULL").fetchone():
+            return "ANALYSIS_BUSY"
+        with self._active_lock:
+            if self._active and self._active[1].blocked:
+                return "ANALYSIS_STOP_UNCONFIRMED"
+        return None
+
+    def history(self, conversation_id: str | None = None) -> dict | None:
         with closing(self._connect()) as db:
-            rows = db.execute("SELECT request_id, question, response FROM turns ORDER BY sequence").fetchall()
+            db.execute("BEGIN")
+            current = self._current_id(db)
+            selected = current if conversation_id is None else conversation_id
+            if selected != current and not db.execute("SELECT 1 FROM conversations WHERE id = ?", (selected,)).fetchone():
+                return None
+            rows = db.execute("""SELECT request_id, question, response FROM turns
+                WHERE conversation_id = ? ORDER BY sequence""", (selected,)).fetchall()
+            can_start_new = selected == current and self._busy_error(db) is None
         with self._active_lock:
             active = self._active
         turns = []
@@ -83,42 +118,68 @@ class DailyConversation:
             if execution is not None:
                 turn["execution"] = execution
             turns.append(turn)
-        return {"turns": turns}
+        return {"conversationId": selected, "isCurrent": selected == current,
+                "canStartNew": can_start_new, "turns": turns}
+
+    def start_new(self, expected_id: str) -> tuple[int, dict]:
+        with closing(self._connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            current = self._current_id(db)
+            if expected_id != current:
+                previous, = db.execute("SELECT previous_id FROM conversations WHERE id = ?", (current,)).fetchone()
+                if expected_id != previous:
+                    return analysis_error("CONVERSATION_READ_ONLY")
+                selected = current
+            else:
+                if code := self._busy_error(db):
+                    return analysis_error(code)
+                selected = str(uuid4())
+                db.execute("INSERT INTO conversations (id, previous_id) VALUES (?, ?)", (selected, current))
+        history = self.history(selected)
+        assert history is not None
+        return 200, history
 
     def stop(self, request_id: str) -> tuple[int, dict]:
-        with self._active_lock:
-            active = self._active
-            execution = active[1] if active and active[0] == request_id else None
-            accepted = execution.request_stop() if execution else False
+        execution = None
+        accepted = False
+        with closing(self._connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT response, conversation_id FROM turns WHERE request_id = ?", (request_id,)).fetchone()
+            if row and row[1] != self._current_id(db):
+                return analysis_error("CONVERSATION_READ_ONLY")
+            if row and row[0] is None:
+                with self._active_lock:
+                    active = self._active
+                    if active and active[0] == request_id:
+                        execution = active[1]
+                        accepted = execution.request_stop()
         if execution:
             return _stop_receipt(request_id, execution.run_id, accepted)
-        with closing(self._connect()) as db:
-            row = db.execute("SELECT response FROM turns WHERE request_id = ?", (request_id,)).fetchone()
         if row and row[0] is not None:
             return _stop_receipt(request_id, json.loads(row[0]).get("runId"), False)
         _logger.info("analysis.stop.handled requestId=%s runId=None status=404", request_id)
         return analysis_error("TURN_NOT_FOUND")
 
-    def submit(self, request_id: str, question: str, execute: Analyze) -> tuple[int, dict]:
+    def submit(self, conversation_id: str, request_id: str, question: str, execute: Analyze) -> tuple[int, dict]:
         with closing(self._connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
-            previous = db.execute("SELECT question, http_status, response FROM turns WHERE request_id = ?",
+            if conversation_id != self._current_id(db):
+                return analysis_error("CONVERSATION_READ_ONLY")
+            previous = db.execute("SELECT question, http_status, response, conversation_id FROM turns WHERE request_id = ?",
                                   (request_id,)).fetchone()
             if previous:
-                prior_question, status, response = previous
-                if prior_question != question:
+                prior_question, status, response, prior_conversation = previous
+                if prior_question != question or prior_conversation != conversation_id:
                     return analysis_error("REQUEST_ID_CONFLICT")
                 if response is not None:
                     stored = json.loads(response)
                     stored.pop("execution", None)
                     return status, stored
                 return 202, {"status": "pending", "requestId": request_id}
-            if db.execute("SELECT 1 FROM turns WHERE response IS NULL").fetchone():
-                return analysis_error("ANALYSIS_BUSY")
-            with self._active_lock:
-                if self._active and self._active[1].blocked:
-                    return analysis_error("ANALYSIS_STOP_UNCONFIRMED")
-            db.execute("INSERT INTO turns (request_id, question) VALUES (?, ?)", (request_id, question))
+            if code := self._busy_error(db):
+                return analysis_error(code)
+            db.execute("INSERT INTO turns (conversation_id, request_id, question) VALUES (?, ?, ?)",
+                       (conversation_id, request_id, question))
 
         execution = LiveExecution()
         with self._active_lock:

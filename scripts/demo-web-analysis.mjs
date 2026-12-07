@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -9,22 +9,25 @@ import { browserCache, ready, root, start, stopAll } from './lib.mjs';
 const action = process.argv[2];
 const v1 = action === '--v1' || action === '--verify-v1';
 const verifyLiveMode = action === '--verify-live';
+const verifyConversationMode = action === '--verify-conversations';
 const verifyExamples = action === '--verify-examples';
 const s05 = verifyLiveMode || verifyExamples || action === '--s05' || action === '--verify-s05';
 const s03 = s05 || action === '--s03' || action === '--verify-s03';
-const daily = s03 || action === '--daily' || action === '--verify-daily';
-const verify = verifyLiveMode || verifyExamples || action === '--verify' || action === '--verify-v1' || action === '--verify-daily' || action === '--verify-s03' || action === '--verify-s05';
+const daily = s03 || verifyConversationMode || action === '--daily' || action === '--verify-daily';
+const verify = verifyLiveMode || verifyConversationMode || verifyExamples || action === '--verify' || action === '--verify-v1' || action === '--verify-daily' || action === '--verify-s03' || action === '--verify-s05';
 if (process.argv.length > 3 || (action && !v1 && !daily && !verify)) {
-  throw new Error('Usage: node scripts/demo-web-analysis.mjs [--verify | --v1 | --verify-v1 | --daily | --verify-daily | --s03 | --verify-s03 | --s05 | --verify-s05 | --verify-examples | --verify-live]');
+  throw new Error('Usage: node scripts/demo-web-analysis.mjs [--verify | --v1 | --verify-v1 | --daily | --verify-daily | --s03 | --verify-s03 | --s05 | --verify-s05 | --verify-examples | --verify-live | --verify-conversations]');
 }
 const webPort = process.env.EAA_DEMO_WEB_PORT ?? '5174';
+const webHost = process.env.EAA_DEMO_WEB_HOST ?? '127.0.0.1';
 const apiPort = process.env.EAA_DEMO_API_PORT ?? '3011';
 const agentPort = process.env.EAA_DEMO_AGENT_PORT ?? '8011';
 for (const port of [webPort, apiPort, agentPort]) {
   if (!/^\d+$/.test(port) || Number(port) < 1024 || Number(port) > 65535) throw new Error('Invalid demo port');
 }
 assert.equal(new Set([webPort, apiPort, agentPort]).size, 3);
-const origin = `http://127.0.0.1:${webPort}`;
+assert(['127.0.0.1', '::1'].includes(webHost), 'The demo must bind to a loopback address');
+const origin = `http://${webHost === '::1' ? '[::1]' : webHost}:${webPort}`;
 const apiUrl = `http://127.0.0.1:${apiPort}`;
 const agentUrl = `http://127.0.0.1:${agentPort}`;
 const token = randomBytes(24).toString('hex');
@@ -70,7 +73,8 @@ async function launch(scenario, rankingCase = 'ties', quarterCase = 'increased',
     ...childEnv, API_PORT: apiPort, AGENT_BASE_URL: agentUrl, AGENT_WEB_RUN_TOKEN: token, ANALYSIS_WEB_ORIGIN: origin, ANALYSIS_V1_DEMO: v1 ? '1' : '0', ANALYSIS_V1_DAILY: daily ? '1' : '0',
   });
   const web = start('pnpm', ['--filter', '@eaa/web', 'dev'], {
-    ...childEnv, WEB_PORT: webPort, API_PROXY_TARGET: apiUrl, VITE_ANALYSIS_DEMO: '1', VITE_ANALYSIS_V1_DEMO: v1 ? '1' : '0', VITE_ANALYSIS_V1_DAILY: daily ? '1' : '0',
+    ...childEnv, WEB_HOST: webHost, WEB_PORT: webPort, API_PROXY_TARGET: apiUrl, VITE_ANALYSIS_DEMO: '1',
+    VITE_ANALYSIS_V1_DEMO: v1 ? '1' : '0', VITE_ANALYSIS_V1_DAILY: daily ? '1' : '0',
     ...(verifyExamples ? {} : { VITE_ANALYSIS_S05: s05 ? '1' : '0' }),
   });
   const exited = Promise.race([agent.done, api.done, web.done]);
@@ -502,7 +506,13 @@ async function verifyDaily() {
       assert.deepEqual(trace.filter(event => ['model.request.completed', 'tool.execution.completed'].includes(event.event))
         .map(event => event.data.attemptId), attempts.map(attempt => attempt.attemptId));
     }
+    const beforeFourth = await getHistory();
     const fourthResponse = page.waitForResponse(response => response.url() === endpoint + '/turns');
+    // A history snapshot taken before submission can arrive after a fast quota rejection.
+    await page.route(endpoint + '/' + beforeFourth.conversationId, async route => {
+      await fourthResponse;
+      await route.fulfill({ status: 200, json: beforeFourth });
+    }, { times: 1 });
     const fourth = (await submit(s01)).postDataJSON();
     assert.equal((await fourthResponse).status(), 429);
     const quota = page.getByRole('alert').filter({ hasText: '当前问答额度已用完，仍可查看已有结果。' });
@@ -524,6 +534,144 @@ async function verifyDaily() {
   }
 }
 
+
+async function verifyConversations() {
+  const endpoint = origin + '/api/v1/conversation';
+  const exactConversation = /\/chat\/[0-9a-f-]{36}$/;
+  const question = '本月销售额是多少？';
+  const requestOptions = data => ({ data, headers: { Origin: origin } });
+  await launch('success', 'ties', 'increased', 'tool');
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  try {
+    const input = page.getByLabel('输入问题');
+    const create = page.getByRole('button', { name: '新建对话', exact: true });
+    const result = page.getByRole('region', { name: '分析结果' });
+    const history = async (id = '') => {
+      const response = await page.request.get(id ? endpoint + '/' + id : endpoint);
+      assert.equal(response.status(), 200);
+      return response.json();
+    };
+    const submit = async () => {
+      await input.fill(question);
+      const receipt = page.waitForResponse(response => response.url() === endpoint + '/turns');
+      await page.getByRole('button', { name: '发送', exact: true }).click();
+      return { receipt };
+    };
+    await page.goto(origin);
+    await page.waitForURL(exactConversation);
+    const original = (await history()).conversationId;
+    const originalUrl = origin + '/chat/' + original;
+    assert.equal(page.url(), originalUrl);
+    const beforeAnyQuestion = readLedger();
+    const unauthenticated = await fetch(endpoint + '/new', {
+      method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ conversationId: original }),
+    });
+    assert.equal(unauthenticated.status, 403);
+    assert.deepEqual(readLedger(), beforeAnyQuestion);
+
+    const first = await submit();
+    await page.getByText('正在分析，刷新页面可恢复进度…').waitFor();
+    assert.equal(await create.isEnabled(), false);
+    const other = await context.newPage();
+    await other.goto(origin + '/chat');
+    await other.waitForURL(originalUrl);
+    const busy = await other.request.post(endpoint + '/new', requestOptions({ conversationId: original }));
+    assert.equal(busy.status(), 409);
+    assert.equal((await busy.json()).error.code, 'ANALYSIS_BUSY');
+    assert.equal((await history()).conversationId, original);
+
+    assert.equal((await first.receipt).status(), 200);
+    await result.getByText('¥1,557,228.00', { exact: true }).waitFor();
+    const old = await history(original);
+    assert.equal(old.turns.length, 1);
+    const oldResponse = old.turns[0].response;
+    assert.equal(oldResponse.mode, 'mock');
+    const oldTrace = path.join(directory,'traces',oldResponse.runId + '.jsonl');
+    const oldTraceBytes = readFileSync(oldTrace);
+    const afterFirst = readLedger();
+    assert.equal(afterFirst.revision, 7);
+
+    const forcedFailure = route => route.fulfill({ status: 503, json: {
+      status: 'error', runId: null, error: { code: 'CONVERSATION_UNAVAILABLE', message: '模拟新建失败。' },
+    } });
+    await input.fill('未提交的草稿');
+    await page.route(endpoint + '/new', forcedFailure);
+    await create.click();
+    await page.getByRole('alert').filter({ hasText: '模拟新建失败。' }).waitFor();
+    assert.equal(await input.inputValue(), '未提交的草稿');
+    assert.equal(page.url(), originalUrl);
+    assert.deepEqual(readLedger(), afterFirst);
+    await page.unroute(endpoint + '/new', forcedFailure);
+
+    const created = page.waitForResponse(response => response.url() === endpoint + '/new');
+    await create.click();
+    assert.equal((await created).status(), 200);
+    await page.waitForURL(url => exactConversation.test(url.pathname) && url.href !== originalUrl);
+    const newState = await history();
+    const newUrl = origin + '/chat/' + newState.conversationId;
+    await page.waitForURL(newUrl);
+    const welcome = page.locator('.welcome');
+    await welcome.waitFor();
+    assert.notEqual(newState.conversationId, original);
+    assert.deepEqual(newState.turns, []);
+    assert.equal(await input.inputValue(), '');
+    assert.equal(await result.count(), 0);
+    await page.reload();
+    await welcome.waitFor();
+    assert.equal(page.url(), newUrl);
+    await page.goBack();
+    await page.getByText('旧对话 · 只读', { exact: true }).waitFor();
+    assert.equal(page.url(), originalUrl);
+    await page.goForward();
+    await welcome.waitFor();
+    assert.equal(page.url(), newUrl);
+    const duplicate = await page.request.post(endpoint + '/new', requestOptions({ conversationId: original }));
+    assert.equal(duplicate.status(), 200);
+    assert.equal((await duplicate.json()).conversationId, newState.conversationId);
+
+    const oldSubmit = await other.request.post(endpoint + '/turns', requestOptions({
+      conversationId: original, requestId: randomUUID(), question,
+    }));
+    assert.equal(oldSubmit.status(), 409);
+    assert.equal((await oldSubmit.json()).error.code, 'CONVERSATION_READ_ONLY');
+    await other.goto(originalUrl);
+    await other.getByText('旧对话 · 只读', { exact: true }).waitFor();
+    assert.equal(await other.getByLabel('输入问题').count(), 0);
+    assert.equal(await other.getByRole('button', { name: '新建对话' }).count(), 0);
+    await other.getByText(oldResponse.runId, { exact: true }).waitFor();
+    assert.deepEqual((await history(original)).turns, old.turns);
+    assert.deepEqual(readFileSync(oldTrace), oldTraceBytes);
+    assert.deepEqual(readLedger(), afterFirst);
+    await other.getByRole('link', { name: '返回当前对话' }).click();
+    await other.waitForURL(newUrl);
+    await other.locator('.welcome').waitFor();
+
+    const second = await submit();
+    assert.equal((await second.receipt).status(), 200);
+    const afterSecond = await history(newState.conversationId);
+    assert.equal(afterSecond.turns.length, 1);
+    const newRun = afterSecond.turns[0].response.runId;
+    assert.notEqual(newRun, oldResponse.runId);
+    await page.reload();
+    await result.getByText(newRun, { exact: true }).waitFor();
+    assert.equal(await page.getByRole('button', { name: '查看关联分析结果' }).count(), 1);
+    const finalLedger = readLedger();
+    assert.equal(finalLedger.revision, 14);
+    assert.deepEqual(finalLedger.consumedAttempts.map(attempt => attempt.kind), ['model','tool','model','model','tool','model']);
+    assert.deepEqual(finalLedger.consumedAttempts.slice(0, 3), afterFirst.consumedAttempts);
+    assert.equal(readdirSync(path.join(directory,'traces')).length, 2);
+    await other.goto(origin + '/chat/' + randomUUID());
+    await other.getByRole('alert').filter({ hasText: '未找到该对话' }).waitFor();
+    assert.deepEqual(readLedger(), finalLedger);
+    console.log('PASS conversation URLs, empty welcome, restoration, pending gate, failed creation, archived read-only, and mock 4M/2T across two Runs');
+  } finally {
+    await context.close();
+    await stopAll();
+    clearFixture();
+  }
+}
 
 async function verifyLive() {
   const endpoint = origin + '/api/v1/conversation';
@@ -556,7 +704,7 @@ async function verifyLive() {
     const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
     try {
       await page.goto(origin);
-      const { requestId } = await submit(page, s01);
+      const { requestId, conversationId } = await submit(page, s01);
       const dialogue = page.getByRole('region', { name: '问题与对话记录' });
       const stop = page.getByRole('button', { name: '停止分析' });
       const liveStep = dialogue.locator('.execution-step--running').filter({ hasText: fixture.label });
@@ -572,7 +720,7 @@ async function verifyLive() {
         const unknown = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
         const missing = await page.request.post(endpoint + '/turns/' + unknown + '/stop', { headers: { Origin: origin } });
         assert.equal(missing.status(), 404);
-        const restored = page.waitForResponse(r => r.url() === endpoint && r.request().method() === 'GET');
+        const restored = page.waitForResponse(r => r.url() === endpoint + '/' + conversationId && r.request().method() === 'GET');
         await page.reload();
         assert.equal((await restored).status(), 200);
         await liveStep.waitFor();
@@ -857,6 +1005,7 @@ try {
       env: childEnv,
     });
     if (verifyLiveMode) await verifyLive();
+    else if (verifyConversationMode) await verifyConversations();
     else if (verifyExamples) await verifyQuestionExamples();
     else if (s05) await verifyS05();
     else if (s03) await verifyS03();

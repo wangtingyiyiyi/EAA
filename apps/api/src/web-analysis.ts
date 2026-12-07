@@ -1,6 +1,6 @@
 import express from 'express';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { isConversationRequestId, parseAnalysisResponse, parseConversationHistory, parseStopReceipt,
+import { isConversationId, isConversationRequestId, parseAnalysisResponse, parseConversationHistory, parseStopReceipt,
   V1_DEMO_ACTOR, type AnalysisResponse } from '@eaa/shared';
 
 export type WebAnalysisOptions = { token: string; origin: string; v1Demo?: boolean; v1Daily?: boolean };
@@ -148,19 +148,23 @@ function registerDailyConversation(app: express.Express, agent: URL, options: We
     next();
   };
 
-  async function relay(req: express.Request, res: express.Response, requestId?: string) {
+  async function relay(req: express.Request, res: express.Response, {
+    suffix = '', requestId, conversationId, previousId,
+  }: { suffix?: string; requestId?: string; conversationId?: string; previousId?: string } = {}) {
     const turns = requestId !== undefined;
+    const post = req.method === 'POST';
     try {
-      const upstream = await fetch(new URL('/internal/analysis/conversation' + (turns ? '/turns' : ''), agent), {
+      const upstream = await fetch(new URL('/internal/analysis/conversation' + suffix, agent), {
         method: req.method, redirect: 'error', signal: AbortSignal.timeout(turns ? 65_000 : 3000),
         headers: { Authorization: `Bearer ${options.token}`, 'X-EAA-Demo-Actor': V1_DEMO_ACTOR,
-          ...(turns ? { 'Content-Type': 'application/json' } : {}) },
-        ...(turns ? { body: req.body as string } : {}),
+          ...(post ? { 'Content-Type': 'application/json' } : {}) },
+        ...(post ? { body: req.body as string } : {}),
       });
       const body: unknown = await upstream.json();
       if (!turns && upstream.status === 200) {
         const history = parseConversationHistory(body);
-        if (history) { res.json(history); return; }
+        if (history && (!conversationId || history.conversationId === conversationId) &&
+            (!previousId || history.conversationId !== previousId)) { res.json(history); return; }
       } else if (turns && upstream.status === 202 && body && typeof body === 'object' &&
                  'status' in body && body.status === 'pending' && 'requestId' in body && body.requestId === requestId) {
         res.status(202).json({ status: 'pending', requestId });
@@ -180,6 +184,24 @@ function registerDailyConversation(app: express.Express, agent: URL, options: We
   }
 
   app.get(path, authorize, (req, res) => relay(req, res));
+  app.get(path + '/:conversationId', authorize, (req, res) => {
+    const { conversationId } = req.params;
+    if (!isConversationId(conversationId)) {
+      fail(res, 404, 'CONVERSATION_NOT_FOUND', '未找到该对话。');
+      return;
+    }
+    return relay(req, res, { suffix: '/' + conversationId, conversationId });
+  });
+  const jsonBody = express.text({ type: 'application/json', limit: '8kb', inflate: false });
+  app.post(path + '/new', authorize, jsonBody, async (req, res) => {
+    let body;
+    try { body = JSON.parse(req.body); } catch {}
+    if (!body || Object.keys(body).length !== 1 || !isConversationId(body.conversationId)) {
+      fail(res, 404, 'CONVERSATION_NOT_FOUND', '未找到该对话。');
+      return;
+    }
+    await relay(req, res, { suffix: '/new', previousId: body.conversationId });
+  });
   app.post(path + '/turns/:requestId/stop', authorize, async (req, res) => {
     const { requestId } = req.params;
     if (!isConversationRequestId(requestId)) {
@@ -214,14 +236,14 @@ function registerDailyConversation(app: express.Express, agent: URL, options: We
       return;
     }
     next();
-  }, express.text({ type: 'application/json', limit: '8kb', inflate: false }), async (req, res) => {
+  }, jsonBody, async (req, res) => {
     let body;
     try { body = JSON.parse(req.body); } catch {}
-    if (!body || Object.keys(body).length !== 2 || !isConversationRequestId(body.requestId) ||
+    if (!body || Object.keys(body).length !== 3 || !isConversationRequestId(body.requestId) || !isConversationId(body.conversationId) ||
         typeof body.question !== 'string' || !body.question.trim() || [...body.question.trim()].length > 1000) {
       fail(res, 400, 'INVALID_QUESTION', '请输入 1 到 1000 字符的问题。');
       return;
     }
-    await relay(req, res, body.requestId);
+    await relay(req, res, { suffix: '/turns', requestId: body.requestId });
   });
 }

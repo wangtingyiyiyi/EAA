@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  isConversationRequestId, parseAnalysisResponse, parseConversationHistory, parseStopReceipt,
-  type ConversationHistory,
+  isConversationId, isConversationRequestId, parseAnalysisResponse, parseConversationHistory, parseStopReceipt,
+  type ConversationHistory, type ConversationTurn,
 } from '@eaa/shared';
 
 const endpoint = '/api/v1/conversation';
 const pendingKey = 'eaa-v1-daily-pending';
 const stopClickKey = 'eaa-v1-stop-click';
-type Submission = { requestId: string; question: string };
+type Submission = { conversationId: string; requestId: string; question: string };
 type Work = Submission & { deliver: boolean };
 type StopClick = { requestId: string; runId: string; clickedAt: string };
+const emptyTurns: ConversationTurn[] = [];
 
 export function readStopClick(): StopClick | null {
   try {
@@ -36,9 +37,10 @@ function remember(value: Submission | null) {
 function remembered(): Submission | null {
   try {
     const value = JSON.parse(sessionStorage.getItem(pendingKey) ?? 'null');
-    if (value && isConversationRequestId(value.requestId) && typeof value.question === 'string' &&
+    if (value && isConversationId(value.conversationId) && isConversationRequestId(value.requestId) &&
+        typeof value.question === 'string' &&
         value.question.trim() && [...value.question].length <= 1000) {
-      return { requestId: value.requestId, question: value.question };
+      return { conversationId: value.conversationId, requestId: value.requestId, question: value.question };
     }
   } catch {
     // This data is only for recovering a request from the current tab.
@@ -46,21 +48,25 @@ function remembered(): Submission | null {
   return null;
 }
 
-async function history(signal: AbortSignal): Promise<ConversationHistory> {
-  const response = await fetch(endpoint, { signal, cache: 'no-store' });
+async function history(signal: AbortSignal, conversationId?: string): Promise<ConversationHistory | null> {
+  const url = conversationId ? endpoint + '/' + conversationId : endpoint;
+  const response = await fetch(url, { signal, cache: 'no-store' });
+  if (response.status === 404) return null;
   const body = response.ok && parseConversationHistory(await response.json());
   if (!body) throw new Error('Conversation unavailable');
   return body;
 }
 
-export function useDailyConversation(enabled: boolean) {
-  const [current, setCurrent] = useState<ConversationHistory>({ turns: [] });
+export function useDailyConversation(enabled: boolean, requestedConversationId?: string) {
+  const [current, setCurrent] = useState<ConversationHistory | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [work, setWork] = useState<Work | null>(null);
   const [notice, setNotice] = useState('');
   const [needsRecovery, setNeedsRecovery] = useState(false);
   const [stoppingId, setStoppingId] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
   const active = useRef(false);
+  const startInFlight = useRef(false);
   const stopInFlight = useRef<string | null>(null);
 
   useEffect(() => {
@@ -71,10 +77,25 @@ export function useDailyConversation(enabled: boolean) {
       try {
         const session = await fetch(endpoint + '/session', { method: 'POST', signal });
         if (session.status !== 204) throw new Error('Conversation session unavailable');
-        const conversation = await history(signal);
+        const conversation = await history(signal, requestedConversationId);
         if (signal.aborted) return;
+        if (!conversation) {
+          setNotice('未找到该对话。');
+          setLoaded(true);
+          return;
+        }
+        if (!requestedConversationId) {
+          const url = new URL(window.location.href);
+          url.pathname = '/chat/' + conversation.conversationId;
+          window.history.replaceState(window.history.state, '', url);
+        }
         setCurrent(conversation);
-        const saved = remembered();
+        if (!conversation.isCurrent) {
+          setLoaded(true);
+          return;
+        }
+        const local = remembered();
+        const saved = local?.conversationId === conversation.conversationId ? local : null;
         const savedTurn = saved && conversation.turns.find(turn => turn.requestId === saved.requestId);
         const pendingTurn = conversation.turns.find(turn => turn.response === null);
         if (savedTurn?.response) remember(null);
@@ -83,7 +104,8 @@ export function useDailyConversation(enabled: boolean) {
           setWork({ ...saved, deliver: true });
         } else if (pendingTurn) {
           active.current = true;
-          setWork({ requestId: pendingTurn.requestId, question: pendingTurn.question, deliver: false });
+          setWork({ conversationId: conversation.conversationId, requestId: pendingTurn.requestId,
+            question: pendingTurn.question, deliver: false });
         }
         setLoaded(true);
       } catch {
@@ -91,8 +113,15 @@ export function useDailyConversation(enabled: boolean) {
       }
     }
     void restore();
-    return () => controller.abort();
-  }, [enabled]);
+    function revalidateRestoredPage(event: PageTransitionEvent) {
+      if (event.persisted) window.location.reload();
+    }
+    window.addEventListener('pageshow', revalidateRestoredPage);
+    return () => {
+      controller.abort();
+      window.removeEventListener('pageshow', revalidateRestoredPage);
+    };
+  }, [enabled, requestedConversationId]);
 
   useEffect(() => {
     if (!work) return;
@@ -106,7 +135,7 @@ export function useDailyConversation(enabled: boolean) {
         try {
           const response = await fetch(endpoint + '/turns', {
             method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
-            body: JSON.stringify({ requestId: target.requestId, question: target.question }),
+            body: JSON.stringify({ conversationId: target.conversationId, requestId: target.requestId, question: target.question }),
           });
           if ([400, 409, 415].includes(response.status)) {
             const parsed = parseAnalysisResponse(await response.json());
@@ -121,15 +150,18 @@ export function useDailyConversation(enabled: boolean) {
       if (target.deliver) void deliver();
       try {
         while (!signal.aborted) {
-          const conversation = await history(signal);
+          // Only a read dispatched after delivery settles can confirm the turn is absent.
+          const settledBeforeRead = deliveryDone;
+          const conversation = await history(signal, target.conversationId);
           if (signal.aborted) return;
+          if (!conversation) throw new Error('Conversation unavailable');
           setCurrent(conversation);
           const turn = conversation.turns.find(item => item.requestId === target.requestId);
           if (turn?.response) {
             remember(null);
             return;
           }
-          if (!turn && deliveryDone) {
+          if (!turn && settledBeforeRead) {
             setNotice(terminalRejection || '暂时无法确认提交结果，请刷新以恢复原请求。');
             if (terminalRejection) remember(null);
             else setNeedsRecovery(true);
@@ -155,8 +187,9 @@ export function useDailyConversation(enabled: boolean) {
   }, [work]);
 
   function submit(question: string): boolean {
-    if (!loaded || needsRecovery || active.current || current.turns.some(turn => turn.response === null)) return false;
-    const submission = { requestId: crypto.randomUUID(), question };
+    if (!loaded || !current?.isCurrent || needsRecovery || active.current || startInFlight.current ||
+        current.turns.some(turn => turn.response === null)) return false;
+    const submission = { conversationId: current.conversationId, requestId: crypto.randomUUID(), question };
     active.current = true;
     remember(submission);
     setNotice('');
@@ -164,7 +197,38 @@ export function useDailyConversation(enabled: boolean) {
     return true;
   }
 
-  const pendingTurn = current.turns.find(turn => turn.response === null);
+  async function startNew() {
+    if (!current?.canStartNew || needsRecovery || active.current || startInFlight.current) return;
+    startInFlight.current = true;
+    setCreating(true);
+    setNotice('');
+    try {
+      const response = await fetch(endpoint + '/new', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ conversationId: current.conversationId }),
+      });
+      const body: unknown = await response.json();
+      const next = response.ok ? parseConversationHistory(body) : null;
+      if (next) {
+        remember(null);
+        window.location.assign('/chat/' + next.conversationId);
+        return;
+      }
+      const failure = parseAnalysisResponse(body);
+      setNotice(failure?.status === 'error' ? failure.error.message : '暂时无法新建对话，请稍后再试。');
+      if (failure?.status === 'error' && failure.error.code === 'CONVERSATION_READ_ONLY') {
+        setCurrent({ ...current, isCurrent: false, canStartNew: false });
+      }
+    } catch {
+      setNotice('暂时无法确认是否已新建对话，请重试或返回当前对话。');
+    } finally {
+      startInFlight.current = false;
+      setCreating(false);
+    }
+  }
+
+  const turns = current?.turns ?? emptyTurns;
+  const pendingTurn = turns.find(turn => turn.response === null);
   const pending = work?.question ?? pendingTurn?.question ?? null;
   const execution = pendingTurn?.execution;
   const pendingId = pendingTurn?.requestId;
@@ -192,7 +256,8 @@ export function useDailyConversation(enabled: boolean) {
       stopInFlight.current = null;
     }
   }
-  const latestRunId = current.turns.reduce<string | null>((latest, turn) =>
+  const latestRunId = turns.reduce<string | null>((latest, turn) =>
     turn.response?.status === 'completed' ? turn.response.runId : latest, null);
-  return { turns: current.turns, loaded, pending, execution, stopping, stop, notice, needsRecovery, latestRunId, submit };
+  return { turns, loaded, pending, execution, stopping, stop, notice, needsRecovery, latestRunId, submit, startNew, creating,
+    isCurrent: current?.isCurrent ?? false, readOnly: current?.isCurrent === false, canStartNew: current?.canStartNew ?? false };
 }

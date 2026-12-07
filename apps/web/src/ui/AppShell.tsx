@@ -38,7 +38,7 @@ export function AppShell({
     </header>
     <div className="shell-body">
       <nav className="light-nav" aria-label="主导航">
-        <a className="nav-item" href="/" aria-label="分析对话" title="分析对话" aria-current={activePage === 'analysis' ? 'page' : undefined}>✦</a>
+        <a className="nav-item" href="/chat" aria-label="分析对话" title="分析对话" aria-current={activePage === 'analysis' ? 'page' : undefined}>✦</a>
         <a className="nav-item" href="/example" aria-label="问题示例" title="问题示例" aria-current={activePage === 'examples' ? 'page' : undefined}>≡</a>
         <a className="nav-item" href="/preview" aria-label="组件预览" title="组件预览" aria-current={activePage === 'preview' ? 'page' : undefined}>▦</a>
         <a className="nav-item" href="/sys" aria-label="服务诊断" title="服务诊断" aria-current={activePage === 'system' ? 'page' : undefined}>⚙</a>

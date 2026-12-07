@@ -27,6 +27,8 @@ _ERRORS = {
     "ANALYSIS_BUSY": (409, "已有分析正在执行，请等待完成。"),
     "ANALYSIS_CANCELLED": (409, "分析已停止。"),
     "TURN_NOT_FOUND": (404, "未找到要停止的分析。"),
+    "CONVERSATION_NOT_FOUND": (404, "未找到该对话。"),
+    "CONVERSATION_READ_ONLY": (409, "该对话已归档，请返回当前对话。"),
     "ANALYSIS_STOP_UNCONFIRMED": (503, "无法确认分析已安全停止，请检查服务状态。"),
     "REQUEST_ID_CONFLICT": (409, "该请求已关联到另一道问题。"),
     "ANALYSIS_INTERRUPTED": (503, "上次分析因服务重启中断，请查看已有结果。"),

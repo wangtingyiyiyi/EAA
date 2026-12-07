@@ -82,12 +82,15 @@ export type ConversationExecution = {
 export type ConversationTurn = {
   requestId: string; question: string; response: AnalysisResponse | null; execution?: ConversationExecution;
 };
-export type ConversationHistory = { turns: ConversationTurn[] };
+export type ConversationHistory = {
+  conversationId: string; isCurrent: boolean; canStartNew: boolean; turns: ConversationTurn[];
+};
 export type StopReceipt = { status: 'stopping' | 'settled'; requestId: string };
 
 export function isConversationRequestId(value: unknown): value is string {
   return typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value);
 }
+export const isConversationId = isConversationRequestId;
 
 export function parseStopReceipt(value: unknown): StopReceipt | null {
   if (!record(value) || (value.status !== 'stopping' && value.status !== 'settled') ||
@@ -123,7 +126,8 @@ function parseExecution(value: unknown, response: AnalysisResponse | null): Conv
 }
 
 export function parseConversationHistory(value: unknown): ConversationHistory | null {
-  if (!record(value) || !Array.isArray(value.turns)) return null;
+  if (!record(value) || !isConversationId(value.conversationId) || typeof value.isCurrent !== 'boolean' ||
+      typeof value.canStartNew !== 'boolean' || !Array.isArray(value.turns)) return null;
   const turns: ConversationTurn[] = [];
   const ids = new Set<string>();
   for (const turn of value.turns) {
@@ -137,7 +141,9 @@ export function parseConversationHistory(value: unknown): ConversationHistory | 
     turns.push({ requestId: turn.requestId, question: turn.question, response,
       ...(execution === undefined ? {} : { execution }) });
   }
-  return { turns };
+  const pending = turns.filter(turn => turn.response === null).length;
+  if (pending > 1 || (!value.isCurrent && (pending || value.canStartNew)) || (pending && value.canStartNew)) return null;
+  return { conversationId: value.conversationId, isCurrent: value.isCurrent, canStartNew: value.canStartNew, turns };
 }
 
 function parseComparison<Basis extends string>(value: unknown, periodStart: string, basis: Basis): SalesComparison<Basis> | null {

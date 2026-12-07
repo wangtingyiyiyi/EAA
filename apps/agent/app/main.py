@@ -18,7 +18,11 @@ from .config import load_config
 from .contracts import ContractError, strict_json_loads
 from .conversation import Analyze, DailyConversation
 
-_REQUEST_ID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
+_UUID4 = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
+
+
+def _valid_id(value: object) -> bool:
+    return isinstance(value, str) and _UUID4.fullmatch(value) is not None
 
 
 class HealthResponse(BaseModel):
@@ -55,7 +59,7 @@ def create_app(web_token: str, execute: Callable[[str], tuple[int, dict]], *, v1
             return "FORBIDDEN"
         return None
 
-    async def read_submission(request: Request, *, with_id: bool = False) -> dict | None:
+    async def read_object(request: Request) -> dict | None:
         if request.headers.get("content-type", "").split(";", 1)[0].lower() != "application/json":
             return None
         raw = bytearray()
@@ -67,13 +71,17 @@ def create_app(web_token: str, execute: Callable[[str], tuple[int, dict]], *, v1
             body = strict_json_loads(raw.decode("utf-8"))
         except (ContractError, UnicodeDecodeError, RecursionError):
             return None
-        fields = {"question", "requestId"} if with_id else {"question"}
-        if not isinstance(body, dict) or set(body) != fields or not isinstance(body["question"], str):
+        return body if isinstance(body, dict) else None
+
+    async def read_submission(request: Request, *, conversation_turn: bool = False) -> dict | None:
+        body = await read_object(request)
+        fields = {"question", "requestId", "conversationId"} if conversation_turn else {"question"}
+        if body is None or set(body) != fields or not isinstance(body["question"], str):
             return None
         body["question"] = body["question"].strip()
         if not 1 <= len(body["question"]) <= MAX_QUESTION_LENGTH:
             return None
-        if with_id and (not isinstance(body["requestId"], str) or not _REQUEST_ID.fullmatch(body["requestId"])):
+        if conversation_turn and not (_valid_id(body["requestId"]) and _valid_id(body["conversationId"])):
             return None
         return body
 
@@ -98,14 +106,39 @@ def create_app(web_token: str, execute: Callable[[str], tuple[int, dict]], *, v1
         finally:
             active_run.release()
 
-    @app.get("/internal/analysis/conversation")
-    async def conversation(request: Request) -> JSONResponse:
+    async def conversation_history(request: Request, conversation_id: str | None = None) -> JSONResponse:
         if daily is None:
             return fail("ANALYSIS_DISABLED")
         if code := authorization_error(request):
             return fail(code)
+        if conversation_id is not None and not _valid_id(conversation_id):
+            return fail("CONVERSATION_NOT_FOUND")
         try:
-            return JSONResponse(await run_in_threadpool(daily.history))
+            history = await run_in_threadpool(daily.history, conversation_id)
+            return fail("CONVERSATION_NOT_FOUND") if history is None else JSONResponse(history)
+        except sqlite3.Error:
+            return fail("CONVERSATION_UNAVAILABLE")
+
+    @app.get("/internal/analysis/conversation")
+    async def conversation(request: Request) -> JSONResponse:
+        return await conversation_history(request)
+
+    @app.get("/internal/analysis/conversation/{conversation_id}")
+    async def saved_conversation(request: Request, conversation_id: str) -> JSONResponse:
+        return await conversation_history(request, conversation_id)
+
+    @app.post("/internal/analysis/conversation/new")
+    async def start_conversation(request: Request) -> JSONResponse:
+        if daily is None:
+            return fail("ANALYSIS_DISABLED")
+        if code := authorization_error(request):
+            return fail(code)
+        body = await read_object(request)
+        if body is None or set(body) != {"conversationId"} or not _valid_id(body["conversationId"]):
+            return fail("CONVERSATION_NOT_FOUND")
+        try:
+            status, payload = await run_in_threadpool(daily.start_new, body["conversationId"])
+            return JSONResponse(payload, status_code=status)
         except sqlite3.Error:
             return fail("CONVERSATION_UNAVAILABLE")
 
@@ -115,11 +148,12 @@ def create_app(web_token: str, execute: Callable[[str], tuple[int, dict]], *, v1
             return fail("ANALYSIS_DISABLED")
         if code := authorization_error(request):
             return fail(code)
-        body = await read_submission(request, with_id=True)
+        body = await read_submission(request, conversation_turn=True)
         if body is None:
             return fail("INVALID_QUESTION")
         try:
-            status, payload = await run_in_threadpool(daily.submit, body["requestId"], body["question"], execute_daily)
+            status, payload = await run_in_threadpool(
+                daily.submit, body["conversationId"], body["requestId"], body["question"], execute_daily)
             return JSONResponse(payload, status_code=status)
         except sqlite3.Error:
             return fail("CONVERSATION_UNAVAILABLE")
@@ -130,7 +164,7 @@ def create_app(web_token: str, execute: Callable[[str], tuple[int, dict]], *, v1
             return fail("ANALYSIS_DISABLED")
         if code := authorization_error(request):
             return fail(code)
-        if not _REQUEST_ID.fullmatch(request_id):
+        if not _valid_id(request_id):
             return fail("TURN_NOT_FOUND")
         try:
             status, payload = await run_in_threadpool(daily.stop, request_id)
