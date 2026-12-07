@@ -11,6 +11,61 @@ from app.budget import (BudgetError, WEB_V1_DAILY_ALLOCATION, WEB_V1_DAILY_POLIC
 from app.conversation import DailyConversation
 
 
+def _current_sales(_question, execution):
+    return 200, {"status": "completed", "runId": execution.run_id, "result": {
+        "analysisAsOf": "2026-11-15T12:00:00.000Z",
+        "period": {"start": "2026-11-01T00:00:00+08:00", "endExclusive": "2026-11-15T20:00:00+08:00"},
+    }}
+
+
+def test_follow_up_uses_persisted_immediate_turn_and_replays_original_question(tmp_path):
+    path = tmp_path / "conversation.sqlite3"
+    conversation = DailyConversation(path)
+    conversation_id = conversation.history()["conversationId"]
+    _, first = conversation.submit(conversation_id, "one", "本月销售额是多少？", _current_sales)
+    conversation.close()
+    conversation = DailyConversation(path)
+    question = "那上月呢？"
+
+    def run(execution_question, execution):
+        assert execution_question == "上月销售额是多少？"
+        assert execution.follow_up_source_run_id == first["runId"]
+        assert execution.run_id != first["runId"]
+        return analysis_error("ANALYSIS_FAILED", execution.run_id)
+
+    try:
+        follow_up = conversation.submit(conversation_id, "two", question, run)
+        assert follow_up[0] == 502
+        assert conversation.history()["turns"][1]["question"] == question
+        assert conversation.submit(conversation_id, "two", question, lambda *_: pytest.fail("replayed")) == follow_up
+        assert conversation.submit(conversation_id, "two", "上月销售额是多少？", lambda *_: pytest.fail("replayed"))[0] == 409
+    finally:
+        conversation.close()
+
+
+@pytest.mark.parametrize("intervening, follow_up", [
+    (None, "那呢？"),
+    ("本月销售额是多少？", "那上月呢？"),
+    ("本月订单数是多少？", "那上月呢？"),
+    ("上月销售额是多少？", "上个月呢？"),
+])
+def test_follow_up_clarifies_missing_time_or_incompatible_immediate_turn(tmp_path, intervening, follow_up):
+    conversation = DailyConversation(tmp_path / "conversation.sqlite3")
+    conversation_id = conversation.history()["conversationId"]
+    try:
+        conversation.submit(conversation_id, "old", "本月销售额是多少？", _current_sales)
+        if intervening:
+            execute = (lambda *_: analysis_error("ANALYSIS_CANCELLED")) if intervening.startswith("本月销售额") else _current_sales
+            conversation.submit(conversation_id, "intervening", intervening, execute)
+        never_run = lambda *_: pytest.fail("clarification started a Run")
+        expected = analysis_error("CLARIFY_FOLLOW_UP")
+        assert conversation.submit(conversation_id, "follow_up", follow_up, never_run) == expected
+        assert conversation.submit(conversation_id, "follow_up", follow_up, never_run) == expected
+        assert conversation.history()["turns"][-1]["response"] == expected[1]
+    finally:
+        conversation.close()
+
+
 def test_claim_is_exclusive_and_replay_preserves_stored_result(tmp_path):
     path = tmp_path / "conversation.sqlite3"
     conversation = DailyConversation(path)

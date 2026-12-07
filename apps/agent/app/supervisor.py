@@ -329,6 +329,11 @@ class Supervisor:
                 "caseId": WEB_ACCEPTANCE_CASES[allocation_id] if is_web_acceptance else payload.get("caseId", ""),
                 **({"actorId": WEB_V1_DEMO_ACTOR} if is_v1_web else {}),
             })
+            if execution is not None and execution.follow_up_source_run_id is not None:
+                safe_trace("conversation.follow_up.resolved", "initialized", {
+                    "sourceRunId": execution.follow_up_source_run_id,
+                    "metric": "paid_sales_amount", "periodIntent": "previous_month",
+                })
             while self.clock() < deadline:
                 if execution is not None:
                     execution.check_stop()

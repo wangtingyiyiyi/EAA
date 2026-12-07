@@ -4,7 +4,7 @@ from decimal import Decimal
 from typing import Any
 
 from .contracts import ContractError, RegionRankingEvidence, strict_json_loads
-from .tools import MonthIntent, RANKING_GATEWAY_TOOL, _UUID, _expected_window, _money, _object, parse_timestamp
+from .tools import MonthIntent, RANKING_GATEWAY_TOOL, _UUID, _money, _object, expected_month_window, parse_timestamp
 
 
 def build_ranking_evidence(value: Any) -> RegionRankingEvidence:
@@ -26,7 +26,7 @@ def build_ranking_evidence(value: Any) -> RegionRankingEvidence:
     period = _object(context["currentPeriod"], {"start", "endExclusive"}, "ranking period")
     start, end = parse_timestamp(period["start"]), parse_timestamp(period["endExclusive"])
     reference = parse_timestamp(context["analysisAsOf"])
-    if start >= end or (start, end) != _expected_window(MonthIntent("current_month"), reference):
+    if start >= end or (start, end) != expected_month_window(MonthIntent("current_month"), reference):
         raise ContractError("Invalid ranking period")
 
     total = _money(result["salesAmount"], "ranking total")

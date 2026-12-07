@@ -26,6 +26,8 @@ def run_controlled(command: str, question: str, config: TrustedConfig, ledger: B
                    else DECLINE_PHASES if decline_enabled else RUN_PHASES)
     payload = {"command": command, "question": question, "phases": list(phase_order),
                "answerValidation": command == "run", "entrypoint": "web" if web_entrypoint else "cli"}
+    if execution is not None and execution.follow_up_source_run_id is not None:
+        payload["require_previous_month_sales"] = True
     try:
         try:
             outcome = Supervisor(run_timeout=config.run_timeout_seconds).execute_controlled(

@@ -4,6 +4,7 @@ import fcntl
 import json
 import logging
 import os
+import re
 import sqlite3
 import stat
 from collections.abc import Callable
@@ -14,9 +15,38 @@ from uuid import uuid4
 
 from .analysis import analysis_error
 from .live_execution import LiveExecution
+from .tools import MonthIntent, expected_month_window, parse_timestamp
 
 Analyze = Callable[[str, LiveExecution], tuple[int, dict]]
 _logger = logging.getLogger("uvicorn.error")
+_CURRENT_SALES_QUESTIONS = {"本月销售额是多少", "本月销售额", "这个月卖了多少"}
+_PREVIOUS_MONTH_FOLLOW_UPS = {"那上月呢", "那上个月呢", "上月呢", "上个月呢"}
+_UNSPECIFIED_FOLLOW_UPS = {"那呢", "那这个呢"}
+
+
+def _question_key(question: str) -> str:
+    return "".join(question.split()).rstrip("？?")
+
+
+def _sales_source_run(previous: tuple[str, str | None] | None) -> str | None:
+    if not previous or _question_key(previous[0]) not in _CURRENT_SALES_QUESTIONS or previous[1] is None:
+        return None
+    try:
+        response = json.loads(previous[1])
+        run_id = response["runId"]
+        if response["status"] != "completed" or not isinstance(run_id, str) or not re.fullmatch(r"run_[0-9a-f]{32}", run_id):
+            return None
+        result = response["result"]
+        if {"comparison", "ranking", "quarter"} & result.keys():
+            return None
+        reference = parse_timestamp(result["analysisAsOf"])
+        period = result["period"]
+        window = (parse_timestamp(period["start"]), parse_timestamp(period["endExclusive"]))
+        if window == expected_month_window(MonthIntent("current_month"), reference) and window[0] < window[1]:
+            return run_id
+    except (KeyError, TypeError, AttributeError, ValueError):
+        return None
+    return None
 
 
 def _stop_receipt(request_id: str, run_id: str | None, accepted: bool) -> tuple[int, dict]:
@@ -161,6 +191,7 @@ class DailyConversation:
         return analysis_error("TURN_NOT_FOUND")
 
     def submit(self, conversation_id: str, request_id: str, question: str, execute: Analyze) -> tuple[int, dict]:
+        execution_question, source_run_id = question, None
         with closing(self._connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
             if conversation_id != self._current_id(db):
@@ -178,14 +209,27 @@ class DailyConversation:
                 return 202, {"status": "pending", "requestId": request_id}
             if code := self._busy_error(db):
                 return analysis_error(code)
+            key = _question_key(question)
+            if key in _PREVIOUS_MONTH_FOLLOW_UPS:
+                source_run_id = _sales_source_run(db.execute(
+                    """SELECT question, response FROM turns
+                    WHERE conversation_id = ? ORDER BY sequence DESC LIMIT 1""", (conversation_id,)
+                ).fetchone())
+                execution_question = "上月销售额是多少？"
+            if key in _UNSPECIFIED_FOLLOW_UPS or (key in _PREVIOUS_MONTH_FOLLOW_UPS and source_run_id is None):
+                status, response = analysis_error("CLARIFY_FOLLOW_UP")
+                db.execute("""INSERT INTO turns (conversation_id, request_id, question, http_status, response)
+                    VALUES (?, ?, ?, ?, ?)""",
+                    (conversation_id, request_id, question, status, json.dumps(response, ensure_ascii=False)))
+                return status, response
             db.execute("INSERT INTO turns (conversation_id, request_id, question) VALUES (?, ?, ?)",
                        (conversation_id, request_id, question))
 
-        execution = LiveExecution()
+        execution = LiveExecution(follow_up_source_run_id=source_run_id)
         with self._active_lock:
             self._active = request_id, execution
         try:
-            status, response = execute(question, execution)
+            status, response = execute(execution_question, execution)
         except Exception:
             status, response = analysis_error("ANALYSIS_FAILED")
         execution.seal()

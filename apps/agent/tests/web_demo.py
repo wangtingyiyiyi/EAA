@@ -82,6 +82,9 @@ class MockCompletions:
             else:
                 intent = ({"kind": "explicit_month", "year": int(explicit[0][0]), "month": int(explicit[0][1])}
                           if explicit else {"kind": kinds[0]})
+            if (question == "上月销售额是多少？"
+                    and os.environ.get("EAA_WEB_FIXTURE_WRONG_FOLLOW_UP") == "1"):
+                intent = {"kind": "current_month"}
             if intent:
                 calls = [SimpleNamespace(id=f"{self.run_id}:mock-tool", function=SimpleNamespace(
                     name=tool_name, arguments=json.dumps({"periodIntent": intent}),
@@ -215,7 +218,10 @@ def worker(connection, run_id: str, payload: dict) -> dict:
                        transport=httpx.MockTransport(lambda request: mock_gateway(request, scenario))) as gateway:
         return NativeRuntime(model=model, adapter=gateway, admission=WorkerAdmission(connection, run_id),
                              emit=emit, relative_months=True, allow_comparison=v1_demo,
-                             allow_ranking=ranking, allow_decline=decline).run(payload["question"], run_id).as_dict()
+                             allow_ranking=ranking, allow_decline=decline).run(
+                                 payload["question"], run_id,
+                                 require_previous_month_sales=payload.get("require_previous_month_sales") is True,
+                             ).as_dict()
 
 
 def main() -> None:

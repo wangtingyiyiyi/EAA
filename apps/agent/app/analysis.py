@@ -39,6 +39,7 @@ _ERRORS = {
     "BUDGET_LEDGER_INVALID": (503, "分析额度暂不可用。"),
     "DATA_SOURCE_UNAVAILABLE": (503, "销售数据暂不可用。"),
     "CLARIFY_MONTH": (422, "你想查本月、上月，还是某个明确的年月？"),
+    "CLARIFY_FOLLOW_UP": (422, "请明确要查询的月份和指标，例如「上月销售额是多少？」。"),
     "UNSUPPORTED_QUERY": (422, "当前支持全公司单月销售额和订单数查询。"),
     "COVERAGE_INSUFFICIENT": (422, "数据未覆盖所选月份。可指定有覆盖的月份，或查询截至演示基准的本月。"),
     "COVERAGE_UNKNOWN": (503, "当前无法确认该期间的数据覆盖范围。"),

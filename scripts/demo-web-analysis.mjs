@@ -10,13 +10,14 @@ const action = process.argv[2];
 const v1 = action === '--v1' || action === '--verify-v1';
 const verifyLiveMode = action === '--verify-live';
 const verifyConversationMode = action === '--verify-conversations';
+const verifyFollowUpMode = action === '--verify-follow-up';
 const verifyExamples = action === '--verify-examples';
 const s05 = verifyLiveMode || verifyExamples || action === '--s05' || action === '--verify-s05';
 const s03 = s05 || action === '--s03' || action === '--verify-s03';
-const daily = s03 || verifyConversationMode || action === '--daily' || action === '--verify-daily';
-const verify = verifyLiveMode || verifyConversationMode || verifyExamples || action === '--verify' || action === '--verify-v1' || action === '--verify-daily' || action === '--verify-s03' || action === '--verify-s05';
+const daily = s03 || verifyConversationMode || verifyFollowUpMode || action === '--daily' || action === '--verify-daily';
+const verify = verifyLiveMode || verifyConversationMode || verifyFollowUpMode || verifyExamples || action === '--verify' || action === '--verify-v1' || action === '--verify-daily' || action === '--verify-s03' || action === '--verify-s05';
 if (process.argv.length > 3 || (action && !v1 && !daily && !verify)) {
-  throw new Error('Usage: node scripts/demo-web-analysis.mjs [--verify | --v1 | --verify-v1 | --daily | --verify-daily | --s03 | --verify-s03 | --s05 | --verify-s05 | --verify-examples | --verify-live | --verify-conversations]');
+  throw new Error('Usage: node scripts/demo-web-analysis.mjs [--verify | --v1 | --verify-v1 | --daily | --verify-daily | --s03 | --verify-s03 | --s05 | --verify-s05 | --verify-examples | --verify-live | --verify-conversations | --verify-follow-up]');
 }
 const webPort = process.env.EAA_DEMO_WEB_PORT ?? '5174';
 const webHost = process.env.EAA_DEMO_WEB_HOST ?? '127.0.0.1';
@@ -57,7 +58,7 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
   });
 }
 
-async function launch(scenario, rankingCase = 'ties', quarterCase = 'increased', pauseStage = '') {
+async function launch(scenario, rankingCase = 'ties', quarterCase = 'increased', pauseStage = '', wrongFollowUp = false) {
   const ranking = daily ? execFileSync(path.join(root, 'apps/api/node_modules/.bin/tsx'),
     ['tests/sales/s03-fixture.ts', rankingCase], { cwd: path.join(root, 'apps/api'), env: childEnv, encoding: 'utf8' }) : '';
   const quarter = s05 ? execFileSync(path.join(root, 'apps/api/node_modules/.bin/tsx'),
@@ -65,10 +66,10 @@ async function launch(scenario, rankingCase = 'ties', quarterCase = 'increased',
   directory = mkdtempSync(path.join(tmpdir(), 'eaa-web-analysis-'));
   const agent = start(path.join(root, 'apps/agent/.venv/bin/python'),
     ['-m', 'tests.web_demo', '--port', agentPort, '--runtime', directory, '--scenario', scenario,
-      ...(daily ? ['--daily', '--delay', verify && !s03 ? '2' : '0'] : v1 ? ['--v1'] : verify ? [] : ['--interactive']),
+      ...(daily ? ['--daily', '--delay', verify && !s03 && !verifyFollowUpMode ? '2' : '0'] : v1 ? ['--v1'] : verify ? [] : ['--interactive']),
       ...(verifyExamples ? ['--examples'] : [])],
     { ...childEnv, AGENT_WEB_RUN_TOKEN: token, EAA_WEB_FIXTURE_RANKING: ranking, EAA_WEB_FIXTURE_S05: quarter,
-      EAA_WEB_FIXTURE_PAUSE_STAGE: pauseStage }, path.join(root, 'apps/agent'));
+      EAA_WEB_FIXTURE_PAUSE_STAGE: pauseStage, EAA_WEB_FIXTURE_WRONG_FOLLOW_UP: wrongFollowUp ? '1' : '' }, path.join(root, 'apps/agent'));
   const api = start('pnpm', ['--filter', '@eaa/api', 'exec', 'tsx', 'src/index.ts'], {
     ...childEnv, API_PORT: apiPort, AGENT_BASE_URL: agentUrl, AGENT_WEB_RUN_TOKEN: token, ANALYSIS_WEB_ORIGIN: origin, ANALYSIS_V1_DEMO: v1 ? '1' : '0', ANALYSIS_V1_DAILY: daily ? '1' : '0',
   });
@@ -673,6 +674,122 @@ async function verifyConversations() {
   }
 }
 
+async function verifyFollowUp(wrongPeriod) {
+  await launch('success', 'ties', 'increased', '', wrongPeriod);
+  const context = await browser.newContext();
+  await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+  const page = await context.newPage();
+  const endpoint = origin + '/api/v1/conversation';
+  const firstQuestion = '本月销售额是多少？';
+  const followUp = '那上月呢？';
+  const clarification = '请明确要查询的月份和指标，例如「上月销售额是多少？」。';
+  const result = page.getByRole('region', { name: '分析结果' });
+  const traces = () => readdirSync(path.join(directory, 'traces')).sort();
+  const readTrace = runId => readFileSync(path.join(directory, 'traces', runId + '.jsonl'), 'utf8');
+  const history = async () => {
+    const response = await page.request.get(endpoint);
+    assert.equal(response.status(), 200);
+    return response.json();
+  };
+  async function submit(question, status) {
+    await page.getByLabel('输入问题').fill(question);
+    const sent = page.waitForResponse(response => response.url() === endpoint + '/turns');
+    await page.getByRole('button', { name: '发送', exact: true }).click();
+    const receipt = await sent;
+    assert.equal(receipt.status(), status, `Unexpected HTTP status for ${question}`);
+    return receipt;
+  }
+  try {
+    await page.goto(origin);
+    await page.waitForURL(/\/chat\/[0-9a-f-]{36}$/);
+    const oldUrl = page.url();
+    await submit(firstQuestion, 200);
+    await result.getByText('¥1,557,228.00', { exact: true }).waitFor();
+    const originalState = await history();
+    const source = originalState.turns[0].response;
+    const sourceTrace = readTrace(source.runId);
+    const beforeFollowUp = readLedger();
+    assert.equal(source.result.orderCount, '257');
+    await page.reload();
+    await result.getByText(source.runId, { exact: true }).waitFor();
+    const receipt = await submit(followUp, wrongPeriod ? 422 : 200);
+    const response = (await history()).turns[1].response;
+    assert.notEqual(response.runId, source.runId);
+    const records = readTrace(response.runId).trim().split('\n').map(JSON.parse);
+    assert.deepEqual(records.find(row => row.event === 'conversation.follow_up.resolved')?.data, {
+      sourceRunId: source.runId, metric: 'paid_sales_amount', periodIntent: 'previous_month',
+    });
+    const ledger = readLedger();
+    assert.deepEqual(ledger.consumedAttempts.filter(attempt => attempt.runId === source.runId).map(attempt => attempt.kind),
+      ['model', 'tool', 'model']);
+    const consumed = ledger.consumedAttempts.filter(attempt => attempt.runId === response.runId).map(attempt => attempt.kind);
+    if (wrongPeriod) {
+      assert.equal(response.error.code, 'TOOL_ARGUMENTS_INVALID');
+      assert.deepEqual(consumed, ['model']);
+      assert.ok(records.some(row => row.event === 'model.request.completed'));
+      assert.ok(!records.some(row => row.event === 'tool.execution.started'));
+      assert.deepEqual(readLedger().consumedAttempts.slice(0, 3), beforeFollowUp.consumedAttempts);
+      console.log('PASS follow-up rejects an incorrect model-proposed period before Gateway or tool debit');
+      return;
+    }
+    const currentTrace = readTrace(response.runId);
+    const traceNames = traces();
+    assert.equal(traceNames.length, 2);
+    assert.equal(response.mode, 'mock');
+    assert.equal(response.result.salesAmount, '2483540.00');
+    assert.equal(response.result.orderCount, '369');
+    assert.deepEqual([Date.parse(response.result.period.start), Date.parse(response.result.period.endExclusive)],
+      ['2026-10-01T00:00:00+08:00', '2026-11-01T00:00:00+08:00'].map(Date.parse));
+    assert.deepEqual(records.find(row => row.event === 'tool.execution.started')?.data.request,
+      { scope: {}, periodIntent: { kind: 'previous_month' } });
+    assert.deepEqual(consumed, ['model', 'tool', 'model']);
+    assert.equal(ledger.revision, 14);
+    assert.ok(records.at(-1).event === 'run.completed');
+    await result.getByText('¥2,483,540.00', { exact: true }).waitFor();
+    await page.reload();
+    await result.getByText(response.runId, { exact: true }).waitFor();
+    await result.getByText('¥2,483,540.00', { exact: true }).waitFor();
+    await page.getByRole('log', { name: '问答记录' }).getByText(followUp, { exact: true }).waitFor();
+    const original = await history();
+    assert.deepEqual(original.turns.map(turn => turn.question), [firstQuestion, followUp]);
+    const replay = await page.request.post(endpoint + '/turns', {
+      headers: { Origin: origin }, data: receipt.request().postDataJSON(),
+    });
+    assert.equal(replay.status(), 200);
+    assert.deepEqual(await replay.json(), response);
+
+    const created = page.waitForResponse(res => res.url() === endpoint + '/new');
+    await page.getByRole('button', { name: '新建对话', exact: true }).click();
+    assert.equal((await created).status(), 200);
+    await page.locator('.welcome').waitFor();
+    assert.notEqual(page.url(), oldUrl);
+    const denied = await page.request.post(endpoint + '/turns', { headers: { Origin: origin }, data: {
+      conversationId: original.conversationId, requestId: randomUUID(), question: followUp,
+    } });
+    assert.equal(denied.status(), 409);
+    await submit(followUp, 422);
+    assert.deepEqual((await history()).turns[0].response, {
+      status: 'error', runId: null, error: { code: 'CLARIFY_FOLLOW_UP', message: clarification },
+    });
+    await page.reload();
+    await page.getByText(clarification, { exact: true }).waitFor();
+    assert.equal((await history()).turns.length, 1);
+    await page.goto(oldUrl);
+    await page.getByText('旧对话 · 只读', { exact: true }).waitFor();
+    assert.equal(await page.getByLabel('输入问题').count(), 0);
+    assert.equal(await page.getByRole('button', { name: '查看关联分析结果' }).count(), 2);
+    assert.deepEqual(traces(), traceNames);
+    assert.deepEqual(readLedger(), ledger);
+    assert.equal(readTrace(source.runId), sourceTrace);
+    assert.equal(readTrace(response.runId), currentTrace);
+    console.log('PASS clarification, reload, conversation isolation and replay; two distinct successful mock Runs consume 4M/2T');
+  } finally {
+    await context.close();
+    await stopAll();
+    clearFixture();
+  }
+}
+
 async function verifyLive() {
   const endpoint = origin + '/api/v1/conversation';
   const s01 = '这个月卖了多少？';
@@ -1006,6 +1123,10 @@ try {
     });
     if (verifyLiveMode) await verifyLive();
     else if (verifyConversationMode) await verifyConversations();
+    else if (verifyFollowUpMode) {
+      await verifyFollowUp(false);
+      await verifyFollowUp(true);
+    }
     else if (verifyExamples) await verifyQuestionExamples();
     else if (s05) await verifyS05();
     else if (s03) await verifyS03();

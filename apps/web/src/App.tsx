@@ -228,7 +228,7 @@ export function App({ conversationId }: { conversationId?: string }) {
         events: v1Daily ? execution ? liveEvents(execution) : resultEvents(response) : undefined }
       : { id: `feedback-${index}`, role: 'assistant' as const, content: response.error.message,
         events: execution ? liveEvents(execution) : undefined,
-        tone: ['CLARIFY_MONTH', 'ANALYSIS_CANCELLED'].includes(response.error.code) ? 'default' as const : 'error' as const },
+        tone: ['CLARIFY_MONTH', 'CLARIFY_FOLLOW_UP', 'ANALYSIS_CANCELLED'].includes(response.error.code) ? 'default' as const : 'error' as const },
   ]);
   if (pending) messages.push(
     { id: 'pending-question', role: 'user', content: pending },

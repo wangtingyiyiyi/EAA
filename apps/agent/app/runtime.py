@@ -118,7 +118,7 @@ class NativeRuntime:
         self.raw_final_content: str | None = None
         self.last_evidence: SalesEvidence | RegionRankingEvidence | None = None
 
-    def run(self, question: str, run_id: str | None = None) -> RunResult:
+    def run(self, question: str, run_id: str | None = None, *, require_previous_month_sales: bool = False) -> RunResult:
         started = self.clock()
         self.raw_final_content = None
         self.last_evidence = None
@@ -139,6 +139,8 @@ class NativeRuntime:
             call, period = validate_tool_batch(first.tool_calls, relative_months=self.relative_months,
                                                allow_comparison=self.allow_comparison, allow_ranking=self.allow_ranking,
                                                allow_decline=self.allow_decline)
+            if require_previous_month_sales and (call.name != TOOL_NAME or period != MonthIntent("previous_month")):
+                raise ContractError("Follow-up requires single-period previous-month sales")
             evidence = self._execute_tool(state, first, call, period)
             if isinstance(evidence, DeclineBreakdown):
                 raise ContractError("Breakdown cannot be the first evidence")
@@ -396,7 +398,8 @@ def production_worker(connection, run_id: str, payload: dict[str, Any]) -> dict[
             result = NativeRuntime(model=model, adapter=gateway, admission=admission,
                                    run_timeout=config.run_timeout_seconds, emit=emit,
                                    relative_months=relative_months, allow_comparison=allow_comparison,
-                                   allow_ranking=allow_ranking, allow_decline=allow_decline).run(question, run_id)
+                                   allow_ranking=allow_ranking, allow_decline=allow_decline).run(
+                                       question, run_id, require_previous_month_sales=payload.get("require_previous_month_sales") is True)
         return result.as_dict()
     finally:
         model.close()

@@ -14,6 +14,7 @@ class TraceError(RuntimeError):
 
 EVENT_FIELDS = {
     "run.started": {"command", "caseId", "actorId"},
+    "conversation.follow_up.resolved": {"sourceRunId", "metric", "periodIntent"},
     "config.validated": {"provider", "model", "thinking", "stream", "maxTokens", "retry", "executionMode"},
     "budget.reserved": {"reservationId", "reservationIds", "kind", "units", "allocationId", "revision"},
     "budget.consumed": {"attemptId", "kind", "allocationId", "revision", "reservationId"},

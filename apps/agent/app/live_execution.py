@@ -12,8 +12,9 @@ class StopRequested(Exception):
 class LiveExecution:
     """Request-scoped control and the public subset of persisted execution events."""
 
-    def __init__(self):
+    def __init__(self, *, follow_up_source_run_id: str | None = None):
         self.run_id = f"run_{uuid4().hex}"
+        self.follow_up_source_run_id = follow_up_source_run_id
         self.stopping = Event()
         self.blocked = False
         self._lock = Lock()

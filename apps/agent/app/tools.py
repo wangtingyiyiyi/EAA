@@ -198,7 +198,7 @@ def _validate_month_arguments(raw: str, *, allow_comparison: bool) -> MonthInten
     raise ContractError("Invalid period intent")
 
 
-def _expected_window(intent: MonthIntent, reference: datetime) -> tuple[datetime, datetime]:
+def expected_month_window(intent: MonthIntent, reference: datetime) -> tuple[datetime, datetime]:
     shanghai = ZoneInfo("Asia/Shanghai")
     reference = reference.astimezone(shanghai)
     year, month = reference.year, reference.month
@@ -290,7 +290,7 @@ def _comparison(root: dict[str, Any], context: dict[str, Any], current: tuple, m
         previous_year = natural_end.year - (natural_end.month == 1)
         expected_start = natural_end.replace(year=previous_year, month=(natural_end.month - 4) % 12 + 1)
     else:
-        expected_start, natural_end = _expected_window(MonthIntent("previous_month"), reference)
+        expected_start, natural_end = expected_month_window(MonthIntent("previous_month"), reference)
     proposed_end = expected_start + (end - start)
     truncated = proposed_end > natural_end
     basis = "previous_quarter_same_progress" if quarter else "previous_month_same_progress"
@@ -348,7 +348,7 @@ def build_sales_evidence(raw: str, http_status: int, requested: Period | MonthIn
     if quarter:
         expected = (_quarter_start(analysis_as_of), analysis_as_of)
     elif isinstance(requested, MonthIntent):
-        expected = _expected_window(requested, analysis_as_of)
+        expected = expected_month_window(requested, analysis_as_of)
     else:
         expected = (parse_timestamp(requested.start), parse_timestamp(requested.end_exclusive))
     if start >= end or (start, end) != expected:
