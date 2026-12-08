@@ -4,6 +4,7 @@
 
 ## 当前状态与本次授权
 
+- **V1 MVP 已验收关闭。** 2026-12-08，用户按现有 MVP 范围接受以 `1e10af0` 为基线的只读复核。5189 日常问答的用户验收、Mock 回归与原始证据缺口见 [V1 最终验收](docs/milestones/V1_WEB_ACCEPTANCE.md#v1-mvp-closed)。
 - M1.2 数据库工程已正式关闭：Engineering READY / Learning Pending，见 [M1.2 归档](docs/milestones/M1.2_ARCHIVE.md#8-正式工程关闭2026-11-15)。学习状态不等于工程状态。
 - M1.3 数据交付已由 Main 正式接受并确认 **Data Ready**，交付清单 **22/22**（含 E04）。批准、证据、已接受风险与复盘见 [验收归档](docs/milestones/M1.3_ARCHIVE.md)及[九章复盘](docs/retrospectives/M1.3_RETROSPECTIVE.md)；个人学习状态与工程状态分开记录。
 - M1.3 整个里程碑暂未认定关闭；Data Ready 不授权下一阶段，也不得据此重新生成或调整正式数据。

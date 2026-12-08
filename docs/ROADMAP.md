@@ -4,6 +4,7 @@
 
 ## 当前状态
 
+- **V1 MVP 已验收关闭。** 2026-12-08，用户以 `1e10af0` 为基线接受现有 MVP 范围的最终验收。四个必做场景、AC-08/09、AC-P02、经营概览及问答恢复均已验收。5189 日常问答的用户结论、Mock 回归和原始证据缺口见 [V1 最终验收](milestones/V1_WEB_ACCEPTANCE.md#v1-mvp-closed)。
 - M1.3 数据交付已获 Main 批准为 **Data Ready（22/22）**；批准证据与已接受风险见对应验收归档。下方历史章节保留各时点原义。
 - M1.3 整个里程碑暂未认定关闭；Data Ready 不自动等于里程碑关闭或授权下一阶段。
 - 协作流程以 [AI 协作协议 V3](engineering/AI_COLLABORATION_PROTOCOL.md)为唯一权威来源。

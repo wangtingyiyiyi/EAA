@@ -35,11 +35,11 @@ reservation 转为 uncertain，不自动恢复。
 
 ## Web 问答入口
 
-本机首页通过同源 `POST /api/analysis` 提交 `{ "question": "…" }`。Node 将请求转给受服务端专用令牌保护的 Python 内部入口，CLI 和 Web 共用受控执行。成功结果包含同一 Run 的回答、证据和执行摘要。角色启动配置见根 `.env.example`。生产问答入口通过受信的服务端配置显式启用，并要求已授权的运行分配。
+单次问答入口 `/chat` 通过同源 `POST /api/analysis` 提交 `{ "question": "…" }`。Node 将请求转给受服务端专用令牌保护的 Python 内部入口，CLI 和 Web 共用受控执行。成功结果包含同一 Run 的回答、证据和执行摘要。角色启动配置见根 `.env.example`。生产问答入口通过受信的服务端配置显式启用，并要求已授权的运行分配。
 
 Main 已验收固定十月真实浏览器查询，代码已推送至 `origin/main`（`e86458c`）。本次验收后正式 Ledger 为 **V5 r57**，该单次分配余额为 **0M/0T**。页面结果与证据见[S01 Web 验收归档](../../docs/milestones/S01_WEB_ACCEPTANCE.md)。
 
-在仓库根目录运行 `node scripts/demo-web-analysis.mjs`，打开 `http://127.0.0.1:5174`。离线演示使用模拟模型、模拟 Gateway 和每次查询独立的临时账本。页面显示「离线演示」及演示数据基准 **2026-11-15 20:00 北京时间**。可依次试问「本月销售额是多少？」「上月有多少订单？」或输入一个明确的年月。用 Ctrl+C 结束演示。
+在仓库根目录运行 `node scripts/demo-web-analysis.mjs`，打开 `http://127.0.0.1:5174/chat`。离线演示使用模拟模型、模拟 Gateway 和每次查询独立的临时账本。页面显示「离线演示」及演示数据基准 **2026-11-15 20:00 北京时间**。可依次试问「本月销售额是多少？」「上月有多少订单？」或输入一个明确的年月。用 Ctrl+C 结束演示。
 
 S01-B 固定「本月」用例已通过真实 Web 验收并提交（`073beb5`）。该次分配扣账 **2M/1T**，正式 Ledger 为 **V6 r66**，本次分配余额为 **0M/0T**。[S01-B 验收证据](../../docs/milestones/S01_WEB_ACCEPTANCE.md#s01-b-web-accepted)
 
@@ -47,17 +47,17 @@ S01-B 固定「本月」用例已通过真实 Web 验收并提交（`073beb5`）
 
 ## V1 销售演示
 
-在仓库根目录执行 `node scripts/demo-web-analysis.mjs --v1`，打开 `http://127.0.0.1:5174`。在同一个本机销售总监演示会话中，依次发送「这个月卖了多少？」和「本月销售额比上月增长多少？」。右侧显示指标、两侧比较窗口及来自已校验金额的柱状图。临时 Ledger 的模拟上限是 **4M/2T**，两个成功 Run 后额度用完。用 Ctrl+C 停止演示，重新启动可取得新的临时 Ledger。
+在仓库根目录执行 `node scripts/demo-web-analysis.mjs --v1`，打开 `http://127.0.0.1:5174/chat`。在同一个本机销售总监演示会话中，依次发送「这个月卖了多少？」和「本月销售额比上月增长多少？」。右侧显示指标、两侧比较窗口及来自已校验金额的柱状图。临时 Ledger 的模拟上限是 **4M/2T**，两个成功 Run 后额度用完。用 Ctrl+C 停止演示，重新启动可取得新的临时 Ledger。
 
 `node scripts/demo-web-analysis.mjs --verify-v1` 验证同一会话的两项查询、两条 Run 证据、图表、权限和第三次请求拒绝。真实 V1 演示须另行批准独立 Ledger 和预算，历史固定验收分配继续保留。启用时由 Node 侧配置 `ANALYSIS_V1_DEMO`，Web 侧配置 `VITE_ANALYSIS_V1_DEMO`，Agent 侧配置分配 `web_v1_demo` 及对应的独立账本。
 
 ## V1 日常问答
 
-在仓库根目录运行 `node scripts/demo-web-analysis.mjs --daily`，使用模拟模型、模拟销售数据及独立的临时 **6M/3T** Ledger。可以连续提交 S01、S02，再重问 S01。刷新会恢复当前对话、运行状态和分析结果。额度不足时仍可查看已有结果。用 Ctrl+C 结束临时演示。
+在仓库根目录运行 `node scripts/demo-web-analysis.mjs --daily`，打开 `http://127.0.0.1:5174/chat`。演示使用模拟模型、模拟销售数据及独立的临时 **6M/3T** Ledger。可以连续提交 S01、S02，再重问 S01。刷新会恢复当前对话、运行状态和分析结果。额度不足时仍可查看已有结果。用 Ctrl+C 结束临时演示。
 
 `node scripts/demo-web-analysis.mjs --verify-daily` 验证浏览器刷新、重复递交、续问、耗尽、两种入口的隔离及各 Run 的扣账。日常真实启用需另行授权，配置 `ANALYSIS_V1_DAILY=1`、`VITE_ANALYSIS_V1_DAILY=1` 和独立的 `web_v1_daily` 账本。日常会话存放在该账本对应的受限任务目录。一次性真实验收继续使用原来的专用启动门禁和账本。
 
-`/` 暂时跳转到 `/chat`，日常问答会进入当前对话的固定地址 `/chat/:conversationId`。「新建对话」打开空白欢迎页，原地址仍可只读回看。分析运行中或停止尚未确认时，请先等待完成或安全停止。用 `node scripts/demo-web-analysis.mjs --verify-conversations` 离线验证新建、刷新、旧对话只读和账本保留。
+`/` 为经营概览，`/chat` 为问答入口。日常问答会进入当前对话的固定地址 `/chat/:conversationId`。「新建对话」打开空白欢迎页，原地址仍可只读回看。分析运行中或停止尚未确认时，请先等待完成或安全停止。用 `node scripts/demo-web-analysis.mjs --verify-conversations` 离线验证新建、刷新、旧对话只读和账本保留。
 
 日常服务在 `127.0.0.1` 运行时，可用 `EAA_DEMO_WEB_HOST=::1 node scripts/demo-web-analysis.mjs --daily` 从 `http://[::1]:5174/chat` 打开离线演示，避免浏览器在两个环境间覆盖会话 Cookie。
 
@@ -71,7 +71,7 @@ S01-B 固定「本月」用例已通过真实 Web 验收并提交（`073beb5`）
 
 S03 已通过真实 Web 验收，工程提交 `4bc44cf` 已推送至 `origin/main`。完整五区排名与独立预期一致，独立账本实扣 **2M/1T**。[S03 验收证据](../../docs/milestones/V1_WEB_ACCEPTANCE.md#s03-web-evidence)
 
-日常问答默认启用 S03，使用该会话已有的独立账本和额度。首页推荐与 `/example` 在日常模式下同步展示此题。需要隔离区域排名的运行可显式设定 `ANALYSIS_S03=0` 和 `VITE_ANALYSIS_S03=0`。固定题目的单次真实验收沿用各自的入口和账本。
+日常问答默认启用 S03，使用该会话已有的独立账本和额度。问答欢迎页推荐与 `/example` 在日常模式下同步展示此题。需要隔离区域排名的运行可显式设定 `ANALYSIS_S03=0` 和 `VITE_ANALYSIS_S03=0`。固定题目的单次真实验收沿用各自的入口和账本。
 
 ## S05 华东季度销售下降分析
 
