@@ -1,5 +1,6 @@
 import express from 'express';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
+import type { OverviewReader } from './sales/overview.js';
 import { isConversationId, isConversationRequestId, parseAnalysisResponse, parseConversationHistory, parseStopReceipt,
   V1_DEMO_ACTOR, type AnalysisResponse } from '@eaa/shared';
 
@@ -28,8 +29,8 @@ export function readWebAnalysisOptions(env: NodeJS.ProcessEnv, agentBaseUrl: str
   };
 }
 
-export function registerWebAnalysis(app: express.Express, agentBaseUrl: string, options?: WebAnalysisOptions) {
-  if (options?.v1Daily) registerDailyConversation(app, localHttpOrigin(agentBaseUrl), options);
+export function registerWebAnalysis(app: express.Express, agentBaseUrl: string, options?: WebAnalysisOptions, readOverview?: OverviewReader) {
+  if (options?.v1Daily) registerDailyConversation(app, localHttpOrigin(agentBaseUrl), options, readOverview);
   const endpoint = options && !options.v1Daily ? new URL('/internal/analysis/run', localHttpOrigin(agentBaseUrl)) : null;
   const session = options?.v1Demo ? randomBytes(32).toString('hex') : null;
   function fail(res: express.Response, status: number, code: string, message: string) {
@@ -112,7 +113,7 @@ export function registerWebAnalysis(app: express.Express, agentBaseUrl: string, 
   });
 }
 
-function registerDailyConversation(app: express.Express, agent: URL, options: WebAnalysisOptions) {
+function registerDailyConversation(app: express.Express, agent: URL, options: WebAnalysisOptions, readOverview?: OverviewReader) {
   const path = '/api/v1/conversation';
   const cookie = 'eaa_v1_daily';
   const session = Buffer.from(randomBytes(32).toString('hex'));
@@ -184,6 +185,21 @@ function registerDailyConversation(app: express.Express, agent: URL, options: We
   }
 
   app.get(path, authorize, (req, res) => relay(req, res));
+  app.get(path + '/overview', authorize, async (req, res) => {
+    if (req.method !== 'GET') {
+      res.set('Allow', 'GET').sendStatus(405);
+      return;
+    }
+    if (Object.keys(req.query).length) {
+      fail(res, 400, 'INVALID_OVERVIEW_REQUEST', '经营概览使用固定的统计范围。');
+      return;
+    }
+    if (!readOverview) {
+      fail(res, 503, 'OVERVIEW_DISABLED', '经营概览数据源暂不可用。');
+      return;
+    }
+    res.json(await readOverview());
+  });
   app.get(path + '/:conversationId', authorize, (req, res) => {
     const { conversationId } = req.params;
     if (!isConversationId(conversationId)) {

@@ -6,6 +6,10 @@ import { createBoundSalesRepository, type SalesQueryExecutor } from '../../src/s
 export const rankingQuestion = { periodIntent: { kind: 'current_month' } };
 
 const cases = {
+  accepted: [
+    ['5', '西南', '235910.00'], ['3', '华北', '189204.00'], ['2', '华南', '272163.00'],
+    ['4', '华中', '373998.00'], ['1', '华东', '485953.00'],
+  ],
   ties: [
     ['5', '西南', '822228.00'], ['3', '华北', '315000.00'], ['2', '华南', '0.00'],
     ['4', '华中', '420000.00'], ['1', '华东', '0.00'],

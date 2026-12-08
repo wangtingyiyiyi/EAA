@@ -16,7 +16,11 @@ try {
     businessRequests.push(route.request().method());
     return route.abort();
   });
-  await page.goto(process.env.WEB_URL ?? 'http://127.0.0.1:5173');
+  // The navigation check must not read sales data from a configured daily environment.
+  await page.route('**/api/v1/conversation/overview', route => route.fulfill({
+    status: 503, json: { status: 'error', code: 'OVERVIEW_DISABLED' },
+  }));
+  await page.goto(new URL('/chat', process.env.WEB_URL ?? 'http://127.0.0.1:5173').href);
   await page.getByLabel('输入问题').waitFor();
   assert.equal(await page.getByRole('button', { name: '检查连接' }).count(), 0);
   assert.equal(await page.getByText('服务健康检查', { exact: true }).count(), 0);
@@ -49,6 +53,8 @@ try {
   assert.equal(await page.locator('canvas').count(), 0);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('link', { name: '经营分析工作台首页' }).click();
+  await page.getByRole('heading', { name: '经营概览', exact: true }).waitFor();
+  await page.getByRole('link', { name: '进入问答', exact: true }).click();
   await page.getByLabel('输入问题').waitFor();
   assert.equal(await page.getByText(stopClick.runId, { exact: true }).count(), 0);
   await diagnostics.click();

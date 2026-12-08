@@ -11,6 +11,7 @@ import { MessageComposer } from './ui/MessageComposer';
 import type { ExecutionEvent } from './ui/ExecutionTimeline';
 import { WelcomeScreen } from './ui/WelcomeScreen';
 import { useDailyConversation } from './useDailyConversation';
+import { formatAmount, formatCount, formatDateTime } from './formatSales';
 
 const demo = import.meta.env.VITE_ANALYSIS_DEMO === '1';
 const v1Demo = import.meta.env.VITE_ANALYSIS_V1_DEMO === '1';
@@ -27,22 +28,10 @@ const examples = acceptance
 type Success = Extract<AnalysisResponse, { status: 'completed' }>;
 type Turn = { question: string; response: AnalysisResponse; execution?: ConversationExecution };
 
-const dateTime = new Intl.DateTimeFormat('zh-CN', {
-  timeZone: 'Asia/Shanghai', dateStyle: 'short', timeStyle: 'short', hourCycle: 'h23',
-});
-const formatDateTime = (value: string) => dateTime.format(new Date(value));
-const integer = new Intl.NumberFormat('zh-CN');
 const connectionError: AnalysisResponse = {
   status: 'error', runId: null,
   error: { code: 'ANALYSIS_FAILED', message: '未能取得分析结果，请检查服务状态。' },
 };
-
-function formatAmount(amount: string) {
-  const negative = amount.startsWith('-');
-  const absolute = negative ? amount.slice(1) : amount;
-  const separator = absolute.indexOf('.');
-  return `${negative ? '-' : ''}¥${integer.format(BigInt(absolute.slice(0, separator)))}${absolute.slice(separator)}`;
-}
 
 function resultBlocks(response: Success): AnalysisBlockInput[] {
   const { result, runId } = response;
@@ -112,7 +101,7 @@ function resultBlocks(response: Success): AnalysisBlockInput[] {
     { id: `${runId}-metrics`, type: 'metric', title: '核心指标',
       sourceLabel: response.mode === 'mock' ? '模拟服务返回的已校验结果' : '分析服务返回的已校验结果', items: [
         { label: '已支付销售额', value: formatAmount(result.salesAmount), detail: '币种 CNY' },
-        { label: '订单数', value: integer.format(BigInt(result.orderCount)), unit: '笔', detail: '已支付订单' },
+        { label: '订单数', value: formatCount(result.orderCount), unit: '笔', detail: '已支付订单' },
       ] },
     evidence,
   ];

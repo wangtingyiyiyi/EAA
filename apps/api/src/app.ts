@@ -1,6 +1,7 @@
 import express from 'express';
 import { timingSafeEqual } from 'node:crypto';
 import { registerWebAnalysis, type WebAnalysisOptions } from './web-analysis.js';
+import { createOverviewReader } from './sales/overview.js';
 import type {
   ApiHealth, DimensionResult, RegionRankingToolResult, SalesMetricsResult, SalesToolError, SystemHealth,
 } from '@eaa/shared';
@@ -74,7 +75,8 @@ export function createApp(
       clearTimeout(timer);
     }
   });
-  registerWebAnalysis(app, agentBaseUrl, webAnalysis);
+  registerWebAnalysis(app, agentBaseUrl, webAnalysis,
+    webAnalysis?.v1Daily && salesGateway.bearerToken?.trim() ? createOverviewReader(salesGateway) : undefined);
   for (const [path, execute] of [
     ['/internal/tools/get_sales_metrics', salesGateway.getSalesMetrics],
     ['/internal/tools/rank_regions', salesGateway.rankRegions],

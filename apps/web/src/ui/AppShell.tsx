@@ -5,7 +5,7 @@ import { appTheme } from './theme';
 export function AppShell({
   children, analysisOpen = false, mode = null, activePage = 'analysis', demoDataDescription, demoSalesDirector = false,
 }: {
-  children: ReactNode; analysisOpen?: boolean; mode?: 'mock' | 'real' | null; activePage?: 'analysis' | 'preview' | 'examples' | 'system';
+  children: ReactNode; analysisOpen?: boolean; mode?: 'mock' | 'real' | null; activePage?: 'overview' | 'analysis' | 'preview' | 'examples' | 'system';
   demoDataDescription?: string; demoSalesDirector?: boolean;
 }) {
   const [showDemoData, setShowDemoData] = useState(false);
@@ -17,6 +17,8 @@ export function AppShell({
         <span><strong>经营分析工作台</strong><small>Enterprise Analytics Agent</small></span>
       </a>
       <nav className="topbar-links" aria-label="页面导航">
+        <a className="topbar-link" href="/" aria-current={activePage === 'overview' ? 'page' : undefined}>经营概览</a>
+        <a className="topbar-link" href="/chat" aria-current={activePage === 'analysis' ? 'page' : undefined}>分析对话</a>
         {activePage !== 'examples' && <a className="topbar-link" href="/example">问题示例</a>}
         <a className="topbar-link" href="/sys" aria-current={activePage === 'system' ? 'page' : undefined}>服务诊断</a>
       </nav>
@@ -38,6 +40,7 @@ export function AppShell({
     </header>
     <div className="shell-body">
       <nav className="light-nav" aria-label="主导航">
+        <a className="nav-item" href="/" aria-label="经营概览" title="经营概览" aria-current={activePage === 'overview' ? 'page' : undefined}>▤</a>
         <a className="nav-item" href="/chat" aria-label="分析对话" title="分析对话" aria-current={activePage === 'analysis' ? 'page' : undefined}>✦</a>
         <a className="nav-item" href="/example" aria-label="问题示例" title="问题示例" aria-current={activePage === 'examples' ? 'page' : undefined}>≡</a>
         <a className="nav-item" href="/preview" aria-label="组件预览" title="组件预览" aria-current={activePage === 'preview' ? 'page' : undefined}>▦</a>

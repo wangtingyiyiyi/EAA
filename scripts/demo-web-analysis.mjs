@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { browserCache, ready, root, start, stopAll } from './lib.mjs';
@@ -11,13 +11,15 @@ const v1 = action === '--v1' || action === '--verify-v1';
 const verifyLiveMode = action === '--verify-live';
 const verifyConversationMode = action === '--verify-conversations';
 const verifyFollowUpMode = action === '--verify-follow-up';
+const verifyOverviewMode = action === '--verify-overview';
+const overview = verifyOverviewMode || action === '--overview';
 const verifyExamples = action === '--verify-examples';
 const s05 = verifyLiveMode || verifyExamples || action === '--s05' || action === '--verify-s05';
 const s03 = s05 || action === '--s03' || action === '--verify-s03';
-const daily = s03 || verifyConversationMode || verifyFollowUpMode || action === '--daily' || action === '--verify-daily';
-const verify = verifyLiveMode || verifyConversationMode || verifyFollowUpMode || verifyExamples || action === '--verify' || action === '--verify-v1' || action === '--verify-daily' || action === '--verify-s03' || action === '--verify-s05';
+const daily = s03 || verifyConversationMode || verifyFollowUpMode || overview || action === '--daily' || action === '--verify-daily';
+const verify = verifyLiveMode || verifyConversationMode || verifyFollowUpMode || verifyOverviewMode || verifyExamples || action === '--verify' || action === '--verify-v1' || action === '--verify-daily' || action === '--verify-s03' || action === '--verify-s05';
 if (process.argv.length > 3 || (action && !v1 && !daily && !verify)) {
-  throw new Error('Usage: node scripts/demo-web-analysis.mjs [--verify | --v1 | --verify-v1 | --daily | --verify-daily | --s03 | --verify-s03 | --s05 | --verify-s05 | --verify-examples | --verify-live | --verify-conversations | --verify-follow-up]');
+  throw new Error('Usage: node scripts/demo-web-analysis.mjs [--verify | --v1 | --verify-v1 | --daily | --verify-daily | --s03 | --verify-s03 | --s05 | --verify-s05 | --verify-examples | --verify-live | --verify-conversations | --verify-follow-up | --overview | --verify-overview]');
 }
 const webPort = process.env.EAA_DEMO_WEB_PORT ?? '5174';
 const webHost = process.env.EAA_DEMO_WEB_HOST ?? '127.0.0.1';
@@ -66,11 +68,12 @@ async function launch(scenario, rankingCase = 'ties', quarterCase = 'increased',
   directory = mkdtempSync(path.join(tmpdir(), 'eaa-web-analysis-'));
   const agent = start(path.join(root, 'apps/agent/.venv/bin/python'),
     ['-m', 'tests.web_demo', '--port', agentPort, '--runtime', directory, '--scenario', scenario,
-      ...(daily ? ['--daily', '--delay', verify && !s03 && !verifyFollowUpMode ? '2' : '0'] : v1 ? ['--v1'] : verify ? [] : ['--interactive']),
+      ...(daily ? ['--daily', '--delay', verify && !s03 && !verifyFollowUpMode && !overview ? '2' : '0'] : v1 ? ['--v1'] : verify ? [] : ['--interactive']),
       ...(verifyExamples ? ['--examples'] : [])],
     { ...childEnv, AGENT_WEB_RUN_TOKEN: token, EAA_WEB_FIXTURE_RANKING: ranking, EAA_WEB_FIXTURE_S05: quarter,
       EAA_WEB_FIXTURE_PAUSE_STAGE: pauseStage, EAA_WEB_FIXTURE_WRONG_FOLLOW_UP: wrongFollowUp ? '1' : '' }, path.join(root, 'apps/agent'));
-  const api = start('pnpm', ['--filter', '@eaa/api', 'exec', 'tsx', 'src/index.ts'], {
+  const apiEntry = overview ? 'tests/sales/overview-fixture.ts' : 'src/index.ts';
+  const api = start('pnpm', ['--filter', '@eaa/api', 'exec', 'tsx', apiEntry], {
     ...childEnv, API_PORT: apiPort, AGENT_BASE_URL: agentUrl, AGENT_WEB_RUN_TOKEN: token, ANALYSIS_WEB_ORIGIN: origin, ANALYSIS_V1_DEMO: v1 ? '1' : '0', ANALYSIS_V1_DAILY: daily ? '1' : '0',
   });
   const web = start('pnpm', ['--filter', '@eaa/web', 'dev'], {
@@ -235,7 +238,7 @@ async function verifyScenario(testCase) {
   });
   page.on('pageerror', error => errors.push(error.message));
   try {
-    await page.goto(origin);
+    await page.goto(origin + '/chat');
     await page.getByText('离线演示', { exact: true }).waitFor();
     await page.getByRole('button', { name: '演示数据说明' }).hover();
     await page.getByText(/演示数据基准.*2026\/11\/15 20:00/).waitFor();
@@ -244,6 +247,8 @@ async function verifyScenario(testCase) {
       await page.getByRole('button', { name: '检查连接' }).click();
       await page.getByText('Web → Node API → Python Agent 连接正常').waitFor();
       await page.getByRole('link', { name: '经营分析工作台首页' }).click();
+      await page.waitForURL(origin + '/');
+      await page.getByRole('link', { name: '进入问答', exact: true }).click();
       await page.getByRole('button', { name: question, exact: true }).click();
       assert.equal(await page.getByLabel('输入问题').inputValue(), question);
     }
@@ -337,7 +342,7 @@ async function verifyV1() {
   const s02 = '本月销售额比上月增长多少？';
   const authHeaders = { Origin: origin, 'Content-Type': 'application/json' };
   try {
-    await page.goto(origin);
+    await page.goto(origin + '/chat');
     await page.getByRole('banner').getByText('销售总监', { exact: true }).waitFor();
     assert.equal((await page.request.post(origin + '/api/analysis', {
       headers: { ...authHeaders, 'X-EAA-Demo-Actor': 'local-sales-director' }, data: { question: s01 },
@@ -424,7 +429,7 @@ async function verifyDaily() {
     })).status, 403);
     assert.equal((await fetch(origin + '/api/demo/session', { method: 'POST', headers: { Origin: origin } })).status, 404);
     assert.equal((await fetch(origin + '/api/analysis', { method: 'POST', headers: { Origin: origin } })).status, 503);
-    await page.goto(origin);
+    await page.goto(origin + '/chat');
     const input = page.getByLabel('输入问题');
     const send = page.getByRole('button', { name: '发送', exact: true });
     const resultLinks = page.getByRole('button', { name: '查看关联分析结果' });
@@ -559,7 +564,7 @@ async function verifyConversations() {
       await page.getByRole('button', { name: '发送', exact: true }).click();
       return { receipt };
     };
-    await page.goto(origin);
+    await page.goto(origin + '/chat');
     await page.waitForURL(exactConversation);
     const original = (await history()).conversationId;
     const originalUrl = origin + '/chat/' + original;
@@ -700,7 +705,7 @@ async function verifyFollowUp(wrongPeriod) {
     return receipt;
   }
   try {
-    await page.goto(origin);
+    await page.goto(origin + '/chat');
     await page.waitForURL(/\/chat\/[0-9a-f-]{36}$/);
     const oldUrl = page.url();
     await submit(firstQuestion, 200);
@@ -790,6 +795,160 @@ async function verifyFollowUp(wrongPeriod) {
   }
 }
 
+async function verifyOverview() {
+  await launch('success', 'accepted');
+  const monitor = async (options) => {
+    const context = await browser.newContext(options);
+    await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+    return context;
+  };
+  const desktop = await monitor({ viewport: { width: 1440, height: 1000 } });
+  const mobile = await monitor({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const initial = readLedger();
+  const traces = () => {
+    const folder = path.join(directory, 'traces');
+    return existsSync(folder) ? readdirSync(folder).sort() : [];
+  };
+  const overviewUrl = origin + '/api/v1/conversation/overview';
+  const submitted = [];
+  for (const context of [desktop, mobile]) {
+    context.on('request', request => {
+      if (request.method() === 'POST' && /\/conversation\/(turns|new)(?:\/|$)/.test(new URL(request.url()).pathname)) {
+        submitted.push(request.url());
+      }
+    });
+  }
+  const kpis = page => page.getByRole('region', { name: '本月核心指标' });
+  const expectAmounts = async page => {
+    await kpis(page).getByText('¥1,557,228.00', { exact: true }).waitFor();
+    await kpis(page).getByText('257 笔', { exact: true }).waitFor();
+    await kpis(page).getByText('+41.16%', { exact: true }).waitFor();
+    await kpis(page).getByText('上月同期 ¥1,103,185.00', { exact: true }).waitFor();
+  };
+  try {
+    const page = await desktop.newPage();
+    const firstRead = page.waitForResponse(response => response.url() === overviewUrl && response.ok());
+    await page.goto(origin);
+    await page.getByRole('heading', { name: '经营概览', exact: true }).waitFor();
+    const normal = await (await firstRead).json();
+    assert.equal(new URL(page.url()).pathname, '/');
+    await expectAmounts(page);
+    await page.getByText('演示数据基准 2026/11/15 20:00 北京时间', { exact: true }).waitFor();
+    await page.getByText('2026/10/1 00:00 至 2026/10/15 20:00（不含结束时刻）', { exact: true }).waitFor();
+    assert.equal(await page.getByRole('navigation', { name: '主导航' }).getByRole('link', { name: '经营概览' })
+      .getAttribute('aria-current'), 'page');
+    assert.deepEqual(await page.locator('.overview-regions tbody tr').allTextContents(),
+      ['华北¥189,204.00', '西南¥235,910.00', '华南¥272,163.00', '华中¥373,998.00', '华东¥485,953.00']);
+    await page.locator('.overview-regions canvas').first().waitFor();
+    assert.equal(await page.locator('.overview-content .metric-grid').evaluate(element =>
+      getComputedStyle(element).gridTemplateColumns.split(' ').length), 3);
+    assert.equal(await page.locator('.overview-regions').evaluate(element =>
+      getComputedStyle(element).gridTemplateColumns.split(' ').length), 2);
+
+    const partial = route => route.fulfill({ json: { ...normal, ranking: { status: 'error', reason: 'timeout' } } });
+    await page.route(overviewUrl, partial);
+    await page.reload();
+    await expectAmounts(page);
+    await page.getByRole('alert').filter({ hasText: '区域销售额暂不可用' }).waitFor();
+    await page.getByText('读取销售数据超时，请重试。', { exact: true }).waitFor();
+    assert.equal(await page.locator('.overview-regions table').count(), 0);
+    await page.unroute(overviewUrl, partial);
+    await page.getByRole('button', { name: '重试加载' }).click();
+    await page.getByRole('heading', { name: '区域明细' }).waitFor();
+    assert.equal(await page.getByRole('alert').count(), 0);
+
+    const malformed = route => route.fulfill({ json: { ...normal,
+      metrics: { status: 'ok', result: { ...normal.metrics.result, current: { salesAmount: 'NaN', orderCount: '257' } } },
+    } });
+    await page.route(overviewUrl, malformed);
+    await page.reload();
+    await page.getByRole('alert').filter({ hasText: '本月核心指标暂不可用' }).waitFor();
+    await page.getByRole('heading', { name: '区域明细' }).waitFor();
+    assert.equal(await kpis(page).count(), 0);
+    await page.unroute(overviewUrl, malformed);
+
+    const noBaseline = route => route.fulfill({ json: { ...normal, metrics: { status: 'ok', result: {
+      ...normal.metrics.result, baseline: { salesAmount: '0.00' }, change: { salesRatePercent: null },
+    } } } });
+    await page.route(overviewUrl, noBaseline);
+    await page.reload();
+    await kpis(page).getByText('不可计算', { exact: true }).waitFor();
+    await kpis(page).getByText('上月同期 ¥0.00 · 对比期销售额为零', { exact: true }).waitFor();
+    await page.unroute(overviewUrl, noBaseline);
+
+    const phone = await mobile.newPage();
+    await phone.goto(origin);
+    await expectAmounts(phone);
+    const nav = phone.getByRole('navigation', { name: '页面导航' });
+    assert.equal(await nav.getByRole('link', { name: '经营概览' }).getAttribute('aria-current'), 'page');
+    await nav.getByRole('link', { name: '分析对话' }).waitFor();
+    assert.equal(await phone.locator('.overview-content .metric-grid').evaluate(element =>
+      getComputedStyle(element).gridTemplateColumns.split(' ').length), 1);
+    await phone.locator('.overview-regions').waitFor();
+    assert.equal(await phone.locator('.overview-regions').evaluate(element =>
+      getComputedStyle(element).gridTemplateColumns.split(' ').length), 1);
+    const viewport = await phone.locator('.overview-page').evaluate(element => {
+      element.scrollTop = element.scrollHeight;
+      return { documentScroll: document.scrollingElement.scrollTop, innerScroll: element.scrollTop,
+        withinWidth: element.scrollWidth <= element.clientWidth };
+    });
+    assert.equal(viewport.documentScroll, 0);
+    assert.ok(viewport.innerScroll > 0 && viewport.withinWidth);
+    await phone.goto(origin + '/?preview=components');
+    await phone.waitForURL('**/preview');
+    await phone.goto(origin + '/example');
+    await phone.getByRole('heading', { name: '问题示例', exact: true }).waitFor();
+    await phone.goto(origin + '/sys');
+    await phone.getByRole('heading', { name: '服务诊断', exact: true }).waitFor();
+    assert.deepEqual(readLedger(), initial);
+    assert.deepEqual(traces(), []);
+    assert.deepEqual(submitted, []);
+
+    await page.getByRole('link', { name: '进入问答', exact: true }).click();
+    await page.waitForURL(/\/chat\/[0-9a-f-]{36}$/);
+    const conversation = page.url();
+    const question = '本月销售额是多少？';
+    await page.getByLabel('输入问题').fill(question);
+    await page.getByRole('button', { name: '发送', exact: true }).click();
+    const result = page.getByRole('region', { name: '分析结果' });
+    await result.getByText('¥1,557,228.00', { exact: true }).waitFor();
+    const spent = readLedger();
+    assert.equal(spent.revision, 7);
+    assert.deepEqual(spent.consumedAttempts.map(entry => entry.kind), ['model', 'tool', 'model']);
+    const runId = spent.consumedAttempts[0].runId;
+    await result.getByText(runId, { exact: true }).waitFor();
+    assert.deepEqual(traces(), [runId + '.jsonl']);
+    const tracePath = path.join(directory, 'traces', runId + '.jsonl');
+    const firstTrace = readFileSync(tracePath);
+    await page.getByRole('navigation', { name: '主导航' }).getByRole('link', { name: '经营概览' }).click();
+    await expectAmounts(page);
+    await page.reload();
+    await expectAmounts(page);
+    await page.getByRole('link', { name: '进入问答', exact: true }).click();
+    await page.waitForURL(conversation);
+    await result.getByText(runId, { exact: true }).waitFor();
+    await page.reload();
+    await result.getByText(runId, { exact: true }).waitFor();
+    assert.equal(await page.getByRole('log', { name: '问答记录' }).getByText(question, { exact: true }).count(), 1);
+    await phone.goto(origin);
+    await expectAmounts(phone);
+    await nav.getByRole('link', { name: '分析对话' }).click();
+    await phone.waitForURL(conversation);
+    await phone.getByRole('region', { name: '分析结果' }).getByText(runId, { exact: true }).waitFor();
+    await phone.getByLabel('输入问题').waitFor();
+    assert.equal(submitted.length, 1);
+    assert.deepEqual(readLedger(), spent);
+    assert.deepEqual(traces(), [runId + '.jsonl']);
+    assert.deepEqual(readFileSync(tracePath), firstTrace);
+    console.log('PASS overview: fixed KPI/ranking, validated degradation and retry, mobile/desktop, original conversation restoration, zero additional debit');
+  } finally {
+    await mobile.close();
+    await desktop.close();
+    await stopAll();
+    clearFixture();
+  }
+}
+
 async function verifyLive() {
   const endpoint = origin + '/api/v1/conversation';
   const s01 = '这个月卖了多少？';
@@ -820,7 +979,7 @@ async function verifyLive() {
     await launch('success', 'ties', 'increased', fixture.pause);
     const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
     try {
-      await page.goto(origin);
+      await page.goto(origin + '/chat');
       const { requestId, conversationId } = await submit(page, s01);
       const dialogue = page.getByRole('region', { name: '问题与对话记录' });
       const stop = page.getByRole('button', { name: '停止分析' });
@@ -881,6 +1040,9 @@ async function verifyLive() {
       await page.getByText(running.execution.runId, { exact: true }).waitFor();
       assert.equal(await page.locator('time').getAttribute('datetime'), browserClick.clickedAt);
       await page.getByRole('link', { name: '经营分析工作台首页' }).click();
+      await page.waitForURL(origin + '/');
+      await page.getByRole('link', { name: '进入问答', exact: true }).click();
+      await page.waitForURL(origin + '/chat/' + conversationId);
       await dialogue.getByText('分析已停止。', { exact: true }).waitFor();
       assert.deepEqual((await turnFor(page, requestId)).execution, stopped.execution);
       assert.deepEqual(readLedger(), ledger);
@@ -904,7 +1066,7 @@ async function verifyLive() {
   await launch('success', 'ties', 'customer', 'breakdown');
   const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
   try {
-    await page.goto(origin);
+    await page.goto(origin + '/chat');
     const { requestId } = await submit(page, s05Question);
     const dialogue = page.getByRole('region', { name: '问题与对话记录' });
     await dialogue.locator('.execution-step--running').filter({ hasText: '查询负向金额贡献' }).waitFor();
@@ -1032,7 +1194,7 @@ async function verifyS05() {
     await launch('success', 'ties', scenario);
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
     try {
-      await page.goto(origin);
+      await page.goto(origin + '/chat');
       const panel = page.getByRole('region', { name: '分析结果' });
       const input = page.getByLabel('输入问题');
       const send = page.getByRole('button', { name: '发送', exact: true });
@@ -1121,7 +1283,8 @@ try {
       executablePath: process.env.EAA_CHROMIUM_PATH || undefined,
       env: childEnv,
     });
-    if (verifyLiveMode) await verifyLive();
+    if (verifyOverviewMode) await verifyOverview();
+    else if (verifyLiveMode) await verifyLive();
     else if (verifyConversationMode) await verifyConversations();
     else if (verifyFollowUpMode) {
       await verifyFollowUp(false);
@@ -1135,11 +1298,12 @@ try {
     else for (const testCase of acceptanceCases) await verifyScenario(testCase);
   } else {
     const { exited } = await launch('success', 'ties', process.env.EAA_S05_DEMO_CASE ?? 'increased', process.env.EAA_DEMO_PAUSE_STAGE ?? '');
-    const description = s05 ? 'East China quarter analysis and 9M/5T of mock budget' :
+    const description = overview ? 'sales overview and daily conversation with no real data source' :
+      s05 ? 'East China quarter analysis and 9M/5T of mock budget' :
       s03 ? 'regional ranking and 6M/3T of mock budget' :
       daily ? 'daily conversation and 6M/3T of mock budget' :
       v1 ? 'one local session and 4M/2T of mock budget' : 'a fresh temporary Ledger for each mock Run';
-    console.log(`Offline Web demo: ${origin} · ${description}`);
+    console.log(`Offline Web demo: ${origin}${overview ? '/' : '/chat'} · ${description}`);
     await exited;
   }
 } finally {
