@@ -1,6 +1,6 @@
 # V1 必做场景 Web 交付与验收
 
-更新日期 2026-12-07（Asia/Shanghai）。S01、S02、S03、S05 均已实现并推送至 `origin/main`。下表登记各场景已通过的真实 Web 用例。产品范围见 [V1 MVP](../product/MVP_SCOPE.md)。
+更新日期 2026-12-08（Asia/Shanghai）。S01、S02、S03、S05 均已实现并推送至 `origin/main`。下表登记各场景已通过的真实 Web 用例。产品范围见 [V1 MVP](../product/MVP_SCOPE.md)。
 
 ## 四个必做场景
 
@@ -164,6 +164,50 @@ Main 确认后已关闭本次 Web、Node 和 Agent 验收服务。PostgreSQL 554
 | `traces/run_d192996d9ab4484b8c6d9a41a78794ed.jsonl` | `55580f24bd4b67e359dae321c3910096c62f4a5093b6689a9869a91111820bdf` |
 | `traces/run_d1284b79e5e144f09dab1c2242158aab.jsonl` | `e927471fef0f6608218a95ce8acfac927ed831a0462012746b7b9aec4788f69f` |
 | `budget/ac-p02-web.json` | `aeeaa28d1f8c4e727c1d1646967819ffdba222a005a625a1895ec8995902ffd8` |
+
+<a id="overview-web-accepted"></a>
+## 经营概览真实 Web 验收
+
+2026-12-08，用户确认 **经营概览 PASS**。实施基线为 `819568bec7b916279726ed977197aaccfec2540c`。最终 16 文件快照 SHA-256 为 `6732555029573338c26954c8b518a99d5cc8df7a2cc84d60a57baeae6865cf12`，工程提交 `35f772237c68eeac566f44c74389e0d4d4217cb3` 已推送至 `origin/main`。首页 `/` 展示经营概览，问答和已有对话继续由 `/chat` 与 `/chat/:conversationId` 打开。
+
+### 首轮只读结果与回放
+
+5178 隔离验收页的首轮请求 `a667b7cb-0dc8-4daa-a057-c3505384d71a` 返回 HTTP 200。Node 分别执行一次 `get_sales_metrics`（`current_month_comparison`）和 `rank_regions`（`current_month`），均成功。固定演示数据基准为 **2026-11-15 20:00 北京时间**，统计范围为全公司已支付订单。Agent 调用与扣账为 **0M/0T**。
+
+| 期间 | 北京时间查询区间 | 已支付销售额 | 本月订单数 | 销售额同进度环比 |
+| --- | --- | ---: | ---: | ---: |
+| 本月截至基准 | `[2026-11-01 00:00, 2026-11-15 20:00)` | **¥1,557,228.00** | **257** | **+41.16%** |
+| 上月同期 | `[2026-10-01 00:00, 2026-10-15 20:00)` | **¥1,103,185.00** | — | — |
+
+五区按销售额由低到高为华北 **¥189,204.00**、西南 **¥235,910.00**、华南 **¥272,163.00**、华中 **¥373,998.00**、华东 **¥485,953.00**，合计 **¥1,557,228.00**。金额、订单数、比较窗口及排名与 [M1.3 独立诊断](../testing/M1.3_DIAGNOSTICS.json)、[S02 同进度环比](#s02-web-evidence)和 [S03 五区排名](#s03-web-evidence)的既有证据一致。
+
+5178 的后续页面检查曾显示数据暂不可用。首轮完整响应已保存，一次性入口在首轮取数后关闭再次取数。5278 使用保存的同一响应进行单页回放，两次读取的响应体 SHA-256 相同。浏览器打开和刷新均恢复同一组指标及区域明细，用户确认 5278 展示正常。完整应用的跨页面行为由 Mock 回归覆盖。
+
+| 本机证据 | 路径与校验值 |
+| --- | --- |
+| 首轮 HTTP 响应 | `/private/tmp/eaa-overview-real.WkOrWAH2/overview-response.json` · 文件 SHA-256 `377b1a4a99943f3ed3716dfb19961c1154a65b2e83ab05999311b4a2c3591bb7` |
+| 同请求的两次 Node 工具记录 | `/private/tmp/eaa-overview-real.WkOrWAH2/overview-tools.jsonl` · 文件 SHA-256 `d60c76596e879769cbd8040a78a9af3ee97d7cd6d3eef2f06027782e6485b5d9` |
+| 回放验证记录 | `/private/tmp/eaa-overview-replay.bANc9PRL/service.json` · 两次响应体 SHA-256 `8aaf85a41c6997a20eec3ce8a17f63f2811f1a5aa6b0efa2dff3363fe40c5bfb` |
+
+### 完整应用 Mock 回归与交付
+
+将最终快照同步到 `main` 后，从逐字节核对的临时副本运行回归，使用 Mock 和临时账本。
+
+| 检查范围 | 结果 |
+| --- | --- |
+| `--verify-overview`、`--verify-conversations` | 桌面和手机布局、看板指标、异常降级及重试、新建对话、归档只读和会话隔离均通过。看板与问答切换、刷新后恢复原对话和同一 Run，没有新增问答 Trace 或扣账。 |
+| `--verify-follow-up`、`--verify-live` | AC-P02 追问和错月拒绝、AC-08/09 执行阶段与主动停止、经服务诊断和概览返回原对话、S05 双工具执行记录均通过。 |
+| `--verify-examples`、`--verify-v1`、`--verify` | 9 道已支持示例、一次性 V1 额度门禁及 15 项旧问答与异常用例均通过。 |
+| `pnpm test:browser`、`pnpm test:api`、pytest、`pnpm typecheck`、`pnpm build` | 服务诊断桌面和手机回归通过，组件预览及旧预览链接已在看板回归中核对。Node **77/77**、Python **211/211**、类型检查和构建通过。Vite 保留主包体积警告。 |
+
+回归日志保存在 `/private/tmp/eaa-overview-main-check.SoScsbq2/`。5178 验收链路和 5278 回放已在用户确认后关闭，首轮证据的哈希保持一致。同步时日常 Node 的文件监听先加载了新源码，共享包重建后自动恢复。5173 健康检查、当前会话及归档对话读取均通过，原会话与账本继续使用。
+
+<a id="chat-restore-accepted"></a>
+## 问答恢复闪字修复
+
+2026-12-08，用户在 5173 手动验收 **PASS**。以 `35f7722` 为基线，5 文件修复提交 `fb57ee22bc4cf71c6377527835936747d312374c` 已推送至 `origin/main`。从经营概览（`/`）、问题示例（`/example`）和服务诊断（`/sys`）进入 `/chat`，三个入口均未闪现「正在恢复当前对话」。
+
+对话恢复期间保持页面布局，满 **250 毫秒**仍未完成才显示骨架。优先复用会话凭证，凭证失效时重新建立会话并重读。Mock 回归覆盖快慢恢复、失败重试、刷新恢复及进行中 Run 恢复，确认没有新增 Run 或重复扣账。手动验收只检查页面跳转，未提交真实问答。
 
 ## 验收边界
 

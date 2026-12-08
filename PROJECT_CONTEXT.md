@@ -1,6 +1,6 @@
 # Enterprise Analytics Agent — 跨 Thread 项目入口
 
-更新日期：2026-12-07（Asia/Shanghai）。本文件为项目交接入口；历史冻结设计、已实施功能、实施级确认项及 Deferred 长期待办分别记录。
+更新日期：2026-12-08（Asia/Shanghai）。本文件为项目交接入口；历史冻结设计、已实施功能、实施级确认项及 Deferred 长期待办分别记录。
 
 ## 当前状态与本次授权
 
@@ -18,6 +18,8 @@
 - AC-08/09 已通过真实 Web 验收并推送 `3eec47f`。通过轮的 Trace 终态为 `run.cancelled`，独立账本 **r7** 实扣 **2M/1T**，三轮历史证据均保留。[主动停止验收](docs/milestones/V1_WEB_ACCEPTANCE.md#ac-08-09-accepted)
 - 近期 Web 更新均已验收并推送。服务诊断集中到 `/sys`（`a2cb459`），演示数据提醒和销售总监头像移至工作台页头（`5485c9c`），`/example` 改为左右布局并补充 **EXAMPLE QUESTIONS** 标题（`ced268e`）。[Web 交付记录](docs/milestones/V1_WEB_ACCEPTANCE.md#v1-web-examples-and-scroll)
 - [AC-P02 基础语义追问](docs/milestones/V1_WEB_ACCEPTANCE.md#ac-p02-accepted)已通过真实 Web 验收，工程提交 `0d16e4c` 已推送至 `origin/main`。首题刷新恢复后，「那上月呢？」复用已支付销售额指标并重新取数，独立账本 **r14** 实扣 **4M/2T**。
+- [经营概览](docs/milestones/V1_WEB_ACCEPTANCE.md#overview-web-accepted)已验收，工程提交 `35f7722` 已推送至 `origin/main`。`/` 展示本月销售额、订单数、同进度环比及五区明细，`/chat` 和原对话地址继续可用。首轮正式库只读取数、保存响应回放及完整应用 Mock 回归均通过。
+- [问答恢复闪字修复](docs/milestones/V1_WEB_ACCEPTANCE.md#chat-restore-accepted)已验收，工程提交 `fb57ee2` 已推送至 `origin/main`。对话恢复满 250 毫秒仍未完成才显示骨架。用户在 5173 从经营概览、问题示例和服务诊断进入 `/chat`，三个入口均无恢复文字闪现。
 - 前次 M1.3 Data Ready Acceptance（APPROVED）仅授权当时的最小验收归档、本地文档提交及复盘 / Backlog 检查，不构成后续任务的提交授权；当前正式数据不得据此重新生成、修改或调整。
 
 ## 四类记录及阅读顺序
@@ -40,7 +42,7 @@
 - **R-02 已解决。** API 标准 build/typecheck 显式先构建 shared；标准 API 与根 `pnpm typecheck` 实际 PASS，缺失及陈旧声明恢复也经独立验证。M1.4-02 冻结时的 R-02=A 和独立 API FAIL 保留为历史事实，不再代表当前检查结果。
 - **AT-17、AT-18 正式库只读验收均已通过。** 分别完成全覆盖独立核算与固定 SELECT 执行计划审计，历史记录保留原时点状态。[验收证据](docs/ROADMAP.md#m14-at17-at18-accepted)
 - 七个销售单测已统一到 `apps/api/tests/sales/`；业务模块保留在 `apps/api/src/sales/`，生产编译不包含测试，类型检查覆盖业务与测试。
-- 数据看板另行安排。AC-P02 的隔离验收已结束，日常问答继续使用原会话和账本。
+- AC-P02 与经营概览的隔离验收均已结束。5173 日常问答继续使用原会话和账本。
 - S01-A 的阶段 A～D、REV-02/05/08 证据、Ledger V3 r39 及历史 Trace 索引见[最终验收归档](docs/milestones/AGENT_S01_A_01_ACCEPTANCE.md)。Web 验收的后续账本与证据见[S01 Web 验收归档](docs/milestones/S01_WEB_ACCEPTANCE.md)。
 
 ## 管理与跨 Thread 协作
