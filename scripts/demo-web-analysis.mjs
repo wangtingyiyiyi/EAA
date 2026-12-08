@@ -90,6 +90,11 @@ async function launch(scenario, rankingCase = 'ties', quarterCase = 'increased',
   return { exited };
 }
 
+function pass(id, message) {
+  console.log('PASS ' + message);
+  if (process.env.EAA_OFFLINE_REGRESSION === '1') console.log('EAA_OFFLINE_PASS ' + id);
+}
+
 function readLedger() {
   return JSON.parse(readFileSync(path.join(directory, 'budget/demo.json'), 'utf8'));
 }
@@ -533,7 +538,7 @@ async function verifyDaily() {
     await panel.getByText(runIds[2], { exact: true }).waitFor();
     assert.deepEqual(readLedger(), ledger);
     assert.equal(readdirSync(path.join(directory, 'traces')).length, 3);
-    console.log('PASS V1 daily S01/S02/repeat, refresh in flight and after completion, idempotent delivery, separate profiles, and retained results after 429 · Ledger r21');
+    pass('daily', 'V1 daily S01/S02/repeat, refresh in flight and after completion, idempotent delivery, separate profiles, and retained results after 429 · Ledger r21');
   } finally {
     await page.close();
     await stopAll();
@@ -887,7 +892,7 @@ async function verifyChatRestore() {
       await page.unroute(scopedHistory, delayed);
       await page.clock.resume();
     }
-    console.log('PASS chat restore: existing session reused, skeleton hidden through 249ms, stable composer before and after recovery');
+    pass('restore-layout', 'chat restore: existing session reused, skeleton hidden through 249ms, stable composer before and after recovery');
 
     // Only a specific missing/expired credential can renew the cookie.
     const forbidden = route => route.fulfill({ status: 403, json: {
@@ -918,7 +923,7 @@ async function verifyChatRestore() {
     assert.deepEqual(readLedger(), initial);
     assert.equal(submitted, 0);
     assert.equal(existsSync(traces) ? readdirSync(traces).length : 0, 0);
-    console.log('PASS chat restore: failure retry stays on the same page, expired cookie renews once, zero new Runs or debits');
+    pass('restore-retry', 'chat restore: failure retry stays on the same page, expired cookie renews once, zero new Runs or debits');
 
     await page.getByLabel('输入问题').fill(question);
     await page.getByRole('button', { name: '发送', exact: true }).click();
@@ -948,7 +953,7 @@ async function verifyChatRestore() {
     assert.deepEqual(readLedger(), settled);
     assert.deepEqual(readdirSync(traces), [runId + '.jsonl']);
     assert.deepEqual(readFileSync(path.join(traces, runId + '.jsonl')), savedTrace);
-    console.log('PASS chat restore: running and completed Run refreshed without reposting or adding any debit');
+    pass('restore-run', 'chat restore: running and completed Run refreshed without reposting or adding any debit');
   } finally {
     await context.close();
     await stopAll();
@@ -1101,7 +1106,7 @@ async function verifyOverview() {
     assert.deepEqual(readLedger(), spent);
     assert.deepEqual(traces(), [runId + '.jsonl']);
     assert.deepEqual(readFileSync(tracePath), firstTrace);
-    console.log('PASS overview: fixed KPI/ranking, validated degradation and retry, mobile/desktop, original conversation restoration, zero additional debit');
+    pass('overview', 'overview: fixed KPI/ranking, validated degradation and retry, mobile/desktop, original conversation restoration, zero additional debit');
   } finally {
     await mobile.close();
     await desktop.close();
@@ -1216,7 +1221,7 @@ async function verifyLive() {
         assert.deepEqual(readLedger().consumedAttempts.filter(a => a.runId === restoredRun.response.runId).map(a => a.kind),
           ['model', 'tool', 'model']);
       }
-      console.log('PASS live stop in ' + fixture.pause + ', phase projection, terminal, charge, refresh and repeat stop');
+      pass('stop-' + fixture.pause, 'live stop in ' + fixture.pause + ', phase projection, terminal, charge, refresh and repeat stop');
     } finally {
       await page.close();
       await stopAll();
@@ -1242,7 +1247,7 @@ async function verifyLive() {
     assert.deepEqual(readLedger().consumedAttempts.map(a => a.kind), ['model', 'tool', 'model', 'tool', 'model']);
     await dialogue.getByText('执行记录', { exact: true }).click();
     await screenshot(page, 'v1-s05-stages');
-    console.log('PASS live S05 shows the observed second tool and consumes exactly 3M/2T');
+    pass('live-s05', 'live S05 shows the observed second tool and consumes exactly 3M/2T');
   } finally {
     await page.close();
     await stopAll();

@@ -17,6 +17,7 @@
     "test:api": "pnpm --filter @eaa/api test",
     "test:smoke": "node scripts/smoke.mjs",
     "test:browser": "node scripts/browser.mjs",
+    "verify:v1:offline": "node scripts/verify-v1-offline.mjs",
     "check:env": "node scripts/check-env.mjs",
     "setup:agent:offline": "node scripts/check-env.mjs && node scripts/agent.mjs sync --offline",
     "db:validate": "node scripts/database.mjs validate",
