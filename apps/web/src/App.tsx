@@ -232,30 +232,38 @@ export function App({ conversationId }: { conversationId?: string }) {
     demoSalesDirector={v1Demo || v1Daily}>
     <div className="workspace">
       <section className="conversation-pane" aria-label="分析对话">
-        {v1Daily && daily.loaded && <div className="conversation-toolbar">
-          {daily.isCurrent ? <>
-            <button type="button" className="conversation-action" onClick={() => void daily.startNew()}
-              disabled={!daily.canStartNew || pending !== null || daily.needsRecovery || daily.creating}>新建对话</button>
-            {pending ? <span>请先完成或停止当前分析。</span>
-              : !daily.canStartNew && <span>请先确认当前分析已安全停止。</span>}
+        {v1Daily && <div className="conversation-toolbar" aria-hidden={!daily.loaded || undefined}>
+          {!daily.loaded || daily.isCurrent ? <>
+            <button type="button" className={daily.loaded ? 'conversation-action' : 'conversation-action conversation-action--reserved'}
+              onClick={() => void daily.startNew()}
+              disabled={!daily.loaded || !daily.canStartNew || pending !== null || daily.needsRecovery || daily.creating}>新建对话</button>
+            {daily.loaded && (pending ? <span>请先完成或停止当前分析。</span>
+              : !daily.canStartNew && <span>请先确认当前分析已安全停止。</span>)}
           </> : <>
             {daily.readOnly && <span>旧对话 · 只读</span>}
             <a href="/chat">返回当前对话</a>
           </>}
         </div>}
-        <div className="conversation-scroll" role="region" aria-label="问题与对话记录" tabIndex={0}>
+        <div className="conversation-scroll" role="region" aria-label="问题与对话记录" tabIndex={0}
+          aria-busy={v1Daily && (daily.restoreState === 'loading' || daily.restoreState === 'slow')}>
           {demo && <p className="context-banner"><strong>离线演示</strong> · 本页使用模拟模型和销售数据。</p>}
           {acceptance && <p className="context-banner"><strong>真实验收</strong> · 请提交下方验收问题。本次额度仅供一次问答。</p>}
-          {v1Daily && daily.notice && <p className="context-banner" role="alert">{daily.notice}</p>}
-          {v1Daily && !daily.loaded ? (daily.notice ? null : <p role="status">正在恢复当前会话…</p>) : turns.length === 0 && !pending
+          {v1Daily && daily.notice && <div className="context-banner">
+            <p role="alert">{daily.notice}</p>
+            {daily.restoreState === 'failed' && <button type="button" className="conversation-action conversation-restore-retry"
+              onClick={daily.retryRestore}>重试恢复</button>}
+          </div>}
+          {v1Daily && !daily.loaded ? (daily.restoreState === 'slow' &&
+            <div className="conversation-skeleton" aria-hidden="true"><span /><span /><span /></div>) : turns.length === 0 && !pending
             ? v1Daily && !daily.isCurrent
               ? daily.readOnly && <p className="conversation-empty">该对话没有问答记录。</p>
               : <WelcomeScreen prompts={examples} onSelect={prompt => { setQuestion(prompt); input.current?.focus(); }} />
           : <MessageList messages={messages} selectedResultId={selected} onSelectResult={setSelected}
             eventSummaryLabel={demo ? '个模拟运行事件' : undefined} />}
         </div>
-        {(!v1Daily || daily.isCurrent) && <MessageComposer inputRef={input} value={question}
-          busy={pending !== null || (v1Daily && (!daily.loaded || daily.needsRecovery || daily.creating))}
+        {(!v1Daily || !daily.loaded || daily.isCurrent) && <MessageComposer inputRef={input} value={question}
+          disabled={v1Daily && !daily.loaded}
+          busy={pending !== null || (v1Daily && (daily.needsRecovery || daily.creating))}
           onChange={setQuestion} onSubmit={() => void submit()} />}
       </section>
       {current?.response.status === 'completed' && <AnalysisPanel title="经营分析结果" question={current.question}

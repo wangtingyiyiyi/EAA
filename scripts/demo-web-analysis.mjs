@@ -12,14 +12,15 @@ const verifyLiveMode = action === '--verify-live';
 const verifyConversationMode = action === '--verify-conversations';
 const verifyFollowUpMode = action === '--verify-follow-up';
 const verifyOverviewMode = action === '--verify-overview';
+const verifyChatRestoreMode = action === '--verify-chat-restore';
 const overview = verifyOverviewMode || action === '--overview';
 const verifyExamples = action === '--verify-examples';
 const s05 = verifyLiveMode || verifyExamples || action === '--s05' || action === '--verify-s05';
 const s03 = s05 || action === '--s03' || action === '--verify-s03';
-const daily = s03 || verifyConversationMode || verifyFollowUpMode || overview || action === '--daily' || action === '--verify-daily';
-const verify = verifyLiveMode || verifyConversationMode || verifyFollowUpMode || verifyOverviewMode || verifyExamples || action === '--verify' || action === '--verify-v1' || action === '--verify-daily' || action === '--verify-s03' || action === '--verify-s05';
+const daily = s03 || verifyConversationMode || verifyFollowUpMode || verifyChatRestoreMode || overview || action === '--daily' || action === '--verify-daily';
+const verify = verifyLiveMode || verifyConversationMode || verifyFollowUpMode || verifyChatRestoreMode || verifyOverviewMode || verifyExamples || action === '--verify' || action === '--verify-v1' || action === '--verify-daily' || action === '--verify-s03' || action === '--verify-s05';
 if (process.argv.length > 3 || (action && !v1 && !daily && !verify)) {
-  throw new Error('Usage: node scripts/demo-web-analysis.mjs [--verify | --v1 | --verify-v1 | --daily | --verify-daily | --s03 | --verify-s03 | --s05 | --verify-s05 | --verify-examples | --verify-live | --verify-conversations | --verify-follow-up | --overview | --verify-overview]');
+  throw new Error('Usage: node scripts/demo-web-analysis.mjs [--verify | --v1 | --verify-v1 | --daily | --verify-daily | --s03 | --verify-s03 | --s05 | --verify-s05 | --verify-examples | --verify-live | --verify-conversations | --verify-follow-up | --overview | --verify-overview | --verify-chat-restore]');
 }
 const webPort = process.env.EAA_DEMO_WEB_PORT ?? '5174';
 const webHost = process.env.EAA_DEMO_WEB_HOST ?? '127.0.0.1';
@@ -68,7 +69,7 @@ async function launch(scenario, rankingCase = 'ties', quarterCase = 'increased',
   directory = mkdtempSync(path.join(tmpdir(), 'eaa-web-analysis-'));
   const agent = start(path.join(root, 'apps/agent/.venv/bin/python'),
     ['-m', 'tests.web_demo', '--port', agentPort, '--runtime', directory, '--scenario', scenario,
-      ...(daily ? ['--daily', '--delay', verify && !s03 && !verifyFollowUpMode && !overview ? '2' : '0'] : v1 ? ['--v1'] : verify ? [] : ['--interactive']),
+      ...(daily ? ['--daily', '--delay', verify && !s03 && !verifyFollowUpMode && !verifyChatRestoreMode && !overview ? '2' : '0'] : v1 ? ['--v1'] : verify ? [] : ['--interactive']),
       ...(verifyExamples ? ['--examples'] : [])],
     { ...childEnv, AGENT_WEB_RUN_TOKEN: token, EAA_WEB_FIXTURE_RANKING: ranking, EAA_WEB_FIXTURE_S05: quarter,
       EAA_WEB_FIXTURE_PAUSE_STAGE: pauseStage, EAA_WEB_FIXTURE_WRONG_FOLLOW_UP: wrongFollowUp ? '1' : '' }, path.join(root, 'apps/agent'));
@@ -795,6 +796,166 @@ async function verifyFollowUp(wrongPeriod) {
   }
 }
 
+async function verifyChatRestore() {
+  await launch('success', 'ties', 'increased', 'tool');
+  const context = await browser.newContext();
+  await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+  const page = await context.newPage();
+  const endpoint = origin + '/api/v1/conversation';
+  const question = '本月销售额是多少？';
+  const initial = readLedger();
+  const requests = [];
+  let submitted = 0;
+  page.on('response', response => {
+    const url = response.url();
+    if (url === endpoint || url === endpoint + '/session') requests.push([url, response.status()]);
+  });
+  page.on('request', request => {
+    if (request.method() === 'POST' && request.url() === endpoint + '/turns') submitted++;
+  });
+  await page.addInitScript(() => {
+    window.restorePresentation = { skeleton: false, oldText: false };
+    new MutationObserver(() => {
+      window.restorePresentation.skeleton ||= Boolean(document.querySelector('.conversation-skeleton'));
+      window.restorePresentation.oldText ||= document.body?.textContent?.includes('正在恢复当前会话…') ?? false;
+    }).observe(document, { childList: true, subtree: true, characterData: true });
+  });
+  const expectIdle = () => page.locator('.welcome').waitFor();
+  const viewHistory = async id => {
+    const response = await page.request.get(endpoint + '/' + id);
+    assert.equal(response.status(), 200);
+    return response.json();
+  };
+  const traces = path.join(directory, 'traces');
+  try {
+    await page.goto(origin + '/example');
+    await page.getByRole('link', { name: '返回问答', exact: true }).click();
+    await expectIdle();
+    const chatUrl = page.url();
+    assert.match(chatUrl, /\/chat\/[0-9a-f-]{36}$/);
+    const conversationId = chatUrl.split('/').at(-1);
+    const scopedHistory = endpoint + '/' + conversationId;
+    assert(requests.some(([url, status]) => url === endpoint && status === 403));
+    assert.deepEqual(requests.filter(([url]) => url === endpoint + '/session'), [[endpoint + '/session', 204]]);
+    assert(requests.some(([url, status]) => url === endpoint && status === 200));
+    const available = await viewHistory(conversationId);
+    assert.deepEqual(available.turns, []);
+    assert.equal(await page.evaluate(() => window.restorePresentation.oldText), false);
+
+    // Hold the browser clock still while testing both sides of the display threshold.
+    const clockStart = Date.now();
+    await page.clock.install({ time: clockStart });
+    await page.clock.pauseAt(clockStart + 1000);
+    const fast = route => route.fulfill({ json: available });
+    await page.route(scopedHistory, fast);
+    requests.length = 0;
+    await page.reload();
+    await expectIdle();
+    assert.deepEqual(await page.evaluate(() => window.restorePresentation), { skeleton: false, oldText: false });
+    assert.deepEqual(requests.filter(([url]) => url === endpoint + '/session'), []);
+    await page.unroute(scopedHistory, fast);
+
+    let releaseHistory;
+    const holdHistory = new Promise(resolve => { releaseHistory = resolve; });
+    const delayed = async route => {
+      await holdHistory;
+      await route.fulfill({ json: available }).catch(() => {});
+    };
+    await page.route(scopedHistory, delayed);
+    try {
+      const attempted = page.waitForRequest(request => request.url() === scopedHistory && request.method() === 'GET');
+      await page.reload();
+      await attempted;
+      const input = page.getByLabel('输入问题');
+      assert(await input.isDisabled());
+      const composer = page.locator('.message-composer');
+      const before = await composer.boundingBox();
+      assert(before);
+      await page.clock.runFor(249);
+      assert.equal(await page.locator('.conversation-skeleton').count(), 0);
+      await page.clock.runFor(1);
+      await page.locator('.conversation-skeleton').waitFor();
+      assert.deepEqual(await composer.boundingBox(), before);
+      assert(await input.isDisabled());
+      releaseHistory();
+      await expectIdle();
+      assert.deepEqual(await composer.boundingBox(), before);
+      assert.equal(await page.locator('.conversation-skeleton').count(), 0);
+      assert.equal(await input.isEnabled(), true);
+    } finally {
+      releaseHistory();
+      await page.unroute(scopedHistory, delayed);
+      await page.clock.resume();
+    }
+    console.log('PASS chat restore: existing session reused, skeleton hidden through 249ms, stable composer before and after recovery');
+
+    // Only a specific missing/expired credential can renew the cookie.
+    const forbidden = route => route.fulfill({ status: 403, json: {
+      status: 'error', runId: null, error: { code: 'FORBIDDEN', message: 'fixture forbidden' },
+    } });
+    requests.length = 0;
+    await page.route(scopedHistory, forbidden);
+    await page.reload();
+    await page.getByRole('alert').filter({ hasText: '暂时无法恢复当前会话。' }).waitFor();
+    assert.equal(await page.url(), chatUrl);
+    assert(await page.getByLabel('输入问题').isDisabled());
+    assert.equal(await page.locator('.conversation-skeleton').count(), 0);
+    assert.deepEqual(requests.filter(([url]) => url === endpoint + '/session'), []);
+    await page.unroute(scopedHistory, forbidden);
+    await page.getByRole('button', { name: '重试恢复' }).click();
+    await expectIdle();
+    assert.equal(await page.getByRole('alert').count(), 0);
+    assert.equal(page.url(), chatUrl);
+
+    const dailyCookie = (await context.cookies(endpoint)).find(cookie => cookie.name === 'eaa_v1_daily');
+    assert(dailyCookie);
+    await context.addCookies([{ ...dailyCookie, value: 'expired-mock-cookie' }]);
+    requests.length = 0;
+    await page.reload();
+    await expectIdle();
+    assert.deepEqual(requests.filter(([url]) => url === endpoint + '/session'), [[endpoint + '/session', 204]]);
+    assert.deepEqual((await viewHistory(conversationId)).turns, []);
+    assert.deepEqual(readLedger(), initial);
+    assert.equal(submitted, 0);
+    assert.equal(existsSync(traces) ? readdirSync(traces).length : 0, 0);
+    console.log('PASS chat restore: failure retry stays on the same page, expired cookie renews once, zero new Runs or debits');
+
+    await page.getByLabel('输入问题').fill(question);
+    await page.getByRole('button', { name: '发送', exact: true }).click();
+    const pending = page.getByText('正在分析，刷新页面可恢复进度…', { exact: true });
+    const runningTool = page.locator('.execution-step--running').filter({ hasText: '查询销售数据' });
+    await runningTool.waitFor();
+    const active = (await viewHistory(conversationId)).turns[0];
+    assert.equal(active.response, null);
+    const runId = active.execution.runId;
+    await page.reload();
+    await pending.waitFor();
+    assert.equal((await viewHistory(conversationId)).turns[0].execution.runId, runId);
+    const result = page.getByRole('region', { name: '分析结果' });
+    await result.getByText(runId, { exact: true }).waitFor();
+    const completed = (await viewHistory(conversationId)).turns;
+    assert.equal(completed.length, 1);
+    assert.equal(completed[0].response.runId, runId);
+    const settled = readLedger();
+    assert.equal(settled.revision, 7);
+    assert.deepEqual(settled.consumedAttempts.map(attempt => [attempt.kind, attempt.runId]),
+      [['model', runId], ['tool', runId], ['model', runId]]);
+    assert.deepEqual(readdirSync(traces), [runId + '.jsonl']);
+    const savedTrace = readFileSync(path.join(traces, runId + '.jsonl'));
+    await page.reload();
+    await result.getByText(runId, { exact: true }).waitFor();
+    assert.equal(submitted, 1);
+    assert.deepEqual(readLedger(), settled);
+    assert.deepEqual(readdirSync(traces), [runId + '.jsonl']);
+    assert.deepEqual(readFileSync(path.join(traces, runId + '.jsonl')), savedTrace);
+    console.log('PASS chat restore: running and completed Run refreshed without reposting or adding any debit');
+  } finally {
+    await context.close();
+    await stopAll();
+    clearFixture();
+  }
+}
+
 async function verifyOverview() {
   await launch('success', 'accepted');
   const monitor = async (options) => {
@@ -1283,7 +1444,8 @@ try {
       executablePath: process.env.EAA_CHROMIUM_PATH || undefined,
       env: childEnv,
     });
-    if (verifyOverviewMode) await verifyOverview();
+    if (verifyChatRestoreMode) await verifyChatRestore();
+    else if (verifyOverviewMode) await verifyOverview();
     else if (verifyLiveMode) await verifyLive();
     else if (verifyConversationMode) await verifyConversations();
     else if (verifyFollowUpMode) {

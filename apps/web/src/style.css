@@ -51,6 +51,12 @@ button:focus-visible, a:focus-visible, summary:focus-visible, textarea:focus-vis
 .conversation-toolbar a, .conversation-empty a { color: #176b57; }
 .conversation-action { padding: 6px 11px; border: 1px solid #cdded6; border-radius: 8px; background: #f7faf8; color: #176b57; white-space: nowrap; }
 .conversation-action:disabled { color: #586a62; background: #edf2ef; cursor: default; }
+.conversation-action--reserved { visibility: hidden; }
+.conversation-restore-retry { margin-top: 9px; }
+.conversation-skeleton { max-width: 560px; padding: 30px 24px; display: grid; gap: 12px; }
+.conversation-skeleton span { height: 14px; width: 86%; border-radius: 7px; background: #e6eeea; }
+.conversation-skeleton span:first-child { width: 46%; }
+.conversation-skeleton span:last-child { width: 62%; }
 .conversation-empty { padding: 20px 24px; color: #52685d; }
 .conversation-empty h1 { margin-bottom: 10px; }
 .conversation-scroll { flex: 1; }

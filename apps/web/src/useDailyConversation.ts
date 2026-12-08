@@ -7,9 +7,11 @@ import {
 const endpoint = '/api/v1/conversation';
 const pendingKey = 'eaa-v1-daily-pending';
 const stopClickKey = 'eaa-v1-stop-click';
+const restoreSkeletonDelayMs = 250;
 type Submission = { conversationId: string; requestId: string; question: string };
 type Work = Submission & { deliver: boolean };
 type StopClick = { requestId: string; runId: string; clickedAt: string };
+type RestoreState = 'loading' | 'slow' | 'ready' | 'failed';
 const emptyTurns: ConversationTurn[] = [];
 
 export function readStopClick(): StopClick | null {
@@ -50,7 +52,16 @@ function remembered(): Submission | null {
 
 async function history(signal: AbortSignal, conversationId?: string): Promise<ConversationHistory | null> {
   const url = conversationId ? endpoint + '/' + conversationId : endpoint;
-  const response = await fetch(url, { signal, cache: 'no-store' });
+  const read = () => fetch(url, { signal, cache: 'no-store' });
+  let response = await read();
+  if (response.status === 403) {
+    const rejection = parseAnalysisResponse(await response.json());
+    if (rejection?.status === 'error' && rejection.error.code === 'DEMO_SESSION_REQUIRED') {
+      const session = await fetch(endpoint + '/session', { method: 'POST', signal });
+      if (session.status !== 204) throw new Error('Conversation session unavailable');
+      response = await read();
+    }
+  }
   if (response.status === 404) return null;
   const body = response.ok && parseConversationHistory(await response.json());
   if (!body) throw new Error('Conversation unavailable');
@@ -59,7 +70,8 @@ async function history(signal: AbortSignal, conversationId?: string): Promise<Co
 
 export function useDailyConversation(enabled: boolean, requestedConversationId?: string) {
   const [current, setCurrent] = useState<ConversationHistory | null>(null);
-  const [loaded, setLoaded] = useState(false);
+  const [restoreState, setRestoreState] = useState<RestoreState>('loading');
+  const [restoreAttempt, setRestoreAttempt] = useState(0);
   const [work, setWork] = useState<Work | null>(null);
   const [notice, setNotice] = useState('');
   const [needsRecovery, setNeedsRecovery] = useState(false);
@@ -68,20 +80,20 @@ export function useDailyConversation(enabled: boolean, requestedConversationId?:
   const active = useRef(false);
   const startInFlight = useRef(false);
   const stopInFlight = useRef<string | null>(null);
+  const loaded = restoreState === 'ready';
 
   useEffect(() => {
     if (!enabled) return;
     const controller = new AbortController();
     const signal = controller.signal;
+    const skeletonTimer = window.setTimeout(() => setRestoreState('slow'), restoreSkeletonDelayMs);
     async function restore() {
       try {
-        const session = await fetch(endpoint + '/session', { method: 'POST', signal });
-        if (session.status !== 204) throw new Error('Conversation session unavailable');
         const conversation = await history(signal, requestedConversationId);
         if (signal.aborted) return;
         if (!conversation) {
           setNotice('未找到该对话。');
-          setLoaded(true);
+          setRestoreState('ready');
           return;
         }
         if (!requestedConversationId) {
@@ -91,7 +103,7 @@ export function useDailyConversation(enabled: boolean, requestedConversationId?:
         }
         setCurrent(conversation);
         if (!conversation.isCurrent) {
-          setLoaded(true);
+          setRestoreState('ready');
           return;
         }
         const local = remembered();
@@ -107,9 +119,14 @@ export function useDailyConversation(enabled: boolean, requestedConversationId?:
           setWork({ conversationId: conversation.conversationId, requestId: pendingTurn.requestId,
             question: pendingTurn.question, deliver: false });
         }
-        setLoaded(true);
+        setRestoreState('ready');
       } catch {
-        if (!signal.aborted) setNotice('暂时无法恢复当前会话，请刷新页面重试。');
+        if (!signal.aborted) {
+          setNotice('暂时无法恢复当前会话。');
+          setRestoreState('failed');
+        }
+      } finally {
+        window.clearTimeout(skeletonTimer);
       }
     }
     void restore();
@@ -119,9 +136,17 @@ export function useDailyConversation(enabled: boolean, requestedConversationId?:
     window.addEventListener('pageshow', revalidateRestoredPage);
     return () => {
       controller.abort();
+      window.clearTimeout(skeletonTimer);
       window.removeEventListener('pageshow', revalidateRestoredPage);
     };
-  }, [enabled, requestedConversationId]);
+  }, [enabled, requestedConversationId, restoreAttempt]);
+
+  function retryRestore() {
+    if (restoreState !== 'failed') return;
+    setNotice('');
+    setRestoreState('loading');
+    setRestoreAttempt(attempt => attempt + 1);
+  }
 
   useEffect(() => {
     if (!work) return;
@@ -259,5 +284,6 @@ export function useDailyConversation(enabled: boolean, requestedConversationId?:
   const latestRunId = turns.reduce<string | null>((latest, turn) =>
     turn.response?.status === 'completed' ? turn.response.runId : latest, null);
   return { turns, loaded, pending, execution, stopping, stop, notice, needsRecovery, latestRunId, submit, startNew, creating,
+    restoreState, retryRestore,
     isCurrent: current?.isCurrent ?? false, readOnly: current?.isCurrent === false, canStartNew: current?.canStartNew ?? false };
 }
