@@ -1,5 +1,7 @@
 # M1.1 工程架构与技术栈
 
+> M1.1 历史快照。当前模块与请求路径见[文档索引](../README.md)。
+
 归档日期：2026-11-12。对应 M1.1 V1.0 工程归档；当前只实现健康链路。
 [阶段入口](../milestones/M1.1_ARCHIVE.md) · [决策依据](../decisions/ADR-003-monorepo-engineering.md)
 

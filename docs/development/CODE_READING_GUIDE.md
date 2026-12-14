@@ -1,6 +1,7 @@
-# M1.1 历史代码导读与协作学习约定
+# M1.1 健康链路与文件职责快照
 
-归档日期：2026-11-12。面向已有前端经验、正在学习服务端的项目维护者。
+2026-11-12 的工程记录。当前销售分析和会话链路请查[文档索引](../README.md)。
+
 [阶段归档](../milestones/M1.1_ARCHIVE.md) · [架构](../architecture/ENGINEERING_ARCHITECTURE.md) · [开发操作](LOCAL_DEVELOPMENT.md)
 
 本文是 M1.1 归档时的代码与文件职责快照，不作为当前完整仓库结构清单维护。文中的“当前”、M1.2 未启动及 `sources/` 为空均按 2026-11-12 归档时点理解；当前阶段状态以 [Roadmap](../ROADMAP.md) 为准。
@@ -78,7 +79,7 @@ Python 由 Uvicorn 提供 HTTP 运行入口。前后端/服务之间通过网络
 | [docs/decisions/ADR-001-v1-scope.md](../decisions/ADR-001-v1-scope.md) | V1 产品范围与取舍的决策记录。 |
 | [docs/decisions/ADR-002-database-design.md](../decisions/ADR-002-database-design.md) | 数据库设计冻结和数据访问边界决策。 |
 | [docs/decisions/ADR-003-monorepo-engineering.md](../decisions/ADR-003-monorepo-engineering.md) | 已实施工程选择、代价与变更方式。 |
-| [docs/development/CODE_READING_GUIDE.md](CODE_READING_GUIDE.md) | 完整文件职责及后端学习路径。 |
+| [docs/development/CODE_READING_GUIDE.md](CODE_READING_GUIDE.md) | 健康请求路径与历史文件职责。 |
 | [docs/development/LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md) | 本机环境、命令、脚本与交付方式。 |
 | [docs/milestones/M1.1_ARCHIVE.md](../milestones/M1.1_ARCHIVE.md) | 阶段归档入口、代码基线、证据与边界。 |
 | [docs/product/MVP_SCOPE.md](../product/MVP_SCOPE.md) | 已确认范围、可选及后续能力。 |
@@ -104,21 +105,3 @@ Python 由 Uvicorn 提供 HTTP 运行入口。前后端/服务之间通过网络
 
 node_modules 是 Node 依赖，apps/agent/.venv 是隔离 Python 环境，.local 是缓存/日志/截图，dist 是生成产物。
 这些不提交 Git。sources/ 如有资料按只读参考处理；M1.1 归档时为空，因此 Git 不保存该时点的空目录。
-不要把 `.venv` 当虚拟机，也不把本机已有 Python 解释器视为旧项目资源。
-
-## 5. 后续学习与编码协作
-
-用户要求：需求梳理由助手继续主导，设计与实现阶段应帮助用户自己理解、判断和编写代码。
-此为 M1.1 归档时记录的协作方式，不新增产品功能；“不打开 M1.2”是当时的阶段边界。
-
-每个实际开发小步建议：
-
-1. 先说明需求、输入输出、边界和失败行为，并联系用户熟悉的前端概念。
-2. 讨论可选方案和代价，不把当前实现当成唯一标准。
-3. 用户先尝试一小段实现，助手提供足够提示；用户明确要求代写时再承担相应代码。
-4. 一起审查正确性、职责、命名、依赖和资源生命周期，用行为测试验证。
-5. 记录必要决策与执行结果，再推进下一小步；不为教学目标无依据增加框架或抽象。
-
-“漂亮”的检查标准：职责可解释、依赖显式、错误语义清楚、资源有清理、接口不过度暴露内部细节，
-测试针对行为；拆分有真实变化依据，不能用文件数量或设计模式数量代替可维护性。
-本次仅归档已经讨论的工程与学习结论，没有修改业务实现，也没有执行新的运行测试。

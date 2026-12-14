@@ -1,28 +1,8 @@
 # Enterprise Analytics Agent
 
-当前已交付 M1.1 工程骨架、M1.2 PostgreSQL/Prisma 数据库基线和 M1.3 Seed 数据；M1.3 已获 Main 批准 **Data Ready（22/22）**，但整个里程碑暂未认定关闭。当前里程碑状态以 [Roadmap](docs/ROADMAP.md) 为准。
+EAA 面向销售经营分析。用户可在经营概览查看销售额、订单数、同进度环比和区域明细，也可以在问答工作台查询指标、比较期间、查看区域排名，或核实华东销售下降的前提再按客户拆解。演示使用固定数据和时间基准。
 
-M1.4-02 两项 Node 销售工具已验收并提交（`da78e78`）；M1.4-03 内部销售 HTTP 入口、独立销售测试目录及 TypeScript 构建链修复也已由 Main 验收并提交（`74d5c4c`，Task DONE）。[M1.4-03 验收记录](docs/ROADMAP.md#m14-03-accepted)保存完整 commit 与 QA 证据：标准 API 和全项目类型检查均 PASS，R-02 已解决。[AT-17/18 正式库只读验收](docs/ROADMAP.md#m14-at17-at18-accepted)均已通过。[M1.4-02 冻结设计](docs/architecture/M1.4_02_SALES_TOOLS_DESIGN_V1.md)与[历史实施合同](docs/milestones/TC-M1.4-02-IMPLEMENT-01.md)保留原时点记录。
-
-真实 Agent S01-A 已获 Main 工程验收并提交（`fbdb336`，Task **DONE**）。独立 QA 的固定十月真实 E2E 通过 EV-01～18，详见[验收归档](docs/milestones/AGENT_S01_A_01_ACCEPTANCE.md)和[冻结实施规范 V1.0](docs/milestones/AGENT_S01_IMPLEMENTATION_SPEC.md)。[M1.4 Goal QA](docs/ROADMAP.md#m14-goal-qa-closed)已通过，里程碑按销售分析主链路关闭。AC-08/09 剩余交互和语义追问见[独立 V1 收尾项](docs/ROADMAP.md#v1-interaction-closeout)。
-
-**S01 Web 问答入口已验收。** Main 在页面提交固定十月问题，核对结果为已支付销售额 **¥2,483,540.00**、**369 笔订单**。工程提交 `e86458c` 已推送至 `origin/main`。同一 Run 的 Trace 和 Ledger V5 r57 扣账见[S01 Web 验收归档](docs/milestones/S01_WEB_ACCEPTANCE.md)。
-
-**V1 四个必做场景已交付。** 包括 S01 销售查询、S02 同进度环比、S03 区域排名和 S05 华东季度分析。S05 工程提交 `25aa10b` 已推送至 `origin/main`。真实用例已验收两条分支，固定演示基准增长 **+7.27%** 并跳过拆解，隔离历史基准下降 **−15.63%** 并执行客户拆解。[V1 Web 交付与验收](docs/milestones/V1_WEB_ACCEPTANCE.md)
-
-`/example` 收录 **52 道题**（9 道已支持、43 道待支持）。示例清单和应用滚动修复均已验收并推送至 `origin/main`（`93d8b6f`、`84d3d6a`）。待支持题作为未来能力参考。[Web 验收记录](docs/milestones/V1_WEB_ACCEPTANCE.md#v1-web-examples-and-scroll)
-
-- [Product Dictionary V2.0](docs/architecture/PRODUCT_DICTIONARY_V2.md)：50 行商品、固定模拟人民币价格、稳定编码与仅用于 Seed 配置的销售单位；已按冻结字典完成初始化，见 M1.3 交付报告。
-- [M1.3 精简交付清单 V1.0](docs/milestones/M1.3_DELIVERY_CHECKLIST.md)：22/22 项完成，E04 已获 Main 确认；REQ / ENG 复核后均 Deferred。
-- [M1.3 执行说明](docs/development/M1.3_SEED.md) / [交付报告](docs/testing/M1.3_DELIVERY_REPORT.md)：正式 Seed、独立验证与统计诊断。
-- [项目管理机制 V1.1](docs/engineering/PROJECT_MANAGEMENT.md)：Delivery Roadmap 与两个 Backlog 的维护和准入规则。
-- [AI 协作协议 V3](docs/engineering/AI_COLLABORATION_PROTOCOL.md)：当前协作与 QA 流程的唯一权威来源。
-- [M1.2 V1.0归档](docs/milestones/M1.2_ARCHIVE.md)：当前阶段、设计差异、验证证据与约束边界。
-- [数据库使用说明](docs/development/M1.2_DATABASE.md)：连接配置、迁移/检查、本机PostgreSQL启停。
-- [M1.2实测记录](docs/testing/M1.2_VERIFICATION.md)：准确命令、结果与历史失败修正。
-- [M1.1 V1.0归档](docs/milestones/M1.1_ARCHIVE.md)：工程骨架及健康链路的历史交付。
-
-跨 Thread 工作请先阅读 [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md)。产品范围见 PRD / MVP / ADR，有意延期工作见两个 Backlog，历史证据见 Milestone / Testing / Delivery / Retrospective；[文档索引](docs/README.md)提供完整导航。
+[交付状态](docs/ROADMAP.md#当前状态) · [文档索引](docs/README.md) · [Agent 运行说明](apps/agent/README.md) · [开发约定](AGENTS.md)
 
 ## 目录
 
@@ -156,12 +136,12 @@ Node 自身存活响应：`{"service":"api","status":"ok"}`。
 
 ## Agent 内部销售调用
 
-Node 仅在 loopback 地址提供一个内部业务入口：
+Node 在本机提供受控的内部销售工具。以下为 S01 固定月份调用示例。完整路由见 [Node 入口](apps/api/src/app.ts)，相对期间与维度查询见 [Gateway](apps/api/src/sales/gateway.ts)。
 
 - `POST http://127.0.0.1:3001/internal/tools/get_sales_metrics`
 - `Content-Type: application/json`
 - `Authorization: Bearer <INTERNAL_TOOL_BEARER_TOKEN>`
-- Body 严格采用既有 `SalesQuery`；不接受工具名、SQL、表名、可信版本或权限字段。
+- 本例 Body 采用 `SalesQuery`；不接受工具名、SQL、表名、可信版本或权限字段。
 
 固定 2026 年 10 月 S01 请求示例：
 
@@ -253,34 +233,8 @@ HTTP 期限耗尽时同样返回传输层错误体，状态为 504、`code` 为 
 Node 的请求读取期限使用同一配置。Repository 继续使用已验收的 5 秒 statement timeout、
 10 秒事务期限和 2 秒 maxWait。HTTP 超时不声明即时取消数据库查询；底层事务仍受独立期限约束。
 进程收到 SIGINT/SIGTERM 后会协调尚未完成的监听，再停止服务并只释放一次 Prisma Client；监听失败也会释放资源。
-当前未开放 `analyze_sales_by_dimension`，
-该 HTTP smoke 也不代表真实 LLM Tool Calling 已完成。
+维度分析通过受控业务入口调用，不向外部开放通用 SQL。HTTP 检查仅验证服务链路，真实模型调用需单独核验。
 
 ## 资料与交付
 
-`sources/` 保持只读；现有设计文档原文保留，索引与里程碑以追加实施记录方式更新。
-本目录为独立工程，在迁移验证中初始化本地 Git；尚未配置远程仓库或推送。
-迁移验证、环境约束与旧副本清理结果见 [迁移记录](docs/testing/RELOCATION_VERIFICATION.md)。
-项目具备可克隆的源码、配置与锁文件；初始数据库迁移已在本机验证，生产部署与发布配置尚未实施。
-`.env`、缓存、依赖、构建产物和本地日志都由 `.gitignore` 排除。
-以下“工程文档阅读”和 M1.3 范围归档段落保留各自归档时点的历史语境，不代表当前里程碑状态；当前状态以本文顶部和 [Roadmap](docs/ROADMAP.md) 为准。
-
-
-## 工程文档阅读
-
-- [阶段归档](docs/milestones/M1.1_ARCHIVE.md)：交付、基线、证据与排除范围。
-- [架构与技术栈](docs/architecture/ENGINEERING_ARCHITECTURE.md)：模块职责、请求链路和构建模型。
-- [本地开发](docs/development/LOCAL_DEVELOPMENT.md)：环境、脚本、验证命令和交付方式。
-- [M1.1 历史代码导读](docs/development/CODE_READING_GUIDE.md)：M1.1 归档时的文件职责快照、后端阅读路径和学习协作；不作为实时全仓清单维护。
-- [ADR-003](docs/decisions/ADR-003-monorepo-engineering.md)：现有工程选择的理由与代价。
-
-2026-11-12的M1.1归档与2026-11-11运行证据保持历史记录；2026-11-14完成M1.2实施验证并在用户验收后归档。
-本次归档只更新文档并静态核对，不新增seed、业务分析工具或Agent。
-
-## M1.3 范围归档（2026-11-16，历史记录）
-
-该时点 M1.3 状态为范围已批准、设计已归档、实施未启动。保留冻结核心业务规则，本次只归档精简交付清单、管理机制与 REQ-001～007 / ENG-001～008。Deferred 不进入 M1.3；该次未修改 Schema、执行迁移或 Seed，未确认 Data Ready。
-
-## M1.3 Data Ready 验收（2026-11-17）
-
-Main 已接受独立验收并批准数据交付；[验收归档](docs/milestones/M1.3_ARCHIVE.md)与[九章复盘](docs/retrospectives/M1.3_RETROSPECTIVE.md)记录证据、保留风险和两个 Backlog 的检查结果。前文未启动等保留历史语境。当前正式数据不得重新生成或调整；本轮仅文档归档，正式关闭待 Main 核对，不启动后续开发。
+`sources/` 如有资料，保持只读。请勿提交环境凭据、生成产物、缓存或日志。数据库实施与复现见 [Prisma 说明](apps/api/prisma/README.md)和 [Seed 说明](docs/development/M1.3_SEED.md)。

@@ -1,4 +1,8 @@
-# Enterprise Analytics Agent — S01
+# Python Agent · 销售分析与会话
+
+Web 问答支持的场景按运行模式区分。日常问答见下文，实际路由见 [FastAPI 入口](app/main.py)，工具边界见 [Node Gateway](../api/src/sales/gateway.ts)。
+
+## S01 固定月份查询
 
 本包保留原 FastAPI `/health`，并实现冻结规范中的 Native Python 两轮销售分析链路。
 模型只能提出 `get_sales_metrics(currentPeriod)`；Python 固定补 `scope={}`，通过 loopback Node

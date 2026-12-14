@@ -10,4 +10,5 @@ M1.3 已新增商品维度迁移、确定性 Seed 脚本及独立验证，数据
 - [M0.3 冻结原文](../../../docs/architecture/DATABASE_DESIGN.md)
 
 仅 Node/Prisma 接收数据库凭据。CHECK/PAID 部分索引在 migration.sql 手工维护；不能用无谓词普通索引代替。
-M1.4 已提交销售分析共享契约及参数校验、期间、Decimal、错误和可信上下文基础模块。M1.4-02 最终 Repository、`get_sales_metrics`、`analyze_sales_by_dimension` 及其数据库集成测试尚未实现，实施未授权且当前暂停；Python Agent 仍没有分析路由或数据库访问。普通 CHECK 不保证跨行金额合计或非空明细。
+
+销售分析由 Node [Repository](../src/sales/repository.ts) 访问数据库，[工具层](../src/sales/tools.ts)计算指标与维度结果，[Gateway](../src/sales/gateway.ts)校验调用上下文。Python [分析路由](../../agent/app/main.py)通过内部接口使用这些能力。普通 CHECK 无法保证跨行金额合计或明细非空。

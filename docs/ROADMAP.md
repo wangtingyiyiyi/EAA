@@ -1,39 +1,28 @@
-# Enterprise Analytics Agent 里程碑状态
-
-更新日期：2026-12-08（Asia/Shanghai）。本表分别记录设计冻结与工程验证；M0 阶段的设计通过不代表产品开发或测试通过。
+# EAA 里程碑与交付状态
 
 ## 当前状态
 
 - **V1 MVP 已验收关闭。** 2026-12-08，用户以 `1e10af0` 为基线接受现有 MVP 范围的最终验收。四个必做场景、AC-08/09、AC-P02、经营概览及问答恢复均已验收。5189 日常问答的用户结论、Mock 回归和原始证据缺口见 [V1 最终验收](milestones/V1_WEB_ACCEPTANCE.md#v1-mvp-closed)。
-- M1.3 数据交付已获 Main 批准为 **Data Ready（22/22）**；批准证据与已接受风险见对应验收归档。下方历史章节保留各时点原义。
-- M1.3 整个里程碑暂未认定关闭；Data Ready 不自动等于里程碑关闭或授权下一阶段。
-- 协作流程以 [AI 协作协议 V3](engineering/AI_COLLABORATION_PROTOCOL.md)为唯一权威来源。
-- M1.4-02 两项 Node 只读销售工具及测试已由 Main 验收并提交 `da78e78`，Task **DONE**；[验收与提交记录](#m14-02-accepted)保存完整 hash、QA 结论及当时的保留项。
-- M1.4-03 已由 Main 验收并提交 `74d5c4c`，Task **DONE**；[工程验收记录](#m14-03-accepted)登记内部 HTTP 入口、测试目录和标准类型检查。R-02 已解决。
-- [AGENT-S01-A-01 已验收](#s01-a-01-accepted)，Task **DONE**，工程提交 `fbdb336`。固定十月真实 Agent E2E 的独立 QA 与正式 Evaluator 均通过 EV-01～18。下方 M1.4-02/03 的验收限制与后续计划保留各自时点含义。
-- [S01 Web 问答入口已验收](#s01-web-accepted)。Main 已验收固定十月真实浏览器查询，代码已推送至 `origin/main`（`e86458c`）。
-- [S01-B 相对时间的固定本月用例已验收](milestones/S01_WEB_ACCEPTANCE.md#s01-b-web-accepted)，工程提交 `073beb5` 已推送至 `origin/main`。真实查询为 **¥1,557,228.00、257 笔**，Ledger **V6 r66**，实际扣账 **2M/1T**。
-- [V1 四个必做场景的 Web 交付与验收](milestones/V1_WEB_ACCEPTANCE.md)汇总 S01、S02、S03、S05 的已交付功能和真实用例。S05 原增长纠偏用例为 **+7.27%**，工程提交 `25aa10b` 已推送至 `origin/main`。用历史基准验证的[真实下降分支](milestones/V1_WEB_ACCEPTANCE.md#s05-real-decline-accepted)也已验收，降幅 **−15.63%**，同一 Run 执行季度比较和客户拆解，独立 Ledger **r12** 实扣 **3M/2T**。
-- [AT-17 和 AT-18 正式库只读验收](#m14-at17-at18-accepted)均为 **PASS**。
-- [M1.4 Goal QA](#m14-goal-qa-closed)通过，用户确认按销售分析主链路关闭 M1.4。[AC-08/09](milestones/V1_WEB_ACCEPTANCE.md#ac-08-09-accepted)已另行验收通过。
-- [AC-P02 基础语义追问](milestones/V1_WEB_ACCEPTANCE.md#ac-p02-accepted)已通过真实 Web 验收，工程提交 `0d16e4c` 已推送至 `origin/main`。同一对话刷新恢复后，追问重新查询完整上月，独立验收账本 **r14** 合计实扣 **4M/2T**。
-- [经营概览](milestones/V1_WEB_ACCEPTANCE.md#overview-web-accepted)已验收，工程提交 `35f7722` 已推送至 `origin/main`。首页 `/` 显示本月已支付销售额 **¥1,557,228.00**、**257 笔**和同进度环比 **+41.16%**，五区合计与全局金额一致。首轮只读取数及页面回放均已核对，`/chat` 与原对话恢复通过 Mock 回归。
-- [问答恢复闪字修复](milestones/V1_WEB_ACCEPTANCE.md#chat-restore-accepted)已验收，工程提交 `fb57ee2` 已推送至 `origin/main`。对话恢复满 250 毫秒仍未完成才显示骨架，用户在 5173 手动确认从经营概览、问题示例和服务诊断进入 `/chat` 均无闪字。
-- [Web 示例与滚动修复](milestones/V1_WEB_ACCEPTANCE.md#v1-web-examples-and-scroll)均已验收并推送至 `origin/main`。`/example` 共 52 道题，9 道已支持，43 道待支持（`93d8b6f`）。应用外壳固定，滚动限于各页业务内容区（`84d3d6a`）。待支持清单仅供未来能力参考，未列入下一步实施计划。
-- 近期 Web 交付已验收并推送至 `origin/main`。主动停止与阶段记录（`3eec47f`）、`/sys` 服务诊断（`a2cb459`）、工作台页头（`5485c9c`）和 `/example` 左右布局及英文标题（`ced268e`）见 [Web 验收归档](milestones/V1_WEB_ACCEPTANCE.md)。
 
-| 里程碑 | 状态 | 归档及边界 |
-| --- | --- | --- |
-| M0.1 产品需求 | 已冻结 | [PRD](product/PRD.md)、[MVP](product/MVP_SCOPE.md)、[ADR-001](decisions/ADR-001-v1-scope.md)、[验收标准](testing/ACCEPTANCE_CRITERIA.md)；保留原有历史正文缺口及未验证状态 |
-| M0.2 业务数据模型 V1.0 | **已冻结** | [业务数据模型设计](architecture/BUSINESS_DATA_MODEL.md)；五实体、销售/时间口径、业务约束、模拟数据目标与校验设计已归档；不代表建库或测试完成 |
-| M0.3 数据库设计 V1.0 | **已冻结，最终设计验收通过** | [数据库设计](architecture/DATABASE_DESIGN.md)、[ER 图](architecture/ER_DIAGRAM.md)、[查询与索引](architecture/QUERY_AND_INDEX_DESIGN.md)、[ADR-002](decisions/ADR-002-database-design.md)；五表/关系/约束、四场景查询、索引与 Prisma/DTO/Node 边界已归档；该行记录设计冻结，数据库落地与验证见M1.2，分析工具与产品验证仍未完成 |
-| M1.1 Monorepo 与本地开发环境 | **已验收、已归档（工程范围）** | [阶段归档](milestones/M1.1_ARCHIVE.md)； pnpm workspace、三应用/共享包、实际依赖安装与锁文件、build/typecheck、Node 5 项测试、pytest 2 项、真实健康链路与浏览器检查均通过；见 [验证记录](testing/M1.1_VERIFICATION.md)。该阶段当时仅预留PostgreSQL/Prisma/DeepSeek；数据库后续交付见M1.2 |
-| M1.2 PostgreSQL / Prisma 数据库基线 V1.0 | **工程阶段已关闭；Engineering READY / Learning Pending** | [阶段归档](milestones/M1.2_ARCHIVE.md)、[实测记录](testing/M1.2_VERIFICATION.md)、[首轮独立审计](testing/M1.2_INDEPENDENT_AUDIT.md)、[最新整改复审](testing/M1.2_REAUDIT.md)；五表Schema、初始Migration、CHECK/部分索引、两库真实迁移/连接、40项数据库检查及完整build/typecheck通过；设计差异与跨行约束责任保留 |
-| M1.3 Seed 数据初始化 | **数据交付已验收 / Data Ready（22/22）** | [验收归档](milestones/M1.3_ARCHIVE.md)、[清单](milestones/M1.3_DELIVERY_CHECKLIST.md)、[复盘](retrospectives/M1.3_RETROSPECTIVE.md)；Main 已接受独立审计与非阻塞风险，E04 已确认；两个 Backlog 已逐项复核，REQ / ENG 仍全 Deferred。个人学习待自评、未验证；M1.4-02 已验收并提交，后续任务未自动授权 |
-| M1.4 销售分析基础与只读工具 | **已按销售分析主链路关闭，Goal QA PASS** | 基础 `ef9b520`；两项 Node 工具 `da78e78`；内部销售 HTTP、独立销售测试目录和类型构建链 `74d5c4c`；真实 Agent S01-A `fbdb336`。见 [M1.4-03 验收](#m14-03-accepted)和 [S01-A 验收](#s01-a-01-accepted)。R-02 已解决。真实 Web 用例及 S05 两个已验收分支见 [V1 Web 验收](milestones/V1_WEB_ACCEPTANCE.md)。[AT-17/18 正式库只读验收](#m14-at17-at18-accepted)均 PASS。[关闭裁决](#m14-goal-qa-closed) · [独立 V1 收尾项](#v1-interaction-closeout)。 |
+| 阶段 | 结论 | 范围与证据 |
+|---|---|---|
+| M0.1–M0.3 | 设计冻结 | [产品](product/PRD.md)、[业务口径](architecture/BUSINESS_DATA_MODEL.md)、[数据库](architecture/DATABASE_DESIGN.md) |
+| M1.1 | 工程骨架已验收 | [健康链路与环境](milestones/M1.1_ARCHIVE.md) |
+| M1.2 | 数据库工程已关闭 | [关闭依据](milestones/M1.2_ARCHIVE.md#8-正式工程关闭2026-11-15) |
+| M1.3 | Data Ready，22/22 | [数据交付已接受](milestones/M1.3_ARCHIVE.md)，整个里程碑尚未认定关闭 |
+| M1.4 | 销售分析主链路已关闭 | [Goal QA](#m14-goal-qa-closed) · [正式库只读验收](#m14-at17-at18-accepted) |
+| V1 | 按既定范围验收关闭 | [工作台和语义追问](#v1-interaction-closeout) · [最终验收及限制](milestones/V1_WEB_ACCEPTANCE.md#v1-mvp-closed) |
 
-以下保留M0.3归档时的历史状态；M1.1/M1.2的新增授权与实际运行结果见后文，当前状态以上表为准。
-不推测 M0.3 以外的正式排期或交付日期。M0.2 的规模数字为目标，不是硬性条数验收条件。当前没有数据库、生成数据或产品测试执行记录。
+[产品待办](product/PRODUCT_BACKLOG.md)与[工程待办](engineering/ENGINEERING_BACKLOG.md)仅在明确批准后进入交付范围。历史授权不自动延续。
+
+---
+
+## 历史记录
+
+以下各节按原日期理解。阶段结论以页首为准。需要追查验收环境或决策时再展开。
+
+<details>
+<summary>M0.3 至 M1.3 的实施、迁移与验收</summary>
 
 ## 状态变更记录
 
@@ -138,9 +127,9 @@ M1.3继续未启动；用户确认READY之前不进入下一里程碑，本次�
 
 ## M1.2 正式工程关闭（2026-11-15）
 
-依据用户本次两项收尾授权，已核实仓库内独立审计/整改复审 READY 报告、M1.2 复盘、设计/测试原始证据与 Git 交付完整性，正式关闭 M1.2 数据库工程阶段。当前状态为 **Engineering READY / Learning Pending**。完整关闭依据、固定提交及独立审计 Work Thread 引用见[阶段归档第 8 节](milestones/M1.2_ARCHIVE.md#8-正式工程关闭2026-11-15)。历史报告中的“待用户确认”保留为当时状态，当前状态以本表及本节为准。
+依据用户本次两项收尾授权，已核实仓库内独立审计/整改复审 READY 报告、M1.2 复盘、设计/测试原始证据与 Git 交付完整性，正式关闭 M1.2 数据库工程阶段。当前状态为 **Engineering READY**。完整关闭依据、固定提交及独立审计 Work Thread 引用见[阶段归档第 8 节](milestones/M1.2_ARCHIVE.md#8-正式工程关闭2026-11-15)。历史报告中的“待用户确认”保留为当时状态，当前状态以本表及本节为准。
 
-个人练习 P01～P06、Q01～Q07 表达及真实贡献证据仍待验证，学习自评原文不变。无工程归档阻塞；本次只做静态核验和文档关闭，不重跑应用/数据库测试。M1.3 **未启动**：可以进入方案设计，等待用户单独授权，本次不编写 Seed 方案。
+无工程归档阻塞；本次只做静态核验和文档关闭，不重跑应用/数据库测试。M1.3 **未启动**：可以进入方案设计，等待用户单独授权，本次不编写 Seed 方案。
 
 ## M1.3 正式范围调整与实施准备（2026-11-16）
 
@@ -160,8 +149,9 @@ M1.3继续未启动；用户确认READY之前不进入下一里程碑，本次�
 
 Main Decision — M1.3 Data Ready Acceptance：**APPROVED**。Main 接受 M1.3-FINAL-ACCEPTANCE-01，确认数据交付及 Data Ready；5 / 200 / 50 / 10,588 / 28,169，销售额 ¥66,785,233.00。E04 已确认，清单 22/22；客单价软目标、S05 无下降及本地日志限制为已接受非阻塞风险。
 
-[验收归档](milestones/M1.3_ARCHIVE.md)及[九章复盘](retrospectives/M1.3_RETROSPECTIVE.md)记录批准、证据与两个待办池逐项检查。REQ-001～007、ENG-001～008 均 Deferred；不把字段或局部测试记作完整未来能力。正式关闭须由 Main 核对本次归档；本轮不接触数据库，不改动正式数据，不启动下一里程碑。前文待确认状态保留原交付时点语境。
+[验收归档](milestones/M1.3_ARCHIVE.md)及[工程复盘](retrospectives/M1.3_RETROSPECTIVE.md)记录批准、证据与两个待办池逐项检查。REQ-001～007、ENG-001～008 均 Deferred；不把字段或局部测试记作完整未来能力。正式关闭须由 Main 核对本次归档；本轮不接触数据库，不改动正式数据，不启动下一里程碑。前文待确认状态保留原交付时点语境。
 
+</details>
 
 <a id="m14-02-accepted"></a>
 

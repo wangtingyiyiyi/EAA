@@ -1,67 +1,39 @@
-# Enterprise Analytics Agent 文档索引
+# EAA 文档索引
 
-更新日期：2026-12-04（Asia/Shanghai）。当前里程碑状态见 [Roadmap](ROADMAP.md)。M1.3 为 Data Ready（22/22），整体关闭尚未确认。M1.4-02（`da78e78`）与 M1.4-03（`74d5c4c`）已由 Main 验收并提交，标准 API 与全项目类型检查 PASS，R-02 已解决。[真实 Agent S01-A](milestones/AGENT_S01_A_01_ACCEPTANCE.md) 已验收并提交（`fbdb336`，Task **DONE**），EV-01～18 全部 PASS。[AT-17/18 正式库只读验收](ROADMAP.md#m14-at17-at18-accepted)均已通过。[M1.4 Goal QA](ROADMAP.md#m14-goal-qa-closed)通过，里程碑按销售分析主链路关闭。[V1 四个必做场景](milestones/V1_WEB_ACCEPTANCE.md)均已交付。S05 工程提交 `25aa10b` 已推送至 `origin/main`，增长纠偏与下降后客户拆解均已通过真实 Web 验收。
+从当前问题选读。工程状态以代码、迁移和对应版本的验证结果为准。设计说明记录约束，历史交付说明只证明特定版本、环境和场景。
 
-跨 Thread 项目入口：[PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md)。详细冻结参数与冲突核对见 [M1.3 Seed 设计](architecture/M1.3_SEED_DESIGN.md)，其中第 8 节保留运行版本、随机数消费等实施阶段事项，不再将 D01～D11 列为待决策。
+## 常用入口
 
-## 当前入口与职责
+| 问题 | 首选资料 |
+|---|---|
+| 如何启动和验证 | [根 README](../README.md) · [Python Agent](../apps/agent/README.md) · [Prisma](../apps/api/prisma/README.md) |
+| 用户、范围与交互 | [PRD](product/PRD.md) · [V1 MVP](product/MVP_SCOPE.md) · [UI/UX](product/UI_UX_DESIGN.md) |
+| 交付和验收 | [Roadmap](ROADMAP.md#当前状态) · [验收标准](testing/ACCEPTANCE_CRITERIA.md) · [V1 验收与证据边界](milestones/V1_WEB_ACCEPTANCE.md#v1-mvp-closed) |
+| 需求与工程待办 | [准入规则](engineering/PROJECT_MANAGEMENT.md) · [Product Backlog](product/PRODUCT_BACKLOG.md) · [Engineering Backlog](engineering/ENGINEERING_BACKLOG.md) |
+| 协作与交付 | [开发约定](../AGENTS.md) · [协作协议](engineering/AI_COLLABORATION_PROTOCOL.md) · [Git 工作流](engineering/GIT_WORKFLOW.md) · [复盘规范](engineering/RETROSPECTIVE_STANDARD.md) · [模板](retrospectives/RETROSPECTIVE_TEMPLATE.md) |
+| 技术选择 | [V1 范围](decisions/ADR-001-v1-scope.md) · [数据库](decisions/ADR-002-database-design.md) · [单仓库与双后端](decisions/ADR-003-monorepo-engineering.md) |
 
-- [Roadmap](ROADMAP.md)记录当前里程碑与交付状态。[M1.4 关闭裁决](ROADMAP.md#m14-goal-qa-closed)和[独立 V1 收尾项](ROADMAP.md#v1-interaction-closeout)记录各自验收范围。
-- [真实 Agent S01-A 验收归档](milestones/AGENT_S01_A_01_ACCEPTANCE.md)：工程提交、阶段 A～D、独立 QA、正式预算及证据索引。
-- [S01 Web 验收归档](milestones/S01_WEB_ACCEPTANCE.md)记录固定十月的页面结果、同一 Run 的 Trace 与 Ledger V5 r57 扣账。
-- [V1 Web 交付与验收](milestones/V1_WEB_ACCEPTANCE.md)汇总 S01、S02、S03、S05 的真实用例和覆盖范围，登记 S05 增长纠偏的 Ledger r7 与[真实下降分支](milestones/V1_WEB_ACCEPTANCE.md#s05-real-decline-accepted)的双工具 Trace、独立 Ledger r12。
-- [AT-17/18 正式库只读验收](ROADMAP.md#m14-at17-at18-accepted)记录独立金额核算、SELECT 次数、执行计划、BUFFERS 与耗时。
-- [问题示例与应用滚动验收](milestones/V1_WEB_ACCEPTANCE.md#v1-web-examples-and-scroll)记录 `/example` 的 52 道题（9 道已支持、43 道待支持）、业务内容区滚动和已推送提交 `93d8b6f`、`84d3d6a`。
-- [真实 Agent S01-A 实施规范 V1.0](milestones/AGENT_S01_IMPLEMENTATION_SPEC.md)：DESIGN FROZEN，118+6 决策及完整工程契约。规范内的实施授权状态保留冻结时点语境。
-- [项目上下文](../PROJECT_CONTEXT.md)：当前任务、暂停项和开始工作所需上下文。
-- [AI 协作协议 V3](engineering/AI_COLLABORATION_PROTOCOL.md)：协作与 QA 流程；[Git 工作流](engineering/GIT_WORKFLOW.md)仅维护 Git 专属规则。
-- [PRD](product/PRD.md)、[MVP](product/MVP_SCOPE.md)和 ADR：产品范围与架构决策；两个 Backlog 记录有意延期工作。
-- Milestone、Testing、Delivery 和 Retrospective 文档保留历史证据，不用历史时点状态覆盖 Roadmap 当前状态。
+## 从业务行为定位代码
 
-## 产品、架构、工程与历史导航
+- [Web](../apps/web/src/App.tsx) 提供经营概览、问答与诊断。[日常会话](../apps/web/src/useDailyConversation.ts)管理页面与请求状态。
+- [Node](../apps/api/src/app.ts) 注册 Web 入口。经营概览使用[只读查询](../apps/api/src/sales/overview.ts)。问答由 [Python](../apps/agent/app/main.py) 处理，[会话逻辑](../apps/agent/app/conversation.py)判定是否可以继承上一轮指标。
+- Python 经 [Gateway](../apps/api/src/sales/gateway.ts) 使用受控销售工具。[Repository](../apps/api/src/sales/repository.ts) 负责数据库访问。查指标时同时核对[业务口径](architecture/BUSINESS_DATA_MODEL.md)、[期间计算](../apps/api/src/sales/periods.ts)和[工具设计](architecture/M1.4_02_SALES_TOOLS_DESIGN_V1.md)。
+- “那上月呢？”对应[完整上月](milestones/V1_WEB_ACCEPTANCE.md#ac-p02-accepted)，环比对应[上月同期](milestones/V1_WEB_ACCEPTANCE.md#s02-web-evidence)。前者涉及[追问测试](../apps/agent/tests/test_conversation.py)，不能直接复用后者的时间窗口。
 
-| 文档 | 内容 |
-| --- | --- |
-| [PRD](product/PRD.md) | PRD-01～07、产品目标、角色、场景、流程与待设计事项 |
-| [V1 MVP 范围](product/MVP_SCOPE.md) | 必做、可选、后续版本和范围限制 |
-| [ADR-001](decisions/ADR-001-v1-scope.md) | 关键选择、备选方案、理由与后果 |
-| [产品验收标准](testing/ACCEPTANCE_CRITERIA.md) | 已确认标准、建议用例、证据与执行状态 |
-| [业务数据模型 M0.2 V1.0](architecture/BUSINESS_DATA_MODEL.md) | 已冻结：五实体、销售/时间口径、业务约束、模拟数据目标与独立校验设计 |
-| [数据库设计 M0.3 V1.0](architecture/DATABASE_DESIGN.md) | 已冻结：五表字段、精度、金额/状态/时间约束及 Prisma/DTO 映射 |
-| [ER 图 M0.3 V1.0](architecture/ER_DIAGRAM.md) | 五表、五条 1:N 与必填外键；含 Mermaid ER 图 |
-| [查询与索引 M0.3 V1.0](architecture/QUERY_AND_INDEX_DESIGN.md) | S01/S02/S03/S05、PAID 部分索引、关联索引与受控 Node 工具 |
-| [ADR-002](decisions/ADR-002-database-design.md) | 数据库冻结决策、方案取舍与实施边界 |
-| [M1.3 精简交付清单 V1.0](milestones/M1.3_DELIVERY_CHECKLIST.md) | 22/22 项完成；E04 的 Data Ready 已由 Main 确认，收尾归档待核对 |
-| [项目管理机制 V1.1](engineering/PROJECT_MANAGEMENT.md) | Delivery Roadmap、两个 Backlog 与明确确认后准入规则 |
-| [AI 协作协议 V3](engineering/AI_COLLABORATION_PROTOCOL.md) | 单人项目试用时的授权范围、AI 自测与复核、用户验收和本地提交 |
-| [M1.3 验收归档](milestones/M1.3_ARCHIVE.md) | Main Data Ready 批准、审计摘要及保留风险；正式关闭待核对 |
-| [M1.3 九章复盘](retrospectives/M1.3_RETROSPECTIVE.md) | 工程事实、学习材料、能力待自评及 REQ / ENG 逐项复核 |
-| [M1.3 Seed 冻结设计](architecture/M1.3_SEED_DESIGN.md) | D01～D11 冻结规格、历史差异及第 8 节实施级确认项 |
-| [Product Dictionary V2.0](architecture/PRODUCT_DICTIONARY_V2.md) | Main 已批准的 50 行固定商品、稳定编码、模拟 CNY 价格与仅用于 Seed 配置的 sales_unit；震旦 A10 / A20 |
-| [M1.4-02 销售工具设计 V1.0](architecture/M1.4_02_SALES_TOOLS_DESIGN_V1.md) | 冻结原文保留；对应 Node 实现已验收并提交 `da78e78`，当前状态见文件顶部说明 |
-| [M1.4-02 实施合同](milestones/TC-M1.4-02-IMPLEMENT-01.md) | 冻结原文保留；七文件交付已验收并提交，合同本身不授予后续任务权限 |
-| [M1.4-02 验收与提交记录](ROADMAP.md#m14-02-accepted) | `da78e78`、QA-01～05 关闭及当时的 R-02=A/AT-17/18 记录；后续 R-02 解决见 M1.4-03 |
-| [M1.4-03 验收与提交记录](ROADMAP.md#m14-03-accepted) | 正式提交 `74d5c4c`、四项修复、测试目录、标准类型检查 PASS；保留当时的 AT-17/18 状态 |
-| [真实 Agent S01-A 实施规范](milestones/AGENT_S01_IMPLEMENTATION_SPEC.md) | V1.0，DESIGN FROZEN，118+6 决策、完整契约和原始验证门禁 |
-| [AGENT-S01-A-01 最终验收](milestones/AGENT_S01_A_01_ACCEPTANCE.md) | Task DONE，工程提交 `fbdb336`，EV-01～18 全 PASS，Ledger V3 r39，保留当时的 AT-17/18 状态 |
-| [Product Backlog](product/PRODUCT_BACKLOG.md) | REQ-001～007，全部 Deferred |
-| [Engineering Backlog](engineering/ENGINEERING_BACKLOG.md) | ENG-001～008，全部 Deferred；保留 M1.3 基本正确性要求 |
-| [项目里程碑](ROADMAP.md) | M1.3 Data Ready，M1.4-02/03 与 S01-A Task DONE，M1.4 已按销售分析主链路关闭，V1 剩余交互待独立收尾 |
-| [M1.1 工程验证记录](testing/M1.1_VERIFICATION.md) | Monorepo 交付、依赖版本、运行证据、环境限制及变更清单 |
-| [M1.1 V1.0 阶段归档](milestones/M1.1_ARCHIVE.md) | 已验收、已归档的统一入口；基线、证据、范围和限制 |
-| [M1.2 V1.0 阶段归档](milestones/M1.2_ARCHIVE.md) | 工程阶段已关闭，Engineering READY / Learning Pending：实现、审计、复盘、原始证据与固定提交入口 |
-| [M1.2 数据库实施说明](development/M1.2_DATABASE.md) | 实际字段、连接配置、迁移/测试命令、本机数据库管理与约束责任 |
-| [M1.2 验收记录](testing/M1.2_VERIFICATION.md) | 2026-11-14 实测结果、历史失败修正、40 项数据库检查、文件指纹 |
-| [M1.2独立审计](testing/M1.2_INDEPENDENT_AUDIT.md) | 历史首轮NOT READY、原始发现与独立迁移/测试证据 |
-| [M1.2整改复审](testing/M1.2_REAUDIT.md) | 2026-11-14 审计 READY 历史报告：隔离修复、回归转绿、固定 Commit 与两项发现关闭；正式关闭见阶段归档 |
-| [Git 工作流规范 V1.1](engineering/GIT_WORKFLOW.md) | 提交格式、暂存检查与 M1.4 手动提交约定归档 |
-| [工程架构与技术栈](architecture/ENGINEERING_ARCHITECTURE.md) | 已实现模块、HTTP 链路、共享类型、构建和运行模型 |
-| [本地开发](development/LOCAL_DEVELOPMENT.md) | 环境保护、离线安装、脚本、验证命令与部署边界 |
-| [M1.1 历史代码导读](development/CODE_READING_GUIDE.md) | M1.1 归档时的文件职责快照、后端阅读顺序和学习协作约定；不作为实时全仓清单维护 |
-| [ADR-003](decisions/ADR-003-monorepo-engineering.md) | Monorepo、双后端、共享包和环境策略的已实施取舍 |
-| [独立迁移验证](testing/RELOCATION_VERIFICATION.md) | 离线验证、清理旧副本和失败重试记录 |
+## 专项设计与复现
 
-当前基线为 M0.1 产品范围、M0.2 V1.0 业务模型及 M0.3 V1.0 数据库设计。用户已正式批准 M0.3 最终设计验收。M0.1 四份专题文档与 M0.2 正文原文保留，其中“待设计”“M0.3 待开始”均为当时状态，当前设计与进度由 M0.3 文档和里程碑补充；原 PRD 正文缺口并未因此消失。设计冻结与实现、测试通过分别记录。
+- 数据库：[设计](architecture/DATABASE_DESIGN.md) · [ER 图](architecture/ER_DIAGRAM.md) · [查询与索引](architecture/QUERY_AND_INDEX_DESIGN.md) · [实施差异](development/M1.2_DATABASE.md)
+- 数据生成：[冻结方案](architecture/M1.3_SEED_DESIGN.md) · [执行说明](development/M1.3_SEED.md) · [商品字典](architecture/PRODUCT_DICTIONARY_V2.md) · [校验](testing/M1.3_VALIDATION.json) · [诊断](testing/M1.3_DIAGNOSTICS.json)。商品字典及诊断文件被测试读取，调整路径或结构前检查引用。
+- Agent：[S01-A 契约](milestones/AGENT_S01_IMPLEMENTATION_SPEC.md)记录首阶段的工具、Evidence、预算与超时约束。后续能力按实际代码及对应验收判断。
+
+## 历史资料
+
+以下按原时点查证，旧授权和待办不自动生效。变更只更新受影响的权威记录，版本历史由 Git 保存。
+
+- M1.1 [归档](milestones/M1.1_ARCHIVE.md) · [健康链路架构](architecture/ENGINEERING_ARCHITECTURE.md) · [本地开发快照](development/LOCAL_DEVELOPMENT.md) · [代码导读](development/CODE_READING_GUIDE.md) · [工程验证](testing/M1.1_VERIFICATION.md) · [目录迁移](testing/RELOCATION_VERIFICATION.md) · [复盘](retrospectives/M1.1_RETROSPECTIVE.md)
+- M1.2 [归档](milestones/M1.2_ARCHIVE.md) · [实测](testing/M1.2_VERIFICATION.md) · [首审](testing/M1.2_INDEPENDENT_AUDIT.md) · [整改复审](testing/M1.2_REAUDIT.md) · [复盘](retrospectives/M1.2_RETROSPECTIVE.md)
+- M1.3 [归档](milestones/M1.3_ARCHIVE.md) · [清单](milestones/M1.3_DELIVERY_CHECKLIST.md) · [数据交付](testing/M1.3_DELIVERY_REPORT.md) · [商品字典归档](delivery/M1.3_PRODUCT_DICTIONARY_ARCHIVE_REPORT.md) · [复盘](retrospectives/M1.3_RETROSPECTIVE.md)
+- M1.4 [实施合同](milestones/TC-M1.4-02-IMPLEMENT-01.md) · [阶段裁决](ROADMAP.md#m14-goal-qa-closed) · [S01-A 验收](milestones/AGENT_S01_A_01_ACCEPTANCE.md) · [Web 验收](milestones/S01_WEB_ACCEPTANCE.md)
 
 ## 状态约定
 
@@ -106,169 +78,3 @@
 本次归档再次读取原对话最近十轮，实际返回五轮 M0.2 用户确认、无更早游标；登记为 E10～E14。历史助手正文仍不可读。本次边界操作释义见业务模型，不将其冒充历史逐字原文；具体 demo_as_of 与种子数值留待 M0.3 配置。
 
 M0.3 归档于 2026-11-11 再次读取原对话最近十轮，实际返回五轮 M0.3 用户确认，无更早游标、无附件，登记为 E16～E20；助手正文仍仅为引用占位符。本次按 E21 执行实际文件归档。字段字典与展示规则按本次规格记录，不声称恢复不可读历史正文；demo_as_of、种子、数据集覆盖日期的具体值仍须在实施配置中落定。
-
-## 轻量变更规范
-
-1. 补录历史记录：注明来源编号，保留“草案/已确认”的原始区别；补齐缺口不自动修改产品范围。
-2. 修改已确认范围：先写明原决策、拟改内容、理由及影响，得到明确产品确认后再更新状态；重要选择增加或替代 ADR，保留原记录。
-3. 同步关联文档：PRD 是需求入口，MVP 是范围清单，ADR 保存理由，验收文档映射需求。变更涉及哪些文档就同步哪些文档。
-4. 实现与验收：需求确认、实现完成、测试通过分别记录。通过必须附版本、环境、数据集和实际结果证据。
-5. 每次有实质内容变更，在下表增加日期、内容、来源及影响；小型文字修正可合并记录。不得编辑 `sources/` 或其他同步参考文件。
-
-## 变更记录
-
-| 日期 | 变更 | 来源与影响 |
-| --- | --- | --- |
-| 2026-11-11 | 首次建立五份 Markdown 文档，归档可核实决策、草案及证据缺口 | E01～E08；未修改同步文件，未实施产品代码 |
-| 2026-11-11 | PRD-04 简化版 C 从建议更新为已确认，同步 MVP、ADR 和验收映射 | E09；确认双栏范围，不代表实现或验收完成 |
-| 2026-11-11 | 归档 M0.2 V1.0 业务数据模型，新增里程碑表并更新索引与来源 | E10～E15；M0.2 已冻结、M0.3 待开始。保留 M0.1 四份专题文档原文；规模为目标，无建库、数据生成或产品测试通过声明 |
-| 2026-11-11 | 正式冻结 M0.3 V1.0，新增数据库设计、ER、查询/索引与 ADR-002 四份文档，更新索引和里程碑 | E16～E21；用户设计验收通过。M0.1/M0.2 原文保留；未建库、未执行 migration、seed 或性能/产品测试 |
-
-## M0.2 前的文档交接
-
-以下保留 M0.1 归档时的交接记录。当前状态已更新为 M0.3 V1.0 设计冻结，业务模型第 8 节仍为历史交接清单；后续事项以[数据库设计实施交接](architecture/DATABASE_DESIGN.md#8-实施与验证交接尚未执行)及[里程碑](ROADMAP.md)为准。
-
-PRD-04 简化版 C 已在本次确认。建议先补齐 PRD-05 模块优先级、PRD-06 完整边界与 PRD-07 验收清单，再细化销售口径、测试数据、工具协议与任务状态。这是本次整理建议，不是已核实的原阶段 0 计划；M0.2 的正式内容和完成情况待原记录补充。
-
-
-## M1.1 工程实施补充（2026-11-11）
-
-E22：本次用户明确要求实际落地 pnpm Monorepo、本地环境和 Web → Node → Python 健康链路，
-实际安装并验证，不建业务表、不进入 M1.2，仅验证通过才标记 M1.1 已验收。
-本次已按此范围实施并完成工程验收，见 [验证记录](testing/M1.1_VERIFICATION.md) 和根目录 [启动说明](../README.md)。
-此前“未实施/未执行”段落均保留为设计归档时的记录；业务工具、数据库与产品验收仍未执行。
-本次仅修改既有索引与里程碑，M0.1/M0.2/M0.3 专题原文及 `sources/` 保持不变。
-
-| 日期 | 变更 | 来源与影响 |
-| --- | --- | --- |
-| 2026-11-11 | 实施 M1.1 工程骨架、更新索引/里程碑并新增验证记录 | E22；实际安装、构建、类型检查、Node/pytest、真实健康链路及浏览器检查通过。M1.2 未启动；无建表、模型或业务实现 |
-
-
-## 独立工程迁移（2026-11-11）
-
-源码与文档已迁入用户指定 workSpace 下的独立工程，初始化本地 Git main，无远程仓库或推送。
-本次不升级任何已有本机工具，不联网下载新资源；复用已有缓存进行独立离线安装并重新验证。
-环境约束、验证及旧副本清理结果见 [迁移记录](testing/RELOCATION_VERIFICATION.md)。
-M0 专题文档与原 M1.1 记录保留；M1.2 未启动。
-
-旧工程副本清理已完成；删除后健康链路及浏览器验证通过。原始 M1.1 日志保留在新工程 `.local/initial-m1.1/`，不纳入 Git。
-
-
-## M1.1 V1.0 正式归档（2026-11-12）
-
-来源补充：E23 为用户指定独立 workSpace 目录、清理旧工程、先核对版本且不擅自升级/下载的要求；
-E24 为用户要求以教学方式理解架构并逐步自己编码；E25 为本次“接下来完成相关文档的归档”请求。
-E22 的运行实现、E23 的迁移与环境要求、E24 的讨论结论共同构成此次工程归档内容；不补造历史原文。
-
-归档入口为 [M1.1 V1.0](milestones/M1.1_ARCHIVE.md)，基线为本地 main 的 978c116。
-新增架构、工程 ADR、本地开发、代码导读和阶段汇总，更新根入口/索引/里程碑。
-M0 专题与两份原始运行报告不改写；原报告“尚无 Git”等陈述按其执行时点理解。
-本次只做静态文档核对，不把 2026-11-11 的结果标记为 2026-11-12 重跑；不安装、升级或部署。
-
-| 日期 | 变更 | 来源与影响 |
-| --- | --- | --- |
-| 2026-11-12 | 完成 M1.1 V1.0 工程文档归档，形成统一入口与教学导读 | E23～E25；归档已实现内容和已验证证据，M1.2 未启动；不新增产品范围 |
-
-
-## M1.2 V1.0 实施与验收归档（2026-11-14）
-
-E26：本聊天用户要求基于现有M1.1和冻结M0文档实施M1.2，明确五表、唯一业务编码、
-PENDING_PAYMENT/PAID/CANCELLED、paid_amount/line_amount、金额非负、CHECK/部分索引与跨行约束边界，不实施M1.3。
-E27：用户分别明确允许联网下载Prisma CLI/Client及引擎，以及安装项目专用PostgreSQL、创建应用库和隔离测试库。
-E28：用户在获知交付结果及验收步骤后回复“验收结束,下一步是什么”，随后明确“OK,归档M1.2”，据此登记M1.2已验收。
-不据此宣称用户亲自运行了哪些命令，也不扩大到产品或生产验收。
-
-统一入口：[M1.2 V1.0归档](milestones/M1.2_ARCHIVE.md)。PostgreSQL17.11、Prisma6.19.0、
-两库迁移、连接、40项数据库检查、完整build/typecheck及M1.1回归均有2026-11-14运行记录。
-M0.3归档字段与本次请求的差异见[实施说明](development/M1.2_DATABASE.md)；冻结原文保留，后续实现以接受的M1.2字段为准。
-普通CHECK不保证跨行合计或每单非空明细；后续写入/数据生成仍需事务与独立校验。
-本次归档只更新文档并核对证据/指纹/链接，未重新运行应用测试、迁移或安装资源，不启动M1.3。
-
-| 日期 | 变更 | 来源与影响 |
-| --- | --- | --- |
-| 2026-11-14 | M1.2 V1.0 已验收、已归档；新增阶段入口并更新根说明、索引、里程碑与实施/验收状态 | E26～E28；保留M0/M1.1历史、冻结设计差异和失败记录；M1.3未启动，无seed、业务工具或Agent实现 |
-
-
-## M1.2 首轮独立审计门禁（2026-11-14，历史记录）
-
-用户明确暂停M1.3，要求独立核验后给出READY/NOT READY，且需用户确认READY才可进入M1.3。
-本次[独立审计报告](testing/M1.2_INDEPENDENT_AUDIT.md)结论为NOT READY：真实数据库/迁移/40项检查/生成/类型检查与构建通过，
-但TEST_DATABASE_URL可被Python/Vite继承，且原会话已确认的Git工作流V1.0尚缺仓库规范归档。
-旧工程验收/归档保留历史事实；当前阶段门禁以上述最新审计为准。本次未修复应用代码或启动M1.3。
-
-| 日期 | 变更 | 来源与影响 |
-| --- | --- | --- |
-| 2026-11-14 | 新增独立审计与最新门禁：M1.2待整改/复审，NOT READY | 当前用户审计要求；独立重跑与只读取证，见报告；M1.3未启动，整改后须复审并经用户确认READY |
-
-
-## M1.2整改复审（2026-11-14）
-
-依据用户“按照给出方案进行修复、测试、复审”，本次修复Python/Vite dev/smoke对两项数据库URL的继承过滤，Node配置保留。
-整改代码已提交4305cef，Git工作流V1.0已在cdd3d28归档；针对性测试先3项失败、修复后3项通过，完整构建/类型检查/数据库40项及API/Python/真实smoke回归通过。
-[复审报告](testing/M1.2_REAUDIT.md)记录本次命令、两独立审阅视角及固定提交，AUD-01/AUD-02均关闭，**审计READY，待用户确认READY**。
-首轮NOT READY报告和失败证据保留；尚未启动M1.3，没有seed或业务功能扩张。
-
-
-## 复盘与知识成长规范 V1.0（2026-11-14）
-
-采用“项目复盘 + 独立前端知识体系”，规范已获用户批准冻结。本次仅归档以下五文件范围中的规范、模板、索引及本节导航；未实施 M1.1/M1.2 复盘，不推进 M1.3，不改变已有工程验收或审计状态。
-
-| 文档 | 用途 |
-| --- | --- |
-| [里程碑复盘与工程师知识成长规范](engineering/RETROSPECTIVE_STANDARD.md) | 三大视角、九章、术语七字段、三类学习、四级能力、证据与审核/Git流程 |
-| [九章节复盘模板](retrospectives/RETROSPECTIVE_TEMPLATE.md) | 可复制的完整填写字段、术语卡、能力验证及简历面试问答卡 |
-| [知识体系总索引](learning/KNOWLEDGE_MAP.md) | FE/BE/DB/AI/ENG 分类与稳定编号；关联实际复盘和学习证据 |
-| [独立前端知识地图](learning/FRONTEND_KNOWLEDGE_MAP.md) | 八领域具体知识点；当前等级均待自评，目标等级仅为建议 |
-
-依据：原对话用户确认冻结 V1.0，以及本 Work Thread 用户明确的归档规格。原助手提案详细正文仍为引用占位符，本次不声称恢复历史逐字原文。其他领域独立地图暂不创建；地图是索引，工程验收与个人学习验收分别记录。
-
-
-## M1.1 复盘与学习入口（2026-11-15）
-
-[M1.1九章复盘](retrospectives/M1.1_RETROSPECTIVE.md)：基于真实工程与历史提交，讲解Monorepo/pnpm workspace、Vite、Node.js/Express、HTTP/JSON、共享类型与运行时校验、超时、Python健康服务、React清理及验证证据；包含零基础七字段词条、练习、个人能力清单与面试问答。
-
-本次为文档复盘，待用户内容审核；工程通过结果按2026-11-11历史报告引用，本次未重跑应用/数据库测试。两份知识地图只增加关联及两个BE知识编号，当前能力等级仍待自评。未修改应用代码或工程/审计门禁，未实施M1.2复盘、未推进M1.3。
-
-
-## M1.2 复盘与学习入口（2026-11-15）
-
-[M1.2九章复盘](retrospectives/M1.2_RETROSPECTIVE.md)：基于真实Schema、手写迁移SQL、40项约束检查及验收/审计记录，解释PostgreSQL、Prisma6.19.0、Migration、事务/原子性、主外键、CHECK、Decimal/BigInt、时间和部分索引；包含十组七字段词条、约束反例矩阵、八项练习和七组面试问答。
-
-M1.1复盘已由用户检查，本次保留其原文；M1.2复盘待用户审核。两份地图新增实际关联和六个DB知识编号，个人等级仍待自评。历史数据库通过结果注明2026-11-14，本次只做静态核验，不连接/修改数据库、不重跑应用测试、不改代码或迁移。最新审计READY仍待用户确认，M1.3未启动。
-
-
-## M1.2 正式工程关闭（2026-11-15）
-
-按用户批准的归档核验与工程关闭两项执行：仓库内 READY 复审、M1.2 复盘、设计/测试证据及 Git 提交均已核齐，43 项指纹检查匹配；正式登记 **Engineering READY / Learning Pending**，未发现工程归档阻塞。证据路径、固定版本、独立审计 Work Thread 引用和学习遗留项见[阶段归档第 8 节](milestones/M1.2_ARCHIVE.md#8-正式工程关闭2026-11-15)，当前状态同步[里程碑](ROADMAP.md)。
-
-本次仅更新三份状态/索引文档，保留历史审计和学习自评原文；历史测试未冒称本次重跑。M1.3 未启动，方案设计等待单独授权，不编写 Seed 方案。按既有 Git 工作流创建本地文档提交，不 Push。
-
-## M1.3 范围调整与归档（2026-11-16）
-
-来源：用户本次提供完整《M1.3 最终精简交付清单 V1.0（待归档）》及项目级长期管理规则 V1.1、第一批 REQ / ENG 条目，并授权归档。前序会话助手正文仍为引用占位符，本次以用户补充全文为直接依据。
-
-已归档[精简清单](milestones/M1.3_DELIVERY_CHECKLIST.md)、[管理机制](engineering/PROJECT_MANAGEMENT.md)、[Product Backlog](product/PRODUCT_BACKLOG.md)、[Engineering Backlog](engineering/ENGINEERING_BACKLOG.md)。核心冻结规则与历史原文保留，具体范围调整及实施配置资料缺口见清单第 4 节。REQ-001～007、ENG-001～008 全部 Deferred，不进入 M1.3；逐项触发条件与验收标准未提供，待明确确认。
-
-当前状态为设计归档、实施未启动，0/22 项。历史段落的未启动/等待设计授权为当时状态。本次无 Seed、迁移、Schema 或业务代码变更，不宣称 Schema Ready、Data Ready 或 M1.3 验收通过。
-
-本次补充冻结参数：固定 demo_as_of = 2026-11-15 20:00:00+08:00、整数秒时间精度、泊松 / 季节性 / 客户分布 / 商品结构 / 时间权重 / 支付延迟 / 明细概率；逐项见 Seed 设计。具体产品字典尚未冻结，待设计。新增 PROJECT_CONTEXT.md 作为跨 Thread 入口。
-
-## M1.3 归档恢复与固化（2026-11-16）
-
-`e28c55a` 曾提交 M1.3 精简清单、管理机制及 REQ / ENG Backlog，随后被 `5f2eea5` 撤销。本次依据用户《Task Contract — M1.3 归档恢复与固化》，核对并保留工作区已有归档成果、Seed 冻结设计和 PROJECT_CONTEXT.md，补充 [AI Collaboration Protocol V1.0](engineering/AI_COLLABORATION_PROTOCOL.md)，将文档恢复固化；不改写历史冻结设计。前文“本次”等用语保留原归档语境。
-
-本次仅文档归档；M1.3 仍为实施未启动、0/22，REQ-001～007、ENG-001～008 全部 Deferred。未执行 Seed、迁移或业务开发；待设计参数与 Backlog 待确认项继续保留，不以本次提交宣称 Data Ready 或最终验收通过。
-
-## Product Dictionary V2.0 归档（2026-11-16）
-
-依据本次用户提供的完整权威数据，归档 [Product Dictionary V2.0](architecture/PRODUCT_DICTIONARY_V2.md)：4 类、8 品牌、16 系列、50 商品，按原顺序为每品牌连续编码，固定模拟人民币单价与销售单位。Seed 设计中的商品字典缺口已补齐；此前“尚未冻结”保留为历史状态，当前以字典及更新后的 Seed 设计为准。sales_unit 仅 Seed 配置，不新增数据库列；本次仅文档改动，未实施 Seed 或迁移，M1.3 仍为 0/22，其他待设计与 Deferred 项不变。
-
-## M1.3 D01～D11 统一设计归档（2026-11-17）
-
-依据 M1.3-DESIGN-ARCHIVE-01 及 Main 对 D08 英文品类编码的补充确认，更新 Seed 设计、精简交付清单及当前入口，闭合已批准的标识、随机流、画像、数量、时间、字段和验收规格。月订单对象键已通过 M1.3-D02-KEY-ARCHIVE-02 补充冻结；随机数消费及运行版本在实现中固定；正式独立预期待实际生成后核算。商品字典、历史冻结文档及 Delivery Report 原文不变；M1.3 仍为实施未启动、0/22，REQ / ENG 全部 Deferred。未执行 Seed、迁移或数据库操作。
-
-## M1.3 Data Ready 验收归档（2026-11-17）
-
-Main 已接受 M1.3-FINAL-ACCEPTANCE-01，正式批准数据交付及 Data Ready；[验收归档](milestones/M1.3_ARCHIVE.md)保留批准来源、工程 / 审计 / 学习状态的区别、规模和已接受风险。清单 22/22，E04 已确认；[复盘](retrospectives/M1.3_RETROSPECTIVE.md)按九章规范记录，逐项检查两个 Backlog，15 项仍全 Deferred。知识地图只增加既有编号关联，个人能力待自评、未验证。
-
-原实施报告、JSON、冻结设计与字典保持不变；其中 PENDING、21/22 等是历史快照，后续批准以验收归档为准。本轮只做文档与本地提交，不运行测试、Seed、迁移或数据库操作，不调整正式数据。M1.3 正式关闭仍待 Main 核对本次归档，下一阶段未启动。

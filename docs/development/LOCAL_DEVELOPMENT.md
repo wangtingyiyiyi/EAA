@@ -1,5 +1,7 @@
 # M1.1 本地开发、构建与交付说明
 
+> M1.1 历史快照。当前安装、运行与回归命令见[根 README](../../README.md)。
+
 归档日期：2026-11-12。实际入口以根 [package.json](../../package.json) 为准。
 [架构说明](../architecture/ENGINEERING_ARCHITECTURE.md) · [代码导读](CODE_READING_GUIDE.md)
 

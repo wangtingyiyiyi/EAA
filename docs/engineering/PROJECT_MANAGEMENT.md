@@ -21,6 +21,6 @@ Milestone Review：每个里程碑结束时复盘 Product Backlog 与 Engineerin
 
 本批批准正文只给出了各条目的名称、当前缺口或工程能力与 Deferred 状态。未提供的逐项触发条件、验收标准或实施阶段，明确标记“待明确确认”，不以归档整理自行增加冻结需求。后续入选里程碑时再补齐适用范围与验收依据。
 
-保留已冻结业务数据规则及历史文档，范围调整通过新版清单和 Roadmap 记录，不静默覆盖原文。设计批准、实现、验证、用户验收和学习状态分别记录；本次归档不代表 M1.3 完成。
+保留已冻结业务数据规则及历史文档，范围调整通过新版清单和 Roadmap 记录，不静默覆盖原文。设计批准、实现、验证与用户验收分别记录；本次归档不代表 M1.3 完成。
 
-本机制不替代 [AI 协作协议 V3](AI_COLLABORATION_PROTOCOL.md)、[Git 工作流 V1.1](GIT_WORKFLOW.md)或[里程碑复盘规范 V1.0](RETROSPECTIVE_STANDARD.md)。V3 是现行协作协议，涵盖授权、自测、复核与验收；Git 工作流只负责 Git 专属操作规则。复盘时继续检查两个 Backlog，Deferred 仍须 Main 明确授权才能实施；本段不增加新的审批、任务文档或交付流程。
+本机制不替代 [AI 协作协议 V3](AI_COLLABORATION_PROTOCOL.md)、[Git 工作流 V1.1](GIT_WORKFLOW.md)或[工程复盘规范](RETROSPECTIVE_STANDARD.md)。V3 是现行协作协议，涵盖授权、自测、复核与验收；Git 工作流只负责 Git 专属操作规则。复盘时继续检查两个 Backlog，Deferred 仍须 Main 明确授权才能实施；本段不增加新的审批、任务文档或交付流程。
