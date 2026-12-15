@@ -740,7 +740,7 @@ async function verifyFollowUp(wrongPeriod) {
       assert.ok(records.some(row => row.event === 'model.request.completed'));
       assert.ok(!records.some(row => row.event === 'tool.execution.started'));
       assert.deepEqual(readLedger().consumedAttempts.slice(0, 3), beforeFollowUp.consumedAttempts);
-      console.log('PASS follow-up rejects an incorrect model-proposed period before Gateway or tool debit');
+      pass('follow-up-wrong-period', 'follow-up rejects an incorrect model-proposed period before Gateway or tool debit');
       return;
     }
     const currentTrace = readTrace(response.runId);
@@ -793,7 +793,7 @@ async function verifyFollowUp(wrongPeriod) {
     assert.deepEqual(readLedger(), ledger);
     assert.equal(readTrace(source.runId), sourceTrace);
     assert.equal(readTrace(response.runId), currentTrace);
-    console.log('PASS clarification, reload, conversation isolation and replay; two distinct successful mock Runs consume 4M/2T');
+    pass('follow-up-previous-month', 'clarification, reload, conversation isolation and replay; two distinct successful mock Runs consume 4M/2T');
   } finally {
     await context.close();
     await stopAll();

@@ -14,6 +14,10 @@ const suites = [
   { id: 'daily', flag: '--verify-daily', checks: {
     daily: '连续及重复提问、刷新、重复递交、额度耗尽、一次性入口隔离',
   } },
+  { id: 'follow-up', flag: '--verify-follow-up', checks: {
+    'follow-up-previous-month': '刷新后追问完整上月、独立 Run、澄清与会话隔离',
+    'follow-up-wrong-period': '模型给错月份时拒绝执行，不调用工具或扣除工具额度',
+  } },
   { id: 'stop', flag: '--verify-live', checks: {
     'stop-model': '模型阶段停止、终态、扣账、刷新及重复停止',
     'stop-tool': '工具阶段停止、终态、扣账、刷新及继续提问',
