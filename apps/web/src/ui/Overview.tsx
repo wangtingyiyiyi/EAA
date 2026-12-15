@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { parseOverview, SALES_DEMO_AS_OF, type OverviewResponse, type OverviewSection, type Period } from '@eaa/shared';
 import { formatAmount, formatCount, formatDateTime } from '../formatSales';
+import { Icon } from './Icon';
 import { AppShell } from './AppShell';
 import { ChartBlock, EvidenceBlock, MetricBlock, NoticeBlock, TableBlock } from './BlockComponents';
 
@@ -55,19 +56,20 @@ export function Overview() {
       <div className="overview-content">
         <header className="overview-heading">
           <div>
-            {mock && <span className="overview-mock">模拟数据</span>}
             <h1 id="overview-title">经营概览</h1>
             <p>演示数据基准 {demoDate} 北京时间</p>
           </div>
-          <a className="overview-chat-link" href="/chat">进入问答</a>
+          <a className="overview-chat-link" href="/chat"><Icon name="star" />进入问答<Icon name="arrow" size={16} /></a>
         </header>
-        {!data && <p role="status" className="overview-loading">正在读取销售数据…</p>}
+        {!data && <div role="status" className="overview-loading">正在读取销售数据…
+          <div className="conversation-skeleton" aria-hidden="true"><span /><span /><span /></div>
+        </div>}
         {data && (data.metrics.status === 'error' || data.ranking.status === 'error') && daily &&
           <div className="overview-retry"><button type="button" onClick={() => {
             setData(null);
             setAttempt(value => value + 1);
           }}>重试加载</button></div>}
-        {metrics && <MetricBlock block={{
+        {metrics && <MetricBlock band block={{
           id: 'overview-metrics', type: 'metric', title: '本月核心指标', sourceLabel: source,
           items: [
             { label: '本月已支付销售额', value: formatAmount(metrics.current.salesAmount) },
@@ -82,7 +84,7 @@ export function Overview() {
           <ChartBlock block={{ id: 'overview-ranking', type: 'chart', variant: 'bar', title: '本月各区销售额',
             unit: '万元', sourceLabel: source, points: ranking.regions.map(region =>
               ({ label: region.regionName, value: Number(region.salesAmount) / 10_000 })) }} />
-          <TableBlock block={{ id: 'overview-region-table', type: 'table', title: '区域明细', sourceLabel: source,
+          <TableBlock seriesDots block={{ id: 'overview-region-table', type: 'table', title: '区域明细', sourceLabel: source,
             columns: [{ key: 'name', label: '区域' }, { key: 'amount', label: '已支付销售额', align: 'right' }],
             rows: ranking.regions.map(region => ({ name: region.regionName, amount: formatAmount(region.salesAmount) })),
           }} />
@@ -91,7 +93,7 @@ export function Overview() {
           tone: 'info', title: '暂无区域数据', body: '当前统计期间没有可展示的区域。' }} />}
         {data?.ranking.status === 'error' && <NoticeBlock block={{ id: 'overview-ranking-error', type: 'notice',
           tone: 'error', title: '区域销售额暂不可用', body: reasonLabel[data.ranking.reason] }} />}
-        {context && <EvidenceBlock block={{ id: 'overview-evidence', type: 'evidence', items: [
+        {context && <EvidenceBlock block={{ id: 'overview-evidence', type: 'evidence', title: '统计口径', items: [
           { label: '本月统计期间', value: periodLabel(context.currentPeriod) },
           ...(metrics ? [{ label: '上月同期', value: periodLabel(metrics.context.baselinePeriod) }] : []),
           { label: '口径', value: '北京时间 · 全部区域 · 已支付订单 · CNY' },

@@ -1,3 +1,4 @@
+import './ui/theme';
 import { StrictMode, type ComponentType } from 'react';
 import { createRoot } from 'react-dom/client';
 import { isConversationId } from '@eaa/shared';

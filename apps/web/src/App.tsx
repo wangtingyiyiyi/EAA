@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { parseAnalysisResponse, SALES_DEMO_AS_OF, type AnalysisResponse, type ConversationExecution } from '@eaa/shared';
 import type { TextAreaRef } from 'antd/es/input/TextArea';
 import { questionExamples, showQuarterExamples, showRegionRankingExamples } from './questionExamples';
+import { Icon } from './ui/Icon';
 import { AppShell } from './ui/AppShell';
 import { AnalysisPanel } from './ui/AnalysisPanel';
 import type { AnalysisBlockInput } from './ui/analysisBlocks';
@@ -33,6 +34,10 @@ const connectionError: AnalysisResponse = {
   error: { code: 'ANALYSIS_FAILED', message: '未能取得分析结果，请检查服务状态。' },
 };
 
+function signed(value: string, display: string) {
+  return Number(value) > 0 ? '+' + display : display;
+}
+
 function resultBlocks(response: Success): AnalysisBlockInput[] {
   const { result, runId } = response;
   const comparison = result.comparison;
@@ -60,8 +65,8 @@ function resultBlocks(response: Success): AnalysisBlockInput[] {
       items: [
         { label: '本季度已支付销售额', value: formatAmount(result.salesAmount), detail: `${result.orderCount} 笔订单` },
         { label: '上季度同期销售额', value: formatAmount(comparison.baselineSalesAmount), detail: `${quarter.baselineOrderCount} 笔订单` },
-        { label: '销售额变化', value: formatAmount(comparison.salesAmountDelta),
-          detail: comparison.salesRatePercent === null ? '对比期销售额为零，变化率不适用' : `${comparison.salesRatePercent}%` },
+        { label: '销售额变化', value: signed(comparison.salesAmountDelta, formatAmount(comparison.salesAmountDelta)),
+          detail: comparison.salesRatePercent === null ? '对比期销售额为零，变化率不适用' : signed(comparison.salesRatePercent, `${comparison.salesRatePercent}%`) },
       ],
     }];
     if (breakdown) {
@@ -110,8 +115,8 @@ function resultBlocks(response: Success): AnalysisBlockInput[] {
       { id: `${runId}-comparison`, type: 'metric', title: '同进度环比', sourceLabel: 'Node 销售工具已校验的双期结果',
         items: [
           { label: '上月同期销售额', value: formatAmount(comparison.baselineSalesAmount) },
-          { label: '销售额变化', value: formatAmount(comparison.salesAmountDelta) },
-          { label: '环比变化率', value: comparison.salesRatePercent === null ? '不适用' : `${comparison.salesRatePercent}%`,
+          { label: '销售额变化', value: signed(comparison.salesAmountDelta, formatAmount(comparison.salesAmountDelta)) },
+          { label: '环比变化率', value: comparison.salesRatePercent === null ? '不适用' : signed(comparison.salesRatePercent, `${comparison.salesRatePercent}%`),
             detail: comparison.salesRatePercent === null ? '上月同期销售额为零' : undefined },
         ] },
       { id: `${runId}-chart`, type: 'chart', variant: 'bar', title: '本期与上月同期', unit: '元',
@@ -161,6 +166,7 @@ export function App({ conversationId }: { conversationId?: string }) {
   const [legacyPending, setPending] = useState<string | null>(null);
   const [legacyTurns, setTurns] = useState<Turn[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
+  const pane = useRef<HTMLElement>(null);
   const input = useRef<TextAreaRef>(null);
   const requestInFlight = useRef(false);
   const demoSession = useRef(false);
@@ -227,23 +233,34 @@ export function App({ conversationId }: { conversationId?: string }) {
       onStop: daily.execution ? () => void daily.stop() : undefined, stopping: daily.stopping },
   );
 
-  return <AppShell analysisOpen={Boolean(current)} mode={current?.response.status === 'completed' ? current.response.mode : null}
+  const response = current?.response;
+  const blocks = useMemo(() => response?.status === 'completed' ? resultBlocks(response) : [], [response]);
+  const idle = !turns.length && !pending && (!v1Daily || !daily.loaded || daily.isCurrent);
+  function closeAnalysis() {
+    pane.current?.querySelector<HTMLButtonElement>('.result-link[aria-pressed="true"]')?.focus();
+    setSelected(null);
+  }
+
+  return <AppShell activePage="analysis" analysisOpen={Boolean(current)} mode={current?.response.status === 'completed' ? current.response.mode : null}
     demoDataDescription={`演示数据基准 ${formatDateTime(SALES_DEMO_AS_OF)} 北京时间。「本月」和「上月」按此解释。`}
     demoSalesDirector={v1Demo || v1Daily}>
     <div className="workspace">
-      <section className="conversation-pane" aria-label="分析对话">
-        {v1Daily && <div className="conversation-toolbar" aria-hidden={!daily.loaded || undefined}>
-          {!daily.loaded || daily.isCurrent ? <>
-            <button type="button" className={daily.loaded ? 'conversation-action' : 'conversation-action conversation-action--reserved'}
-              onClick={() => void daily.startNew()}
-              disabled={!daily.loaded || !daily.canStartNew || pending !== null || daily.needsRecovery || daily.creating}>新建对话</button>
-            {daily.loaded && (pending ? <span>请先完成或停止当前分析。</span>
-              : !daily.canStartNew && <span>请先确认当前分析已安全停止。</span>)}
-          </> : <>
-            {daily.readOnly && <span>旧对话 · 只读</span>}
-            <a href="/chat">返回当前对话</a>
-          </>}
-        </div>}
+      <section ref={pane} className={idle ? 'conversation-pane conversation-pane--idle' : 'conversation-pane'} aria-label="分析对话">
+        <header className="conversation-heading">
+          <h1>分析对话</h1>
+          {v1Daily && <div className="conversation-toolbar" aria-hidden={!daily.loaded || undefined}>
+            {!daily.loaded || daily.isCurrent ? <>
+              <button type="button" className={daily.loaded ? 'conversation-action' : 'conversation-action conversation-action--reserved'}
+                onClick={() => void daily.startNew()}
+                disabled={!daily.loaded || !daily.canStartNew || pending !== null || daily.needsRecovery || daily.creating}><Icon name="plus" size={16} />新建对话</button>
+              {daily.loaded && (pending ? <span>请先完成或停止当前分析。</span>
+                : !daily.canStartNew && <span>请先确认当前分析已安全停止。</span>)}
+            </> : <>
+              {daily.readOnly && <span>旧对话 · 只读</span>}
+              <a href="/chat">返回当前对话</a>
+            </>}
+          </div>}
+        </header>
         <div className="conversation-scroll" role="region" aria-label="问题与对话记录" tabIndex={0}
           aria-busy={v1Daily && (daily.restoreState === 'loading' || daily.restoreState === 'slow')}>
           {demo && <p className="context-banner"><strong>离线演示</strong> · 本页使用模拟模型和销售数据。</p>}
@@ -266,11 +283,11 @@ export function App({ conversationId }: { conversationId?: string }) {
           busy={pending !== null || (v1Daily && (daily.needsRecovery || daily.creating))}
           onChange={setQuestion} onSubmit={() => void submit()} />}
       </section>
-      {current?.response.status === 'completed' && <AnalysisPanel title="经营分析结果" question={current.question}
-        badge={current.response.mode === 'mock' ? '模拟数据' : '可信结果'} blocks={resultBlocks(current.response)}
+      {current?.response.status === 'completed' && <AnalysisPanel key={current.response.runId} title="经营分析结果" question={current.question}
+        badge={current.response.mode === 'mock' ? '模拟数据' : '可信结果'} blocks={blocks}
         events={v1Daily ? [] : resultEvents(current.response)}
         eventSummaryLabel={current.response.mode === 'mock' ? '个模拟运行事件' : undefined}
-        onClose={() => setSelected(null)} />}
+        onClose={closeAnalysis} />}
     </div>
   </AppShell>;
 }

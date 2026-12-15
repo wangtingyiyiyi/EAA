@@ -1,60 +1,98 @@
-import { useEffect, useRef } from 'react';
-import type { ECharts } from 'echarts/core';
+import { useContext, useMemo } from 'react';
 import type { ChartBlock as ChartData, EvidenceBlock as EvidenceData, InsightBlock as InsightData, MetricBlock as MetricData, NoticeBlock as NoticeData, TableBlock as TableData } from './analysisBlocks';
+import { Icon } from './Icon';
+import { fontFamily, PaletteContext } from './theme';
+import { useChart } from './useChart';
 
-export function MetricBlock({ block }: { block: MetricData }) {
+export function MetricBlock({ block, band = false }: { block: MetricData; band?: boolean }) {
+  const wide = band && block.items.some(item => item.value.length > 14);
+  const source = <small className="source-label">数据依据：{block.sourceLabel}</small>;
   return <section className="analysis-block metric-block" aria-label={block.title ?? '核心指标'}>
-    {block.title && <h3>{block.title}</h3>}
-    <div className="metric-grid">{block.items.map(item => <div className="metric-item" key={item.label}>
-      <span>{item.label}</span><strong>{item.value} {item.unit && <small>{item.unit}</small>}</strong>{item.detail && <p>{item.detail}</p>}
-    </div>)}</div><small className="source-label">数据依据：{block.sourceLabel}</small>
+    {!band && <div className="block-heading">
+      {block.title && <h3>{block.title}</h3>}
+      {source}
+    </div>}
+    <div className={wide ? 'metric-grid metric-grid--wide' : 'metric-grid'}>{block.items.map((item, index) => {
+      const direction = item.value.startsWith('-') ? 'negative' : item.value.startsWith('+') ? 'positive' : undefined;
+      return <div className="metric-item" key={item.label}>
+        <span>{item.label}</span>
+        <strong className={direction}>{direction === 'positive'
+          ? <>+<span>{item.value.slice(1)}</span></> : item.value} {item.unit && <small>{item.unit}</small>}</strong>
+        {item.detail && <p>{item.detail}</p>}
+        {band && index === 0 && source}
+      </div>;
+    })}</div>
   </section>;
 }
 
+const decimal = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 6 });
+function chartOptions(block: ChartData, palette: React.ContextType<typeof PaletteContext>) {
+  const bar = block.variant === 'bar';
+  const comparison = bar && block.points.length === 2 && block.unit === '元';
+  const axisLabel = { fontSize: 12, color: palette.muted, hideOverlap: true };
+  const label = { show: !comparison, position: 'top', fontSize: 12, color: palette.text,
+    formatter: ({ value }: { value: number }) => decimal.format(value) };
+  const colors = palette.series;
+  return {
+    animation: false, textStyle: { fontFamily },
+    grid: { left: bar ? 42 : 36, right: bar ? 12 : 32, top: comparison ? 12 : 28, bottom: 28 },
+    tooltip: { trigger: 'axis', confine: true, backgroundColor: palette.raised, borderColor: palette.border,
+      textStyle: { color: palette.text, fontFamily, fontSize: 14 },
+      axisPointer: { lineStyle: { color: palette.muted } },
+      valueFormatter: (value: number) => decimal.format(value) + (block.unit ?? '') },
+    xAxis: { type: 'category', data: block.points.map(point => point.label), boundaryGap: bar,
+      axisLabel: { ...axisLabel, margin: 12 }, axisTick: { show: false }, axisLine: { show: false } },
+    yAxis: { type: 'value', scale: !bar,
+      axisLabel: { ...axisLabel, formatter: (value: number) => decimal.format(value) + (block.unit ?? '') },
+      splitNumber: comparison ? 2 : 5,
+      splitLine: { lineStyle: { color: palette.border, type: comparison || !bar ? 'solid' : 'dashed' } } },
+    series: [bar ? {
+      type: 'bar', barMaxWidth: comparison ? 76 : 60, label, labelLayout: { hideOverlap: true },
+      data: block.points.map(({ value }, index) => ({ value, itemStyle: {
+        color: colors[(comparison ? 2 * index : index) % colors.length], borderRadius: [5, 5, 0, 0],
+      } })),
+    } : {
+      type: 'line', data: block.points.map(point => point.value), smooth: true, symbol: 'circle', symbolSize: 7,
+      lineStyle: { width: 2, color: colors[0] }, itemStyle: { color: colors[1] },
+      areaStyle: { color: colors[0], opacity: 0.08 }, label, labelLayout: { hideOverlap: true },
+    }],
+  };
+}
+
 export function ChartBlock({ block }: { block: ChartData }) {
-  const element = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!element.current) return;
-    let chart: ECharts | undefined;
-    let disposed = false;
-    const resize = () => chart?.resize();
-    void Promise.all([import('echarts/core'), import('echarts/charts'), import('echarts/components'), import('echarts/renderers')])
-      .then(([core, charts, components, renderers]) => {
-        if (disposed || !element.current) return;
-        core.use([block.variant === 'bar' ? charts.BarChart : charts.LineChart, components.GridComponent, components.TooltipComponent, renderers.CanvasRenderer]);
-        chart = core.init(element.current);
-        chart.setOption({
-          animationDuration: 180, grid: { left: 42, right: 18, top: 22, bottom: 32 },
-          tooltip: { trigger: 'axis', valueFormatter: (value: unknown) => `${String(value)}${block.unit ?? ''}` },
-          xAxis: { type: 'category', data: block.points.map(point => point.label), boundaryGap: block.variant === 'bar', axisLine: { lineStyle: { color: '#C9D5CF' } } },
-          yAxis: { type: 'value', name: block.unit, splitLine: { lineStyle: { color: '#E8EEEB' } } },
-          series: block.variant === 'bar'
-            ? [{ type: 'bar', data: block.points.map(point => point.value), barMaxWidth: 90, itemStyle: { color: '#176B57' } }]
-            : [{ type: 'line', data: block.points.map(point => point.value), smooth: true, symbolSize: 7,
-                lineStyle: { width: 3, color: '#176B57' }, itemStyle: { color: '#176B57' }, areaStyle: { color: 'rgba(23,107,87,.08)' } }],
-        });
-        window.addEventListener('resize', resize);
-      }).catch(() => { /* Text alternative remains available if the chart module fails. */ });
-    return () => { disposed = true; window.removeEventListener('resize', resize); chart?.dispose(); };
-  }, [block]);
+  const palette = useContext(PaletteContext);
+  const options = useMemo(() => chartOptions(block, palette), [block, palette]);
+  const { element, failed } = useChart(options);
+  const values = block.points.map(point => point.label + ' ' + decimal.format(point.value) + (block.unit ?? '')).join('，');
   return <section className="analysis-block chart-block">
     <div className="block-heading"><h3>{block.title}</h3><span>{block.unit}</span></div>
-    <div ref={element} className="controlled-chart" role="img"
-      aria-label={`${block.title}。${block.points.map(point => `${point.label} ${point.value}${block.unit ?? ''}`).join('，')}`} />
+    <div ref={element} className="controlled-chart" role="img" hidden={failed} aria-label={block.title + '。' + values} />
+    {failed && <p role="status">图表暂时无法显示。{values}</p>}
     <small className="source-label">数据依据：{block.sourceLabel}</small>
   </section>;
 }
 
-export function TableBlock({ block }: { block: TableData }) {
-  return <section className="analysis-block table-block"><h3>{block.title}</h3><div className="table-scroll"><table><thead><tr>
-    {block.columns.map(column => <th key={column.key} className={column.align === 'right' ? 'align-right' : ''}>{column.label}</th>)}
-  </tr></thead><tbody>{block.rows.map((row, index) => <tr key={index}>{block.columns.map(column =>
-    <td key={column.key} className={column.align === 'right' ? 'align-right' : ''}>{row[column.key] ?? '—'}</td>)}
-  </tr>)}</tbody></table></div><small className="source-label">数据依据：{block.sourceLabel}</small></section>;
+export function TableBlock({ block, seriesDots = false }: { block: TableData; seriesDots?: boolean }) {
+  const { series } = useContext(PaletteContext);
+  return <section className="analysis-block table-block"><h3>{block.title}</h3>
+    <div className="table-scroll" tabIndex={0} role="group" aria-label={block.title}>
+      <table><thead><tr>{block.columns.map(column =>
+        <th scope="col" key={column.key} className={column.align === 'right' ? 'align-right' : ''}>{column.label}</th>
+      )}</tr></thead>
+      <tbody>{block.rows.map((row, index) => <tr key={index}>{block.columns.map((column, i) => {
+        const value = Object.hasOwn(row, column.key) ? row[column.key] : undefined;
+        return <td key={column.key} className={column.align === 'right' ? 'align-right' : ''}>
+          {seriesDots && i === 0 && <span className="series-dot" aria-hidden="true" style={{ background: series[index % series.length] }} />}
+          <span className={value?.startsWith('-¥') ? 'negative' : undefined}>{value || '—'}</span>
+        </td>;
+      })}</tr>)}</tbody></table>
+    </div>
+    <small className="source-label">数据依据：{block.sourceLabel}</small>
+  </section>;
 }
 
 export function InsightBlock({ block }: { block: InsightData }) {
-  return <section className="analysis-block insight-block"><span className="block-kicker">洞察</span><h3>{block.title}</h3>
+  return <section className="analysis-block insight-block"><span className="block-kicker"><Icon name="star" />洞察</span><h3>{block.title}</h3>
     <p>{block.body}</p><small>依据：{block.evidenceLabel}</small></section>;
 }
 
@@ -65,5 +103,5 @@ export function EvidenceBlock({ block }: { block: EvidenceData }) {
 
 export function NoticeBlock({ block }: { block: NoticeData }) {
   return <section className={`analysis-block notice-block notice-block--${block.tone}`} role={block.tone === 'error' ? 'alert' : 'note'}>
-    <strong>{block.title}</strong><p>{block.body}</p></section>;
+    <Icon name={block.tone} /><div><strong>{block.title}</strong><p>{block.body}</p></div></section>;
 }

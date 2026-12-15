@@ -1,52 +1,87 @@
-import { useState, type ReactNode } from 'react';
-import { Avatar, ConfigProvider, Tag, Tooltip } from 'antd';
-import { appTheme } from './theme';
+import { useEffect, useState, type ReactNode } from 'react';
+import { ConfigProvider, Tooltip } from 'antd';
+import { applyTheme, PaletteContext, savedMode, systemDark, systemMode, themes } from './theme';
+import { BrandMark, Icon } from './Icon';
+
+const pages = [
+  ['overview', '/', '经营概览'], ['analysis', '/chat', '分析对话'], ['examples', '/example', '问题示例'],
+  ['system', '/sys', '服务诊断'], ['preview', '/preview', '组件预览'],
+] as const;
+const mobile = window.matchMedia('(max-width: 720px)');
 
 export function AppShell({
-  children, analysisOpen = false, mode = null, activePage = 'analysis', demoDataDescription, demoSalesDirector = false,
+  children, analysisOpen = false, mode = null, activePage, demoDataDescription, demoSalesDirector = false,
 }: {
-  children: ReactNode; analysisOpen?: boolean; mode?: 'mock' | 'real' | null; activePage?: 'overview' | 'analysis' | 'preview' | 'examples' | 'system';
+  children: ReactNode; analysisOpen?: boolean; mode?: 'mock' | 'real' | null; activePage?: typeof pages[number][0];
   demoDataDescription?: string; demoSalesDirector?: boolean;
 }) {
-  const [showDemoData, setShowDemoData] = useState(false);
+  const [description, setDescription] = useState<'hidden' | 'visible' | 'pinned'>('hidden');
+  const [compact, setCompact] = useState(mobile.matches);
+  const [choice, setChoice] = useState(savedMode);
+  const [system, setSystem] = useState(systemMode);
+  const current = choice ?? system;
+  const next = current === 'light' ? 'dark' : 'light';
+  const { config, palette } = themes[current];
+  const mock = mode === 'mock' || import.meta.env.VITE_ANALYSIS_DEMO === '1';
 
-  return <ConfigProvider theme={appTheme}><div className="app-shell">
-    <header className={demoDataDescription ? 'topbar topbar--demo-context' : 'topbar'}>
-      <a className="brand" href="/" aria-label="经营分析工作台首页">
-        <span className="brand-mark" aria-hidden="true">EA</span>
-        <span><strong>经营分析工作台</strong><small>Enterprise Analytics Agent</small></span>
-      </a>
-      <nav className="topbar-links" aria-label="页面导航">
-        <a className="topbar-link" href="/" aria-current={activePage === 'overview' ? 'page' : undefined}>经营概览</a>
-        <a className="topbar-link" href="/chat" aria-current={activePage === 'analysis' ? 'page' : undefined}>分析对话</a>
-        {activePage !== 'examples' && <a className="topbar-link" href="/example">问题示例</a>}
-        <a className="topbar-link" href="/sys" aria-current={activePage === 'system' ? 'page' : undefined}>服务诊断</a>
-      </nav>
-      <div className="topbar-meta">
-        {demoDataDescription && <Tooltip title={demoDataDescription} placement="bottom" trigger={['hover', 'focus', 'click']}
-          open={showDemoData} onOpenChange={setShowDemoData}>
-          <button className="demo-data-trigger" type="button" aria-label="演示数据说明" aria-expanded={showDemoData}
-            onKeyDown={event => { if (event.key === 'Escape') setShowDemoData(false); }}>
-            <span aria-hidden="true">!</span>
+  useEffect(() => {
+    const resize = () => setCompact(mobile.matches);
+    const follow = () => {
+      if (!choice) {
+        applyTheme(systemMode());
+        setSystem(systemMode());
+      }
+    };
+    mobile.addEventListener('change', resize);
+    systemDark.addEventListener('change', follow);
+    return () => {
+      mobile.removeEventListener('change', resize);
+      systemDark.removeEventListener('change', follow);
+    };
+  }, [choice]);
+
+  useEffect(() => {
+    if (description === 'hidden') return;
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setDescription('hidden');
+    };
+    document.addEventListener('keydown', dismiss);
+    return () => document.removeEventListener('keydown', dismiss);
+  }, [description]);
+
+  return <PaletteContext.Provider value={palette}><ConfigProvider theme={config}>
+    <div className="app-shell">
+      <header className="rail">
+        <a className="brand" href="/" aria-label="经营分析工作台首页"><BrandMark />EAA</a>
+        <nav aria-label={compact ? '页面导航' : '主导航'}>
+          {pages.map(([key, href, title]) => <a key={key} href={href} className={'nav-item nav-' + key}
+            aria-current={activePage === key ? 'page' : undefined} aria-label={title} title={title}>
+            <Icon name={key} size={20} /><span>{title}</span>
+          </a>)}
+        </nav>
+        {demoSalesDirector && <div className="demo-account">
+          <span className="account-avatar" aria-hidden="true">销</span>
+          <div><span>销售总监</span><small>演示账号</small></div>
+        </div>}
+      </header>
+      <div className="topbar">
+        <span className="workspace-name"><Icon name="list" size={22} />经营分析工作台</span>
+        <span className="topbar-environment">{mock ? '模拟数据' : '本地环境'}</span>
+        {demoDataDescription && <Tooltip title={demoDataDescription} placement="bottom" trigger={[]} open={description !== 'hidden'}>
+          <button className="icon-button" type="button" aria-label="演示数据说明" aria-expanded={description !== 'hidden'}
+            onMouseEnter={() => { if (description !== 'pinned') setDescription('visible'); }}
+            onMouseLeave={() => { if (description !== 'pinned') setDescription('hidden'); }}
+            onFocus={() => setDescription('visible')} onBlur={() => setDescription('hidden')}
+            onClick={() => setDescription(description === 'pinned' ? 'hidden' : 'pinned')}>
+            <Icon name="info" />
           </button>
         </Tooltip>}
-        {demoSalesDirector && <div className="demo-account">
-          <Avatar size={30} aria-hidden="true">销</Avatar>
-          <span className="sr-only">演示账号 · </span>
-          <span>销售总监</span>
-        </div>}
-        <Tag className="topbar-environment" bordered={false} color={mode === 'mock' ? 'gold' : 'green'}>{mode === 'mock' ? '模拟数据' : '本地环境'}</Tag>
+        <button className="icon-button" type="button" aria-label={next === 'dark' ? '切换到深色主题' : '切换到浅色主题'}
+          onClick={() => { applyTheme(next, true); setChoice(next); }}>
+          <Icon name={next === 'dark' ? 'moon' : 'sun'} />
+        </button>
       </div>
-    </header>
-    <div className="shell-body">
-      <nav className="light-nav" aria-label="主导航">
-        <a className="nav-item" href="/" aria-label="经营概览" title="经营概览" aria-current={activePage === 'overview' ? 'page' : undefined}>▤</a>
-        <a className="nav-item" href="/chat" aria-label="分析对话" title="分析对话" aria-current={activePage === 'analysis' ? 'page' : undefined}>✦</a>
-        <a className="nav-item" href="/example" aria-label="问题示例" title="问题示例" aria-current={activePage === 'examples' ? 'page' : undefined}>≡</a>
-        <a className="nav-item" href="/preview" aria-label="组件预览" title="组件预览" aria-current={activePage === 'preview' ? 'page' : undefined}>▦</a>
-        <a className="nav-item" href="/sys" aria-label="服务诊断" title="服务诊断" aria-current={activePage === 'system' ? 'page' : undefined}>⚙</a>
-      </nav>
       <main className={analysisOpen ? 'shell-content shell-content--analysis' : 'shell-content'}>{children}</main>
     </div>
-  </div></ConfigProvider>;
+  </ConfigProvider></PaletteContext.Provider>;
 }
