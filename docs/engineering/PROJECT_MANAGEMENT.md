@@ -24,3 +24,13 @@ Milestone Review：每个里程碑结束时复盘 Product Backlog 与 Engineerin
 保留已冻结业务数据规则及历史文档，范围调整通过新版清单和 Roadmap 记录，不静默覆盖原文。设计批准、实现、验证与用户验收分别记录；本次归档不代表 M1.3 完成。
 
 本机制不替代 [AI 协作协议 V3](AI_COLLABORATION_PROTOCOL.md)、[Git 工作流 V1.1](GIT_WORKFLOW.md)或[工程复盘规范](RETROSPECTIVE_STANDARD.md)。V3 是现行协作协议，涵盖授权、自测、复核与验收；Git 工作流只负责 Git 专属操作规则。复盘时继续检查两个 Backlog，Deferred 仍须 Main 明确授权才能实施；本段不增加新的审批、任务文档或交付流程。
+
+## 任务记录
+
+需跨会话接手、独立验收或跟踪风险时，从[模板](../../tasks/_TEMPLATE.md)创建 `tasks/EAA-XXX.md`，按现有最大编号递增。一次可完成的小改动可直接用 Git 差异和验证结果交付。历史任务不回填。
+
+Backlog 管候选事项，Roadmap 管阶段结论，Task 只记录一次交付。引用已有编号和证据，避免重复维护。多个会话只由一个执行者更新，同一文件保留至结束。
+
+- Proposed 表示待决定，Deferred 表示延期。Approved 记录目标及范围已确认，操作权限仍以本次明确授权为准。
+- In Progress 表示正在处理，Implemented 表示改动已存在，Tested 表示执行过相关测试。逐项标记 Pending、Pass、Fail 或 Blocked，保留实际结果及缺口。
+- Verified 要求适用条件均有通过证据。Accepted 需要负责人明确验收，不自动授权提交或推送。一次交付可跨越多个状态，无需为中间状态单独交接。
